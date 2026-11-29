@@ -5,8 +5,8 @@ import { objectIdParamSchema } from '../../middlewares/validateMiddleware.js';
 import { sendPaginated } from '../../utils/apiResponse.js';
 import { quickInspectSchema, rejectInspectionSchema } from '../../routes/inspectionSchemas.js';
 import {
-  certificateListQuery, draftPatch, emptyProposalAction, inspectionQueueQuery, proposalCreateBody, proposalDraftBody, proposalListQuery,
-  proposalReturnBody, submitBody, templateBody, templateKeyParams,
+  certificateListQuery, draftPatch, inspectionQueueQuery, proposalCreateBody, proposalDraftBody, proposalListQuery,
+  proposalSubmitBody, submitBody, templateKeyParams,
 } from './inspectionSchemas.js';
 import { carResponse, inspectionResponse, result, sendInspectionError, verdictResponse } from './inspectionResponses.js';
 
@@ -15,6 +15,7 @@ const read = [requireRole(...StaffRoles), requirePermission(Permissions.INSPECTI
 const readInspection = [requireRole(Roles.INSPECTOR, Roles.ADMIN), requirePermission(Permissions.INSPECTION_READ)];
 const write = [inspector, requirePermission(Permissions.INSPECTION_WRITE)];
 const submit = [inspector, requirePermission(Permissions.INSPECTION_SUBMIT)];
+const submitTemplate = [...write, requirePermission(Permissions.INSPECTION_SUBMIT)];
 const admin = [requireAdmin, requirePermission(Permissions.INSPECTION_ADMIN)];
 
 function validate(schema, property, options) {
@@ -72,19 +73,12 @@ export function createInspectionRouter({ useCases, authenticate }) {
     (req) => useCases.getTemplate(req.params.templateKey),
     { message: 'Inspection form template retrieved.' },
   ));
-  router.put('/form-templates/:templateKey', admin, byTemplateKey, strictBody(templateBody), handle(
-    (req) => useCases.updateTemplate(req.params.templateKey, req.userId, req.body),
-    { message: 'Inspection form template saved.' },
-  ));
-
   const proposals = '/form-template-proposals';
-  const proposalAccess = requirePermission(Permissions.INSPECTION_WRITE, Permissions.INSPECTION_ADMIN);
-  const proposalRoles = requireRole(Roles.INSPECTOR, Roles.ADMIN);
-  router.get(proposals, proposalRoles, proposalAccess, validate(proposalListQuery, 'query'), handle(
-    (req) => useCases.listTemplateProposals(actor(req), req.query), { message: 'Template proposals retrieved.' },
+  router.get(proposals, write, validate(proposalListQuery, 'query'), handle(
+    (req) => useCases.listTemplateProposals(req.userId, req.query), { message: 'Template proposals retrieved.' },
   ));
-  router.get(`${proposals}/:id`, proposalRoles, proposalAccess, byId, handle(
-    (req) => useCases.getTemplateProposal(req.params.id, actor(req)), { message: 'Template proposal retrieved.' },
+  router.get(`${proposals}/:id`, write, byId, handle(
+    (req) => useCases.getTemplateProposal(req.params.id, req.userId), { message: 'Template proposal retrieved.' },
   ));
   router.post(proposals, write, strictBody(proposalCreateBody), handle(
     (req) => useCases.createTemplateProposal(req.userId, req.body), { status: 201, message: 'Template proposal created.' },
@@ -92,14 +86,8 @@ export function createInspectionRouter({ useCases, authenticate }) {
   router.put(`${proposals}/:id`, write, byId, strictBody(proposalDraftBody), handle(
     (req) => useCases.updateTemplateProposal(req.params.id, req.userId, req.body), { message: 'Template proposal saved.' },
   ));
-  router.post(`${proposals}/:id/submit`, write, byId, strictBody(emptyProposalAction), handle(
-    (req) => useCases.submitTemplateProposal(req.params.id, req.userId), { message: 'Template proposal submitted.' },
-  ));
-  router.post(`${proposals}/:id/return`, admin, byId, strictBody(proposalReturnBody), handle(
-    (req) => useCases.returnTemplateProposal(req.params.id, req.userId, req.body.reason), { message: 'Template proposal returned.' },
-  ));
-  router.post(`${proposals}/:id/approve`, admin, byId, strictBody(emptyProposalAction), handle(
-    (req) => useCases.approveTemplateProposal(req.params.id, req.userId), { message: 'Template revision published.' },
+  router.post(`${proposals}/:id/submit`, submitTemplate, byId, strictBody(proposalSubmitBody), handle(
+    (req) => useCases.submitTemplateProposal(req.params.id, req.userId), { message: 'Template revision published.' },
   ));
 
   router.get('/queue', inspector, read, validate(inspectionQueueQuery, 'query'),

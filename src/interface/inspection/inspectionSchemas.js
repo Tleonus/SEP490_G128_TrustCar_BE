@@ -2,7 +2,6 @@ import Joi from 'joi';
 import { FuelType } from '../../constants/appConstants.js';
 import { INSPECTION_LIMITS as limits, OVERVIEW_POSITIONS } from '../../config/inspectionChecklist.js';
 import { CPO_CRITERIA, InspectionResult } from '../../domain/inspection/criteria.js';
-import { QuestionType } from '../../domain/inspection/formDefinition.js';
 import { criterionKeyMaxLength, criterionKeyPattern, TemplateProposalStatus } from '../../domain/inspection/criterionDefinition.js';
 
 const revision = Joi.number().integer().min(1).strict().required();
@@ -38,10 +37,7 @@ export const proposalListQuery = Joi.object({
   before: Joi.string().hex().length(24),
   limit: Joi.number().integer().min(1).max(100).default(20),
 });
-export const proposalReturnBody = Joi.object({
-  reason: Joi.string().pattern(/\S/u).max(limits.NOTE_MAX_LENGTH).required(),
-}).required();
-export const emptyProposalAction = Joi.object({});
+export const proposalSubmitBody = Joi.object({ publish: Joi.boolean().valid(true).required() }).required();
 
 /** @ears .sdd/features/kan-6-cpo-inspection-checklist/SPEC.md#REQ-046 */
 export const submitBody = Joi.object({ baseRevision: revision }).required();
@@ -86,40 +82,4 @@ export const draftPatch = Joi.object({
     odometerPhoto: photo.allow(null),
     minorDefects: Joi.array().items(minorDefect).max(limits.MINOR_DEFECTS_MAX),
   })),
-}).required();
-
-const option = Joi.object({
-  id: Joi.string().required(),
-  label: Joi.string().required(),
-  result: Joi.string().valid(...Object.values(InspectionResult)).allow(null),
-});
-const minCount = Joi.number().integer().min(0).required();
-const maxCount = Joi.number().integer().min(1).required();
-const question = Joi.object({
-  id: Joi.string().required(),
-  label: Joi.string().required(),
-  required: Joi.boolean().required(),
-  type: Joi.string().valid(...Object.values(QuestionType)).required(),
-  config: Joi.alternatives().conditional('type', {
-    switch: [
-      { is: QuestionType.TEXT, then: Joi.object({ maxLength: maxCount }) },
-      { is: QuestionType.NUMBER, then: Joi.object({
-        min: Joi.number(), max: Joi.number(), integer: Joi.boolean(), unit: Joi.string(),
-      }) },
-      { is: QuestionType.IMAGE, then: Joi.object({ minCount, maxCount }) },
-      { is: QuestionType.SINGLE_CHOICE, then: Joi.object({ options: Joi.array().items(option).min(1).required() }) },
-    ],
-  }).required(),
-});
-
-/** @ears .sdd/features/kan-6-cpo-inspection-checklist/SPEC.md#REQ-042 */
-export const templateBody = Joi.object({
-  baseRevision: revision,
-  groups: Joi.array().length(groupKeys.length).items(Joi.object({
-    key: Joi.string().valid(...groupKeys).required(),
-    label: Joi.string().required(),
-    criteriaKey: Joi.string().valid(...CPO_CRITERIA.map(({ criteriaKey }) => criteriaKey)),
-    required: Joi.boolean().valid(true),
-    questions: Joi.array().items(question).required(),
-  })).required(),
 }).required();

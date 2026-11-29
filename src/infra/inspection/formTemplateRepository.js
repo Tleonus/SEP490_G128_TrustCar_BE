@@ -1,5 +1,4 @@
 import mongoose from 'mongoose';
-import { INSPECTION_LIMITS } from '../../config/inspectionChecklist.js';
 import { collectCriterionDefinitionIssues, InspectionTemplateFormat } from '../../domain/inspection/criterionDefinition.js';
 import {
   FormTemplateAudit,
@@ -18,6 +17,7 @@ function toTemplate({ templateKey, revision, groups, retiredIds, format }) {
 
 const validRevision = (revision) => Number.isSafeInteger(revision) && revision > 0;
 const { DRAFT, PENDING_APPROVAL, APPROVED } = TemplateProposalStatus;
+const editableProposalStatuses = [DRAFT, PENDING_APPROVAL];
 
 function assertObjectIds(...ids) {
   if (!ids.every((id) => mongoose.isObjectIdOrHexString(id))) {
@@ -92,13 +92,6 @@ export function createFormTemplateRepository({
     ).lean();
   }
 
-  function proposalVisibility({ actorId, reviewer }) {
-    assertObjectIds(actorId);
-    return reviewer
-      ? { $or: [{ submittedBy: actorId }, { submittedAt: { $ne: null } }] }
-      : { submittedBy: actorId };
-  }
-
   return {
     findRevision,
     async findCurrent(templateKey) {
@@ -109,7 +102,7 @@ export function createFormTemplateRepository({
     async publish(template, baseRevision, actorId) {
       requireTransaction();
       if (template.format === InspectionTemplateFormat.CRITERIA) {
-        throw new TypeError('A criteria revision must be published from an approved proposal.');
+        throw new TypeError('A criteria revision must be published from a template proposal.');
       }
       const createdAt = new Date();
       const revision = await saveRevision(template, baseRevision, actorId, createdAt);
@@ -125,13 +118,14 @@ export function createFormTemplateRepository({
       return toTemplate(revision);
     },
 
-    /** @ears .sdd/features/kan-6-cpo-inspection-checklist/SPEC.md#req-047 */
-    findProposal(proposalId, viewer) {
-      assertObjectIds(proposalId);
-      return proposalModel.findOne({ _id: proposalId, ...proposalVisibility(viewer) }, null, { session }).lean();
+    /** @ears .sdd/features/kan-6-cpo-inspection-checklist/SPEC.md#REQ-054 */
+    findProposal(proposalId, actorId) {
+      assertObjectIds(proposalId, actorId);
+      return proposalModel.findOne({ _id: proposalId, submittedBy: actorId }, null, { session }).lean();
     },
-    async listProposals(viewer, { templateKey, status, before, limit = 20 }) {
-      const filter = proposalVisibility(viewer);
+    async listProposals(actorId, { templateKey, status, before, limit = 20 }) {
+      assertObjectIds(actorId);
+      const filter = { submittedBy: actorId };
       if (templateKey) filter.templateKey = templateKey;
       if (status) filter.status = status;
       if (before) filter._id = { $lt: before };
@@ -151,42 +145,26 @@ export function createFormTemplateRepository({
     async updateProposalDraft(proposalId, actorId, { baseRevision, groups }) {
       requireTransaction();
       assertObjectIds(proposalId, actorId);
-      const filter = { _id: proposalId, submittedBy: actorId, status: DRAFT };
+      const filter = { _id: proposalId, submittedBy: actorId, status: { $in: editableProposalStatuses } };
       const proposal = await proposalModel.findOne(filter, { templateKey: 1 }, { session }).lean();
       if (!proposal) return null;
       const criteria = await prepareProposalGroups(proposal.templateKey, baseRevision, groups);
-      return updateProposal(filter, { baseRevision, groups: criteria });
-    },
-    async submitProposal(proposalId, actorId) {
-      requireTransaction();
-      assertObjectIds(proposalId, actorId);
-      return updateProposal({ _id: proposalId, submittedBy: actorId, status: DRAFT }, {
-        status: PENDING_APPROVAL, submittedAt: new Date(),
-        reviewedBy: null, reviewedAt: null, reviewNote: null,
-      });
-    },
-    async returnProposal(proposalId, actorId, reason) {
-      requireTransaction();
-      assertObjectIds(proposalId, actorId);
-      if (typeof reason !== 'string' || !reason.trim() || reason.trim().length > INSPECTION_LIMITS.NOTE_MAX_LENGTH) {
-        throw new TypeError('A valid review reason is required.');
-      }
-      return updateProposal({ _id: proposalId, status: PENDING_APPROVAL }, {
-        status: DRAFT, reviewedBy: actorId, reviewedAt: new Date(), reviewNote: reason.trim(),
-      });
+      return updateProposal(filter, { baseRevision, groups: criteria, status: DRAFT });
     },
 
-    /** @ears .sdd/features/kan-6-cpo-inspection-checklist/SPEC.md#req-048 */
+    /** @ears .sdd/features/kan-6-cpo-inspection-checklist/SPEC.md#REQ-055 */
     async publishProposal(proposalId, actorId) {
       requireTransaction();
       assertObjectIds(proposalId, actorId);
-      const proposal = await proposalModel.findById(proposalId, null, { session }).lean();
-      if (proposal?.status === APPROVED) {
+      const owned = { _id: proposalId, submittedBy: actorId };
+      const proposal = await proposalModel.findOne(owned, null, { session }).lean();
+      if (!proposal) return null;
+      if (proposal.status === APPROVED) {
         const saved = await revisionModel.findById(proposal.publishedRevisionId, null, { session }).lean();
-        if (!saved) throw new Error('The approved proposal is missing its published revision.');
+        if (!saved) throw new Error('The published proposal is missing its template revision.');
         return toTemplate(saved);
       }
-      if (proposal?.status !== PENDING_APPROVAL) return null;
+      if (!editableProposalStatuses.includes(proposal.status)) return null;
 
       const { templateKey, baseRevision, groups } = proposal;
       const criteria = await prepareProposalGroups(templateKey, baseRevision, groups);
@@ -199,8 +177,8 @@ export function createFormTemplateRepository({
         throw Object.assign(new Error('The template revision has changed.'), { code: 'FORM_REVISION_CONFLICT' });
       }
 
-      const updated = await updateProposal({ _id: proposalId, status: PENDING_APPROVAL }, {
-        status: APPROVED, reviewedBy: actorId, reviewedAt: createdAt, publishedRevisionId: revision._id,
+      const updated = await updateProposal({ ...owned, status: proposal.status }, {
+        status: APPROVED, submittedAt: createdAt, publishedRevisionId: revision._id,
       });
       if (!updated) throw new Error('The proposal changed during publication.');
       await activities.append({
