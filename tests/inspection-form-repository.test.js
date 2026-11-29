@@ -9,7 +9,7 @@ import { createFormTemplateRepository } from '../src/infra/inspection/formTempla
 import { createInspectionUnitOfWork } from '../src/infra/inspection/inspectionUnitOfWork.js';
 
 const actorId = '000000000000000000000001';
-const reviewerId = '000000000000000000000002';
+const otherInspectorId = '000000000000000000000002';
 const criteria = [
   ...CPO_CRITERIA.map(({ key, label }) => ({ key, label, required: true })),
   { key: 'BODYWORK', label: 'Thân vỏ', required: false },
@@ -69,7 +69,8 @@ function createRepositoryHarness() {
       session.state.events.push(event);
     }),
   };
-  const match = (row, filter) => Object.entries(filter).every(([key, value]) => row[key] === value);
+  const match = (row, filter) => Object.entries(filter).every(([key, value]) =>
+    value?.$in ? value.$in.includes(row[key]) : row[key] === value);
   const proposalModel = {
     create: jest.fn(async ([proposal], { session }) => {
       const saved = { _id: new mongoose.Types.ObjectId().toHexString(), ...proposal };
@@ -78,9 +79,6 @@ function createRepositoryHarness() {
     }),
     findOne: jest.fn((filter, _projection, { session }) => ({
       lean: async () => state(session).proposals.find((row) => match(row, filter)) ?? null,
-    })),
-    findById: jest.fn((id, _projection, { session }) => ({
-      lean: async () => state(session).proposals.find(({ _id }) => _id === id) ?? null,
     })),
     findOneAndUpdate: jest.fn((filter, { $set }, { session }) => ({
       lean: async () => {
@@ -191,13 +189,10 @@ describe('Inspection template persistence', () => {
 });
 
 describe('Criteria template proposals', () => {
-  async function createProposal(h, { submit = true } = {}) {
+  async function createProposal(h) {
     const draft = await h.unitOfWork.run(({ templates }) => templates.createProposal({
       templateKey: 'ELECTRIC', baseRevision: 1, groups: criteria, submittedBy: actorId,
     }));
-    if (submit) {
-      await h.unitOfWork.run(({ templates }) => templates.submitProposal(draft._id, actorId));
-    }
     return draft._id;
   }
 
@@ -216,50 +211,49 @@ describe('Criteria template proposals', () => {
     expect(new FormTemplateRevision(template('ELECTRIC', 1)).format).toBeUndefined();
   });
 
-  test('locks edits after submission, restricts draft edits to the author, and allows return to draft', async () => {
+  test('allows author-only editing until the draft is published', async () => {
     const h = createRepositoryHarness();
-    const id = await createProposal(h, { submit: false });
-    await expect(h.unitOfWork.run(({ templates }) => templates.submitProposal(id, reviewerId))).resolves.toBeNull();
-    await expect(h.unitOfWork.run(({ templates }) => templates.submitProposal(id, actorId))).resolves.toMatchObject(
-      { status: 'PENDING_APPROVAL', submittedAt: expect.any(Date) },
-    );
+    const id = await createProposal(h);
+    await expect(h.unitOfWork.run(({ templates }) => templates.publishProposal(id, otherInspectorId))).resolves.toBeNull();
     const edits = { baseRevision: 1, groups: criteria };
     await expect(h.unitOfWork.run(({ templates }) =>
-      templates.updateProposalDraft(id, actorId, edits))).resolves.toBeNull();
-    await expect(h.unitOfWork.run(({ templates }) =>
-      templates.returnProposal(id, reviewerId, 'Rà lại tiêu chí'))).resolves.toMatchObject({
-      status: 'DRAFT', reviewedBy: reviewerId, reviewNote: 'Rà lại tiêu chí',
-    });
+      templates.updateProposalDraft(id, otherInspectorId, edits))).resolves.toBeNull();
     await expect(h.unitOfWork.run(({ templates }) =>
       templates.updateProposalDraft(id, actorId, edits))).resolves.toMatchObject({ status: 'DRAFT' });
     expect(await h.readers.findCurrent('ELECTRIC')).toEqual(template('ELECTRIC', 1));
+    await expect(h.unitOfWork.run(({ templates }) => templates.publishProposal(id, actorId))).resolves.toMatchObject({ revision: 2 });
+    await expect(h.unitOfWork.run(({ templates }) =>
+      templates.updateProposalDraft(id, actorId, edits))).resolves.toBeNull();
+    const publishedDraft = await h.readers.findProposal(id, actorId);
+    expect(publishedDraft.status).toBe('APPROVED');
+    expect(Number.isFinite(publishedDraft.submittedAt.getTime())).toBe(true);
   });
 
   test('publishes one immutable revision per proposal, logs once and rejects a competing base revision', async () => {
     const h = createRepositoryHarness();
     const id = await createProposal(h);
     const competingId = await createProposal(h);
-    const approve = (proposalId) => h.unitOfWork.run(({ templates }) =>
-      templates.publishProposal(proposalId, reviewerId));
+    const publish = (proposalId) => h.unitOfWork.run(({ templates }) =>
+      templates.publishProposal(proposalId, actorId));
 
-    const [winner, loser] = await Promise.allSettled([approve(id), approve(competingId)]);
+    const [winner, loser] = await Promise.allSettled([publish(id), publish(competingId)]);
     expect(winner.value).toMatchObject({ format: 'CRITERIA', groups: criteria, revision: 2 });
     expect(loser.reason).toMatchObject({ code: 'FORM_REVISION_CONFLICT' });
-    await expect(approve(id)).resolves.toEqual(winner.value);
+    await expect(publish(id)).resolves.toEqual(winner.value);
     expect(await h.readers.findCurrent('ELECTRIC')).toEqual(winner.value);
     expect(await h.readers.findRevision('ELECTRIC', 1)).toEqual(template('ELECTRIC', 1));
 
     expect(h.activityModel.create).toHaveBeenCalledTimes(1);
     const [[entry], { session }] = h.activityModel.create.mock.calls[0];
     expect(entry).toEqual({
-      eventType: templatePublishedEvent, performedBy: reviewerId, targetModel: 'InspectionFormTemplateRevision',
+      eventType: templatePublishedEvent, performedBy: actorId, targetModel: 'InspectionFormTemplateRevision',
       targetId: session.state.proposals.find(({ _id }) => _id === id).publishedRevisionId,
       targetCode: 'ELECTRIC', changes: { before: { revision: 1 }, after: { revision: 2 } },
       createdAt: expect.any(Date),
     });
     expect(h.headModel.updateOne.mock.calls[0][2].session).toBe(session);
     expect(h.revisionModel.create.mock.calls[0][1].session).toBe(session);
-    expect(session.state.proposals.find(({ _id }) => _id === competingId).status).toBe('PENDING_APPROVAL');
+    expect(session.state.proposals.find(({ _id }) => _id === competingId).status).toBe('DRAFT');
     expect(h.auditModel.create).not.toHaveBeenCalled();
   });
 
@@ -267,11 +261,12 @@ describe('Criteria template proposals', () => {
     const h = createRepositoryHarness();
     const id = await createProposal(h);
     h.activityModel.create.mockRejectedValueOnce(new Error('Activity write failed.'));
-    const approve = () => h.unitOfWork.run(({ templates }) => templates.publishProposal(id, reviewerId));
-    await expect(approve()).rejects.toThrow('Activity write failed.');
+    const publish = () => h.unitOfWork.run(({ templates }) => templates.publishProposal(id, actorId));
+    await expect(publish()).rejects.toThrow('Activity write failed.');
     await expect(h.readers.findCurrent('ELECTRIC')).resolves.toEqual(template('ELECTRIC', 1));
     await expect(h.readers.findRevision('ELECTRIC', 2)).resolves.toBeNull();
-    await expect(approve()).resolves.toMatchObject({ revision: 2 });
+    await expect(h.readers.findProposal(id, actorId)).resolves.toMatchObject({ status: 'DRAFT' });
+    await expect(publish()).resolves.toMatchObject({ revision: 2 });
     expect(h.activityModel.create.mock.calls[1][1].session.state.activities).toHaveLength(1);
   });
 });

@@ -44,8 +44,10 @@ test.each(['GASOLINE', 'ELECTRIC'])('publishes only the approved CPO result for 
   const groupsWithEvidence = initial.groups.map((group, index) => index === 0
     ? { ...group, questions: [...group.questions, imageQuestion] }
     : group);
-  const { body: { data: form } } = await api().put(templateUrl).set('Authorization', admin.auth)
-    .send({ baseRevision: initial.revision, groups: groupsWithEvidence }).expect(200);
+  await h.seedQuestionnaireRevision({
+    ...initial, revision: 2, groups: groupsWithEvidence, createdBy: admin.id, createdAt: new Date(),
+  });
+  const { body: { data: form } } = await api().get(templateUrl).set('Authorization', inspector.auth).expect(200);
   expect(form).toMatchObject({ templateKey: fuelType, revision: 2 });
 
   const vehicleCode = 'TC-2026-0052';
@@ -100,13 +102,14 @@ test.each(['GASOLINE', 'ELECTRIC'])('publishes only the approved CPO result for 
       scopeNote: PUBLIC_REPORT_SCOPE_NOTE,
     },
   });
-  const revisedGroups = form.groups.map((group, index) => index === 0
-    ? { ...group, questions: [{ ...group.questions[0], label: 'Nhãn câu hỏi sau khi cấp chứng nhận' }] }
-    : group);
-  const { body: { data: revised } } = await api().put(templateUrl).set('Authorization', admin.auth)
-    .send({ baseRevision: form.revision, groups: revisedGroups }).expect(200);
+  const proposals = `${inspections}/form-template-proposals`;
+  const revisedGroups = form.groups.map(({ key, label }) => ({ key, label, required: true }));
+  const { body: { data: proposal } } = await api().post(proposals).set('Authorization', inspector.auth)
+    .send({ templateKey: fuelType, baseRevision: form.revision, groups: revisedGroups }).expect(201);
+  const { body: { data: revised } } = await api().post(`${proposals}/${proposal._id}/submit`)
+    .set('Authorization', inspector.auth).send({ publish: true }).expect(200);
   expect(revised.revision).toBe(form.revision + 1);
-  expect(revised.groups[0].questions).toHaveLength(1);
+  expect(revised.format).toBe('CRITERIA');
 
   const { body: reread } = await publicReport(carId).expect(200);
   expect(reread).toEqual(published);

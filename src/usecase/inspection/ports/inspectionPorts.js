@@ -40,12 +40,10 @@
  * @property {(template: FormTemplate, baseRevision: number, actorId: string) => Promise<FormTemplate | null>} publish
  *   Atomically writes an immutable revision and advances the current pointer.
  *   Returns null on revision conflict.
- * @property {(id: string, viewer: {actorId: string, reviewer?: boolean}) => Promise<object | null>} findProposal
- * @property {(viewer: {actorId: string, reviewer?: boolean}, query: object) => Promise<{items: object[], nextCursor: string | null}>} listProposals
+ * @property {(id: string, actorId: string) => Promise<object | null>} findProposal
+ * @property {(actorId: string, query: object) => Promise<{items: object[], nextCursor: string | null}>} listProposals
  * @property {(draft: object) => Promise<object>} createProposal
  * @property {(id: string, actorId: string, changes: object) => Promise<object | null>} updateProposalDraft
- * @property {(id: string, actorId: string) => Promise<object | null>} submitProposal
- * @property {(id: string, actorId: string, reason: string) => Promise<object | null>} returnProposal
  * @property {(id: string, actorId: string) => Promise<FormTemplate | null>} publishProposal
  *
  * @typedef {object} InspectionRecordRepository
