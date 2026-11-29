@@ -122,19 +122,19 @@ test('gives Sales Staff read access and restricts submission and writes to inspe
   }
 });
 
-test('authorizes form writes by full role set and validates configuration shape', async () => {
+test('requires explicit confirmation and both Inspector write and submit permissions to publish a template', async () => {
   const getTemplate = jest.fn(() => template);
-  const updateTemplate = jest.fn(() => ({ ...template, revision: 2 }));
-  const api = appFor({ getTemplate, updateTemplate });
+  const submitTemplateProposal = jest.fn(() => ({ ...template, revision: 2 }));
+  const api = appFor({ getTemplate, submitTemplateProposal });
   await api.get(`${base}/form-templates/ELECTRIC`).set('Authorization', 'inspector').expect(200);
-  const payload = { baseRevision: 1, groups: template.groups };
-  await api.put(`${base}/form-templates/ELECTRIC`).set('Authorization', 'non-admin').send(payload).expect(403);
-  const malformed = structuredClone(payload);
-  malformed.groups[0].questions[0].config = { maxLength: 5 };
-  await api.put(`${base}/form-templates/ELECTRIC`).set('Authorization', 'admin').send(malformed).expect(422);
-  expect(updateTemplate).not.toHaveBeenCalled();
-  await api.put(`${base}/form-templates/ELECTRIC`).set('Authorization', 'admin').send(payload).expect(200);
-  expect(updateTemplate).toHaveBeenCalledWith('ELECTRIC', admin, payload);
+  const submitTemplate = (user) => api.post(`${base}/form-template-proposals/${id}/submit`).set('Authorization', user);
+  await submitTemplate('non-admin').send({ publish: true }).expect(403);
+  await submitTemplate('admin').send({ publish: true }).expect(403);
+  await submitTemplate('inspector').send({}).expect(422);
+  await submitTemplate('inspector').send({ publish: 'true' }).expect(422);
+  expect(submitTemplateProposal).not.toHaveBeenCalled();
+  await submitTemplate('inspector').send({ publish: true }).expect(200);
+  expect(submitTemplateProposal).toHaveBeenCalledWith(id, inspector);
 });
 
 test('strips server-owned draft fields and routes only authenticated actor data', async () => {

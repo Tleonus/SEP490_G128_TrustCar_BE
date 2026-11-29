@@ -1,7 +1,7 @@
 ---
 type: srs-erd
 feature: cpo-inspection
-updated: 2026-11-25
+updated: 2026-11-29
 ---
 
 # ERD đề xuất cho ba luồng kiểm định CPO
@@ -10,7 +10,7 @@ updated: 2026-11-25
 
 Đây là mô hình mục tiêu đối chiếu với database TrustCar hiện tại, chưa phải schema đã triển khai. ERD có **16 collection tổng cộng**: 10 collection hiện có được giữ hoặc điều chỉnh, 6 collection mới, với **27 quan hệ logic**. Các bộ tiêu chí nằm nhúng trong bản revision hiện có, không tách thành collection item riêng. `cars.cpoCertificateId` tiếp tục là mã CPO hiện hành; không thêm con trỏ trùng. Các trường và collection cần thay đổi được giải thích sau sơ đồ.
 
-**Revision đang áp dụng** cho biết tiêu chí dùng khi tạo phiếu mới. Phiếu kiểm định và tự đánh giá đều giữ liên kết đến revision đã dùng. Xe giữ CPO v1 cho đến khi lần kiểm định showroom theo revision mới được duyệt và đạt. Tự đánh giá của khách không cấp chứng nhận CPO.
+**Revision đang áp dụng** cho biết tiêu chí dùng khi tạo phiếu mới. Phiếu kiểm định và tự đánh giá đều giữ liên kết đến revision đã dùng. Xe giữ CPO v1 cho đến khi Inspector nộp phiếu tái kiểm định đạt theo revision mới. Tự đánh giá của khách không cấp chứng nhận CPO. [Hợp đồng vận hành showroom](../frontend-handoff.md)
 
 ## Luồng 1 · Showroom nhập xe và kiểm định
 
@@ -18,37 +18,37 @@ updated: 2026-11-25
 flowchart TD
     A["Nhập hoặc chọn xe trong kho"] --> B["Mở phiếu theo mẫu đang áp dụng"]
     B --> C["Kiểm định viên xem xe và chấm từng tiêu chí"]
-    C --> D["Nộp phiếu chờ admin duyệt"]
-    D --> E{"Admin duyệt?"}
-    E -->|Trả lại kèm lý do| C
-    E -->|Duyệt| F{"Tất cả tiêu chí đều đạt?"}
-    F -->|Có| G["Cấp CPO theo phiên bản của phiếu"]
+    C --> D["Inspector nộp phiếu"]
+    D --> E{"Đủ số km và kết quả bắt buộc?"}
+    E -->|Chưa đủ| C
+    E -->|Đủ| F{"Tất cả tiêu chí bắt buộc đạt?"}
+    F -->|Có| G["Cấp CPO theo phiên bản của phiếu và mở bán"]
     F -->|Không| H["Chốt phiếu không đạt"]
 ```
 
 - Phiếu giữ `carId` để lấy dữ liệu nhận dạng xe từ `cars`; chỉ lưu số km đo tại lần kiểm định. Mỗi tiêu chí có một dòng trong `inspection_results` gồm **Đạt**, **Không đạt** hoặc **Chưa kiểm tra được**, kèm ghi chú/ảnh khi cần.
-- Người kiểm định nộp; admin khác người nộp duyệt hoặc trả lại. Khi đạt, phiếu và `cars.cpoCertificateId` được cập nhật trong cùng giao dịch. Không thêm currentInspectionId thứ hai. Xe có nhiều lần kiểm định nhưng tối đa một phiếu đang mở.
+- Hệ thống chốt phiếu ngay khi Inspector nộp đủ dữ liệu. Khi đạt, phiếu và `cars.cpoCertificateId` được cập nhật trong cùng giao dịch. Xe có thể có nhiều lần kiểm định và tối đa một phiếu đang mở.
 
-## Luồng 2 · Showroom đề xuất mẫu, admin duyệt và xe nâng phiên bản
+## Luồng 2 · Inspector nộp mẫu và áp dụng phiên bản mới
 
 ```mermaid
 flowchart TD
-    A["Nhân viên showroom tạo bản nháp từ mẫu hiện hành"] --> B["Thêm hoặc sửa tiêu chí tổng quát"]
-    B --> C["Gửi phiên bản mới để admin duyệt"]
-    C --> D{"Admin duyệt mẫu?"}
-    D -->|Trả lại| B
-    D -->|Duyệt| E["Phát hành mẫu mới và kết thúc hiệu lực mẫu cũ"]
+    A["Inspector tạo bản nháp từ mẫu hiện hành"] --> B["Thêm hoặc sửa tiêu chí tổng quát"]
+    B --> C["Inspector nộp mẫu"]
+    C --> D{"Hợp lệ và đúng phiên bản cơ sở?"}
+    D -->|Cần cập nhật| B
+    D -->|Hợp lệ| E["Áp dụng ngay phiên bản mới cùng loại nhiên liệu"]
     E --> F["Xe đã kiểm định vẫn hiện phiên bản CPO cũ"]
     E --> G["Các phiếu mở mới dùng mẫu mới"]
     F --> H["Kiểm định viên mở phiếu mới và chấm lại xe"]
-    H --> I{"Phiếu mới được duyệt và đạt?"}
+    H --> I{"Phiếu tái kiểm định nộp đạt?"}
     I -->|Có| J["Xe hiển thị CPO theo phiên bản mới"]
-    I -->|Chưa duyệt hoặc không đạt| K["Chưa cấp CPO phiên bản mới"]
+    I -->|Chưa nộp hoặc không đạt| K["Xe giữ chứng nhận hiện hành"]
 ```
 
-Ví dụ, admin phát hành mẫu **v2** có thêm tiêu chí thân vỏ. Xe A có phiếu đạt theo **v1** nên vẫn hiển thị **CPO v1**. Kiểm định viên mở phiếu mới theo **v2** và điền từng tiêu chí cho xe A. Sau khi phiếu được duyệt và đạt, chứng nhận hiện hành của xe A chuyển sang **CPO v2**. Phiếu v1 vẫn tra được trong lịch sử.
+Inspector nộp mẫu **v2** có thêm tiêu chí thân vỏ. Xe A có phiếu đạt theo **v1** nên vẫn hiển thị **CPO v1**. Inspector mở phiếu tái kiểm định theo **v2** và nộp. Nếu đạt, chứng nhận hiện hành của xe A chuyển sang **CPO v2**. Phiếu v1 vẫn tra được trong lịch sử.
 
-Bản nháp/gửi duyệt nằm trong `inspection_form_template_proposals`; revision phát hành giữ bất biến trong `inspection_form_template_revisions`, còn `inspection_form_template_heads` trỏ tới revision đang áp dụng. Admin trả đề xuất về `DRAFT` hoặc duyệt để tạo revision mới, cập nhật head và ghi sự kiện vào `activity_logs` trong cùng giao dịch. Phiếu cũ giữ cặp `templateKey + checklistVersion` nên vẫn hiển thị CPO theo revision đã qua kiểm định.
+Bản soạn nằm trong `inspection_form_template_proposals`. Khi Inspector đứng tên nộp, backend tạo revision bất biến trong `inspection_form_template_revisions`, cập nhật `inspection_form_template_heads` và ghi sự kiện vào `activity_logs` trong cùng giao dịch. Phiếu cũ giữ cặp `templateKey + checklistVersion` để hiển thị CPO theo revision đã dùng.
 
 [Xem cách backend ghi dữ liệu công bố mẫu vào nhật ký chung](../../../src/infra/inspection/formTemplateRepository.js).
 
@@ -241,8 +241,8 @@ erDiagram
     FORM_REVISIONS |o..o| FORM_HEADS : "head trỏ revision hiện hành"
     FORM_REVISIONS |o..o{ ACTIVITY_LOGS : "nhật ký công bố mẫu"
     USERS |o--o{ ACTIVITY_LOGS : "thực hiện"
-    USERS ||--o{ FORM_PROPOSALS : "gửi đề xuất"
-    USERS |o..o{ FORM_PROPOSALS : "duyệt hoặc trả lại"
+    USERS ||--o{ FORM_PROPOSALS : "soạn và nộp mẫu"
+    USERS |o..o{ FORM_PROPOSALS : "người duyệt lịch sử"
     FORM_PROPOSALS |o..o| FORM_REVISIONS : "được phát hành thành"
     FORM_REVISIONS ||--o{ INSPECTIONS : "cặp templateKey + checklistVersion"
     FORM_REVISIONS ||--o{ SELF_ASSESS : "cặp templateKey + checklistVersion"
@@ -251,7 +251,7 @@ erDiagram
     CARS ||--o{ INSPECTIONS : "lịch sử kiểm định"
     INSPECTIONS |o..o| CARS : "CPO hiện hành theo mã chứng nhận"
     USERS ||--o{ INSPECTIONS : "kiểm định và nộp"
-    USERS |o..o{ INSPECTIONS : "duyệt phiếu"
+    USERS |o..o{ INSPECTIONS : "người duyệt phiếu lịch sử"
     INSPECTIONS ||--o{ INSP_RESULTS : "chấm từng tiêu chí"
     CUSTOMERS ||--o{ SELF_ASSESS : "tự đánh giá xe"
     CUSTOMERS |o--o| USERS : "tài khoản đăng nhập tùy chọn"
@@ -277,7 +277,7 @@ erDiagram
 | `activity_logs` | `eventType`, `performedBy`, `targetModel`, `targetId`, `targetCode`, `changes`, `createdAt` | Dùng chung nhật ký hệ thống. `targetId` trỏ đến revision vừa công bố. `changes` giữ số phiên bản trước và sau. |
 | `inspectionrecords` | `carId`, `inspectorId`, `status`, `source`, `templateKey`, `checklistVersion`, người nộp/duyệt, `odo`, `result`, `cpoCertificateId`, thời gian | Giữ collection/lịch sử và trạng thái duyệt. Phiếu mới chỉ giữ dữ liệu đầu, người thực hiện, số km đo và kết luận. Bỏ khỏi đường ghi mới dữ liệu xe lặp, snapshot checklist, mảng answers/groups/ảnh và tiêu chí nhúng; kết quả tiêu chí chuyển sang `inspection_results`. Trường lịch sử cũ vẫn được đọc theo schema legacy. |
 | `cars` | `vehicleCode`, `cpoCertificateId` | Giữ mã CPO duy nhất hiện tại. Hãng, model, variant, năm và màu tiếp tục đọc từ xe. Không thêm `currentInspectionId`; API hiện tìm hồ sơ chứng nhận theo `carId + cpoCertificateId`. |
-| `users` | `_id`, danh tính tài khoản | Giữ làm người đề xuất/duyệt mẫu, kiểm định viên và admin duyệt phiếu. |
+| `users` | `_id`, danh tính tài khoản | Xác định Inspector đã soạn, nộp mẫu hoặc kiểm định xe. Các liên kết người duyệt còn dùng để tra lịch sử. |
 | `customers` | `_id`, `fullName`, `phone`, email và thông tin CRM | Giữ danh tính người tạo hồ sơ tự đánh giá. Chưa có account/customer mapping nào được tự giả định trong ERD này. |
 | `leads` | `customer` bắt buộc, `car` tùy chọn, stage và thông tin tiếp nhận | Giữ collection CRM; đề xuất thêm `selfAssessmentId` và `valuationRequestId` tùy chọn để mở đúng hồ sơ/lần giá khi tư vấn. |
 | `car_models` | `make`, `model`, `variant` | Tái dùng danh mục khi khách chọn được xe trong danh mục. Nếu không khớp, hồ sơ tự đánh giá giữ snapshot tên xe do khách khai. |
@@ -287,7 +287,7 @@ erDiagram
 
 | Collection | Một bản ghi là gì? | Trường chính |
 | --- | --- | --- |
-| `inspection_form_template_proposals` | Một bản showroom gửi admin xin thay đổi tiêu chí. | `templateKey`, `baseRevision`, `groups` đề xuất, trạng thái, người/thời điểm nộp, người/thời điểm duyệt, lý do trả lại, revision phát hành. |
+| `inspection_form_template_proposals` | Một bản Inspector soạn để cập nhật tiêu chí. | `templateKey`, `baseRevision`, `groups`, trạng thái, người và thời điểm nộp, revision phát hành. Trường người duyệt, thời điểm duyệt, lý do trả lại phục vụ dữ liệu lịch sử. |
 | `inspection_results` | Kết quả của một tiêu chí trong một lần showroom kiểm định. | `inspectionId`, `criterionId`, `outcome`, `note`, `evidenceImages` tùy chọn. Một cặp phiếu–criterion chỉ có tối đa một dòng. |
 | `self_assessments` | Hồ sơ tự khai của khách theo revision mẫu. | Customer, `templateKey + checklistVersion`, model danh mục/snapshot, năm, nhiên liệu, số km, tình trạng, trạng thái, kết luận sơ bộ và `initialPhotos[]`. |
 | `self_assess_results` | Kết quả tự khai của khách cho một tiêu chí. | `selfAssessmentId`, `criterionId`, `outcome` và ghi chú. |
@@ -297,7 +297,7 @@ erDiagram
 ### Quy tắc dữ liệu
 
 - Revision được nhận diện bằng cặp `templateKey + revision`; trong `inspectionrecords` phiên bản hiện ghi ở `templateKey + checklistVersion` (checklistVersion hiện là chuỗi). Quan hệ tới revision và `criterionId` là tham chiếu logic, không phải FK MongoDB được cưỡng chế.
-- Khi admin duyệt đề xuất, tạo revision bất biến, cập nhật head và ghi audit trong cùng transaction. Xe giữ nguyên `cpoCertificateId` cũ sau khi phát hành mẫu mới; chỉ phiếu showroom mới đã duyệt và đạt thay chứng nhận hiện hành.
+- Khi Inspector nộp mẫu hợp lệ, tạo revision bất biến, cập nhật head và ghi nhật ký trong cùng giao dịch. Xe giữ `cpoCertificateId` của phiếu đã cấp đến khi có lần tái kiểm định đạt.
 - `inspection_results` và `self_assess_results` lưu từng tiêu chí, không nhét mảng con vào `inspectionrecords`. Không chép thông tin xe từ `cars` vào phiếu kiểm định; chỉ giữ số km thực đo của lần đó.
 - Kết luận CPO được tính từ các tiêu chí bắt buộc của revision. Khách tự khai PASS không cấp CPO và không đổi trạng thái xe trong kho.
 - `initialPhotos[]` và `extraPhotos[]` lưu chuỗi khóa ảnh trên dịch vụ lưu trữ. Xác minh quyền sở hữu khóa ảnh trước khi lưu. AI theo `selfAssessmentId` để lấy ảnh ban đầu rồi đọc ảnh bổ sung của lượt hiện tại. Giá kết quả giữ phương pháp, nguồn, phiên bản mô hình và rule đã dùng nếu có.

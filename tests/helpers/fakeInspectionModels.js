@@ -330,8 +330,6 @@ export const setupInspectionHarness = async () => {
   const proposalFor = (filter) => [...formProposals.values()].find((row) => matches(row, filter));
   jest.spyOn(FormTemplateProposal, 'findOne').mockImplementation((filter) =>
     fakeQuery(FormTemplateProposal, () => proposalFor(filter)));
-  jest.spyOn(FormTemplateProposal, 'findById').mockImplementation((id) =>
-    fakeQuery(FormTemplateProposal, () => formProposals.get(String(id))));
   jest.spyOn(FormTemplateProposal, 'findOneAndUpdate').mockImplementation((filter, update) =>
     fakeQuery(FormTemplateProposal, () => {
       const row = proposalFor(filter);
@@ -421,6 +419,17 @@ export const setupInspectionHarness = async () => {
     activity,
     formAudit,
     sessionStats,
+
+    async seedQuestionnaireRevision(definition) {
+      await FormTemplateRevision.create([definition]);
+      const { templateKey, revision } = definition;
+      formHeads.set(templateKey, { templateKey, revision });
+    },
+
+    async insertTemplateProposal(data) {
+      const [proposal] = await FormTemplateProposal.create([data]);
+      return String(proposal._id);
+    },
 
     useCriteriaTemplate(revision = 2) {
       const templateKey = 'GASOLINE';

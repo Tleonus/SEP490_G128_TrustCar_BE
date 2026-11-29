@@ -1,18 +1,18 @@
 # Bàn giao frontend · Kiểm định CPO
 
-Luồng UC-31 đến UC-34 cập nhật ngày 27/11/2026. Khi kiểm định viên nộp và các tiêu chí bắt buộc đều đạt, xe được cấp CPO và xuất hiện trên danh mục ngay. Tài liệu mô tả hợp đồng backend mới để nối vào FE. [Danh sách UC-27 đến UC-51](staff-use-cases.md)
+Luồng UC-31 đến UC-34 cập nhật ngày 29/11/2026. Inspector nộp mẫu để áp dụng phiên bản mới ngay. Khi Inspector nộp phiếu xe và các tiêu chí bắt buộc đều đạt, xe được cấp CPO và xuất hiện trên danh mục. [Danh sách UC-27 đến UC-51](staff-use-cases.md)
 
 ## Phân công trên tài khoản nhiều vai trò
 
 | Vai trò | Mục CPO trong menu | Công việc |
 | --- | --- | --- |
-| `ADMIN` | **Chứng nhận CPO**, **Duyệt đề xuất mẫu** | Tra cứu chứng nhận theo UC-34. Duyệt đề xuất thay đổi tiêu chí theo quy trình cấu hình mẫu hiện hành. |
-| `INSPECTOR` | **Kiểm định xe**, **Mẫu kiểm định**, **Chứng nhận CPO** | Bắt đầu, tiếp tục, kiểm định lại và nộp phiếu. Xem mẫu hiện hành, soạn và gửi đề xuất thay đổi mẫu. Tra cứu chứng nhận theo UC-34. |
+| `ADMIN` | **Chứng nhận CPO** | Tra cứu chứng nhận theo UC-34. |
+| `INSPECTOR` | **Kiểm định xe**, **Mẫu kiểm định**, **Chứng nhận CPO** | Bắt đầu, tiếp tục, kiểm định lại và nộp phiếu. Xem, soạn và nộp mẫu để áp dụng ngay. Tra cứu chứng nhận theo UC-34. |
 | `SALES_STAFF` | **Chứng nhận CPO** | Xem danh sách xe đã được cấp CPO, mở chi tiết, tải PDF và in tem QR khi có mã xác minh. |
 
 Một tài khoản có nhiều vai trò nhận tập chức năng hợp nhất. Hiện **Chứng nhận CPO** một lần nếu tài khoản có từ hai vai trò trở lên. FE đọc toàn bộ `roleNames` và quyền hiệu lực, áp dụng cùng điều kiện cho menu, URL trực tiếp và nút thao tác.
 
-Phạm vi thay đổi được hiểu là bỏ duyệt **phiếu từng xe**. Phần **Duyệt đề xuất mẫu** ở trên dựa trên quy trình cấu hình mẫu đã chốt trước đó. Đề xuất mẫu và phiếu của xe có hai vòng đời riêng.
+Đường dẫn quản trị cũ `/admin/approval` chuyển về danh sách chứng nhận. Hợp đồng nộp mẫu v7 cần frontend và backend cùng phiên bản.
 
 ## 1. Ba giá trị phiên bản FE cần dùng đúng
 
@@ -52,7 +52,7 @@ Tên xe hiển thị hãng, dòng và phiên bản xe. Trạng thái xuất hi�
 | ODO thực đo | Một ô số nguyên từ 0. Khi nộp, ODO phải từ số km đang lưu của xe trở lên. ODO thực đo và kết quả của tiêu chí kiểm tra ODO là hai dữ liệu riêng. |
 | Kết quả từng dòng | Ban đầu để **Chưa chấm**. Ba lựa chọn đã chấm là **Đạt** (`PASS`), **Không đạt** (`FAIL`) và **Không thể kiểm tra** (`NOT_CHECKABLE`). |
 | Ghi chú và ảnh minh chứng | Tùy chọn trên từng dòng. Ghi chú tối đa 1.000 ký tự, tối đa 5 ảnh. Màn mới chỉ cần thông tin xe để đọc, ODO và các dòng chấm. Các ô xác nhận lại hãng/dòng, câu hỏi con, ảnh bốn góc và lỗi nhỏ thuộc phiếu bảng câu hỏi cũ. |
-| Điều kiện nộp | Đã lưu ODO hợp lệ và đã chọn kết quả cho mọi dòng bắt buộc. Một dòng bắt buộc có `FAIL` hoặc `NOT_CHECKABLE` vẫn cho nộp để duyệt. Khi chốt, phiếu chỉ đạt nếu **tất cả dòng bắt buộc** là `PASS`. |
+| Điều kiện nộp | Đã lưu ODO hợp lệ và đã chọn kết quả cho mọi dòng bắt buộc. Các kết quả `FAIL` và `NOT_CHECKABLE` vẫn được nộp để chốt. Phiếu chỉ đạt nếu **tất cả dòng bắt buộc** là `PASS`. |
 
 **Lưu nháp.** Gọi `PATCH /:inspectionId`. Ví dụ dưới đây cập nhật ODO và một dòng của phiếu v2. Có thể chỉ gửi các dòng đã sửa. Với mỗi dòng được gửi lại, gửi cả ghi chú và danh sách ảnh muốn giữ vì backend ghi thay nội dung của dòng đó. Các dòng vắng mặt giữ kết quả cũ.
 
@@ -82,20 +82,18 @@ Tên xe hiển thị hãng, dòng và phiên bản xe. Trạng thái xuất hi�
 
 **Phiếu lịch sử.** Dùng màn bảng câu hỏi hiện có khi mẫu là `QUESTIONNAIRE` hoặc phiên bản mẫu cũ thiếu `format`. Phiếu đã nộp theo mẫu đó có thể mang `checklistSnapshot`. Bản ghi `LEGACY` có thể thiếu cả `template` và snapshot, khi đó hiển thị những trường lịch sử thực sự có. Với nháp mở trước khi đổi sang tiêu chí phẳng, luôn đọc lại chính phiếu để chọn giao diện. [Vòng đời đã kiểm thử](../../tests/inspection-criteria-lifecycle.test.js)
 
-## 3. Màn cấu hình mẫu và duyệt đề xuất
+## 3. Màn soạn và nộp mẫu kiểm định
 
-Kiểm định viên dùng màn **Mẫu kiểm định** để chọn nhiên liệu, xem mẫu và soạn đề xuất. Admin xử lý tại **Duyệt đề xuất mẫu**. Khi chuyển từ mẫu bảng câu hỏi, lấy `key`, `label` của năm nhóm ban đầu và đánh dấu bắt buộc. Cho sửa nhãn, thêm tiêu chí chung và chọn mục bắt buộc. Giữ nguyên `key` khi chỉ sửa tên. Khóa phải duy nhất trong một mẫu, dài tối đa 120 ký tự, dùng chữ Latin không dấu, chữ số, gạch dưới hoặc gạch ngang. Cần ít nhất một tiêu chí bắt buộc.
+Inspector chọn nhiên liệu và bấm **Soạn mẫu mới** từ mẫu hiện hành. Có thể **Lưu nháp** để tiếp tục sau. **Nộp mẫu** lưu thay đổi đang nhập và áp dụng phiên bản mới ngay. Khi chuyển từ mẫu bảng câu hỏi, lấy `key`, `label` của năm nhóm ban đầu và đánh dấu bắt buộc. Cho sửa nhãn, thêm tiêu chí chung và chọn mục bắt buộc. Giữ nguyên `key` khi chỉ sửa tên. Khóa phải duy nhất trong một mẫu, dài tối đa 120 ký tự, dùng chữ Latin không dấu, chữ số, gạch dưới hoặc gạch ngang. Cần ít nhất một tiêu chí bắt buộc.
 
 | Thao tác | API | Dữ liệu FE sử dụng |
 | --- | --- | --- |
-| Tạo đề xuất | `POST /form-template-proposals` | Gửi `{templateKey, baseRevision, groups}`. `groups` là **toàn bộ danh sách sau chỉnh sửa**, mỗi mục gồm `{key, label, required}`. Lấy `data._id` làm mã đề xuất. |
-| Mở danh sách và chi tiết | `GET /form-template-proposals` và `GET /form-template-proposals/:id` | Danh sách trả `data.items` và `data.nextCursor`. Trang sau truyền `before=nextCursor`. Lọc bằng `templateKey`, `status`. Khi mở xem hoặc sửa, lấy chi tiết để có `groups`. |
-| Sửa, gửi duyệt | `PUT /form-template-proposals/:id` và `POST /form-template-proposals/:id/submit` | Tác giả sửa nháp với `{baseRevision, groups}`. Nút gửi dùng body trống. Khi đã gửi, khóa trình sửa và hiện **Chờ duyệt**. |
-| Admin xem hàng chờ | `GET /form-template-proposals?status=PENDING_APPROVAL` | Mở chi tiết, hiển thị loại xe, revision cơ sở và các tiêu chí mà nhân viên đề xuất. |
-| Trả đề xuất | `POST /form-template-proposals/:id/return` | Gửi `{reason}` có nội dung, tối đa 1.000 ký tự. Trạng thái trả về là `DRAFT`. Dùng `reviewNote` để hiện lý do và cho tác giả sửa, gửi lại. |
-| Công bố mẫu | `POST /form-template-proposals/:id/approve` | Body trống. `data` là **mẫu đã phát hành**, gồm `templateKey`, `revision`, `format`, `groups`. Làm mới mẫu hiện hành và hàng chờ. Gửi lại cùng lệnh duyệt trả đúng revision đã phát hành. |
+| Tạo bản soạn | `POST /form-template-proposals` | Gửi `{templateKey, baseRevision, groups}`. `groups` là **toàn bộ danh sách sau chỉnh sửa**, mỗi mục gồm `{key, label, required}`. Lấy `data._id` làm mã bản soạn. |
+| Mở danh sách và chi tiết | `GET /form-template-proposals` và `GET /form-template-proposals/:id` | Inspector có quyền ghi đọc các bản mình đứng tên. Danh sách trả `data.items` và `data.nextCursor`. Trang sau truyền `before=nextCursor`. Lọc theo `templateKey`, `status`. Chi tiết có `groups`. |
+| Lưu bản soạn | `PUT /form-template-proposals/:id` | Tác giả gửi `{baseRevision, groups}`. Bản cũ đang chờ được mở dưới nhãn **Nháp cũ** và chuyển sang `DRAFT` khi lưu. |
+| Nộp mẫu | `POST /form-template-proposals/:id/submit` | Inspector có quyền ghi và nộp gửi `{ "publish": true }`. `data` trả mẫu đã phát hành gồm `templateKey`, `revision`, `format` và `groups`. Tải lại mẫu hiện hành. Gửi lại cùng bản soạn trả revision đã phát hành. |
 
-**Xung đột phiên bản.** Nếu hai đề xuất cùng dựa trên v1, sau khi một đề xuất tạo v2, duyệt đề xuất còn lại trả `409 FORM_REVISION_CONFLICT`. Giữ nội dung đề xuất để đối chiếu. Admin trả về nháp, tác giả tải mẫu hiện hành, rà lại các thay đổi và lưu với phiên bản cơ sở mới trước khi gửi lại. Nút **Công bố** của màn tiêu chí dùng luồng đề xuất trên. Tuyến `PUT /form-templates/:templateKey` dành cho công cụ quản lý bảng câu hỏi cũ. [Kiểm thử đề xuất và phiên bản](../../tests/inspection-template-proposals.test.js)
+**Xung đột phiên bản.** Nếu hai bản soạn cùng dựa trên v1, bản nộp sau khi v2 được áp dụng nhận `409 FORM_REVISION_CONFLICT`. Inspector giữ nội dung bản soạn để đối chiếu, chọn phiên bản cơ sở mới rồi nộp lại. Body rỗng của client cũ nhận `422 VALIDATION_ERROR`. Các tuyến duyệt, trả mẫu hoặc ghi mẫu trực tiếp của Admin đã được gỡ. [Kiểm thử nộp mẫu và phiên bản](../../tests/inspection-template-proposals.test.js)
 
 ## 4. Hợp đồng API cho FE
 
@@ -107,7 +105,7 @@ Kiểm định viên dùng màn **Mẫu kiểm định** để chọn nhiên li�
 | `GET /certificates?search=&page=1&limit=20` | Ba vai trò nội bộ có quyền đọc. Trả `data[]` gồm thông tin xe, mã hiện hành, `inspectionId`, `hasVerificationQr` và `meta` phân trang. |
 | `GET /certificates/:carId` | Ba vai trò nội bộ có quyền đọc. Trả thông tin xe, ID phiếu đã cấp, loại mẫu, `templateRevision` và `verificationPath` nếu QR có hiệu lực. Dùng đường dẫn báo cáo và PDF công khai ở mục 6 cho xe đủ điều kiện hiển thị công khai. |
 
-FE xác nhận thao tác **Nộp phiếu** vì kết quả đạt sẽ đưa xe lên danh mục. Menu admin dùng **Duyệt đề xuất mẫu**. Tuyến admin duyệt phiếu xe đã được bỏ khỏi router. Admin có thể trả phiếu lịch sử đang `PENDING_APPROVAL` về nháp qua tuyến `PUT /:inspectionId/reject` để kiểm định viên xem lại trước khi nộp. Các phiếu như Mazda 3 demo trên `trustcar_dev` chỉ đổi khi được xử lý chủ động. Tuyến mở bán riêng dành cho xe cũ đã ở `APPROVED_CPO`, do Inspector có quyền nộp thực hiện. [Router kiểm định](../../src/interface/inspection/inspectionRouter.js)
+FE xác nhận thao tác **Nộp phiếu** vì kết quả đạt sẽ đưa xe lên danh mục. Với phiếu xe lịch sử đang `PENDING_APPROVAL`, tuyến chuyển tiếp `PUT /:inspectionId/reject` đưa phiếu về nháp để kiểm định viên xem lại trước khi nộp. Tuyến mở bán riêng dành cho xe cũ đã ở `APPROVED_CPO`, do Inspector có quyền nộp thực hiện. [Router kiểm định](../../src/interface/inspection/inspectionRouter.js)
 
 ## 5. Phản hồi lỗi trên màn hình
 

@@ -80,22 +80,16 @@ test('requires both the ADMIN role and inspection administration permission', as
   expect(h.record(id).status).toBe('DRAFT');
 });
 
-test('ADMIN publishes a form revision through the mounted router', async () => {
+test('the previous direct template update is no longer available to Admin', async () => {
   const admin = await h.loginAs('ADMIN');
   const sales = await h.loginAs('SALES_STAFF');
   const url = `${BASE}/form-templates/ELECTRIC`;
   await api().get(url).set('Authorization', sales.auth).expect(403);
   const { body } = await api().get(url).set('Authorization', admin.auth).expect(200);
-  const groups = body.data.groups;
-  groups[0].questions.push({ id: 'new-note', label: 'Ghi chú', required: false, type: 'TEXT', config: { maxLength: 60 } });
-  const put = (actor) => api().put(url).set('Authorization', actor.auth).send({ baseRevision: 1, groups });
-  await put(sales).expect(403);
-  const published = await put(admin).expect(200);
-  expect(published.body.data).toMatchObject({ templateKey: 'ELECTRIC', revision: 2 });
-  expect(h.formAudit).toMatchObject([{ eventType: 'INSPECTION_TEMPLATE_PUBLISHED', revision: 2 }]);
-  const gas = await api().get(`${BASE}/form-templates/GASOLINE`).set('Authorization', admin.auth).expect(200);
-  expect(gas.body.data.revision).toBe(1);
-  expect((await put(admin).expect(409)).body.code).toBe('FORM_REVISION_CONFLICT');
+  await api().put(url).set('Authorization', admin.auth)
+    .send({ baseRevision: body.data.revision, groups: body.data.groups }).expect(404);
+  expect(h.formAudit).toHaveLength(0);
+  expect((await api().get(url).set('Authorization', admin.auth).expect(200)).body.data).toEqual(body.data);
 });
 
 test('CUSTOMER cannot read or create inspection records', async () => {
