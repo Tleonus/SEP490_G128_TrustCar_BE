@@ -45,6 +45,7 @@ import publicChatRoutes     from './publicChatRoutes.js';
 import profileRoutes        from './profileRoutes.js';
 import depositRoutes        from './depositRoutes.js';
 import { publicRouter as publicServiceRoutes, manageRouter as manageServiceRoutes } from './serviceRoutes.js';
+import { publicRouter as publicBlogRoutes, manageRouter as manageBlogRoutes } from './blogRoutes.js';
 import trackRoutes          from './trackRoutes.js';
 import vehicleHistoryRoutes from './vehicleHistoryRoutes.js';
 import analyticsRoutes      from './analyticsRoutes.js';  // KAN-100
@@ -119,6 +120,10 @@ router.use('/deposits', depositRoutes);
 // ── Showroom Services (KAN-96) ─────────────────────────────────────────────
 router.use('/public/services', publicServiceRoutes);
 router.use('/manage/services', manageServiceRoutes);
+
+// ── Blog / Tin tức & External Used-Car News Sync ───────────────────────────
+router.use('/public/blog', publicBlogRoutes);
+router.use('/manage/blog', manageBlogRoutes);
 
 // ── Interaction Tracking (KAN-97) ──────────────────────────────────────────
 router.use('/track', trackRoutes);
