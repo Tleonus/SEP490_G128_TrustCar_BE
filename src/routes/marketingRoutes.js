@@ -27,11 +27,14 @@ const captionSchema = Joi.object({
   length: Joi.string().valid(...Object.values(Lengths)).default(Lengths.MEDIUM),
 });
 
-/** KAN-91: caption do Admin chọn từ 3 phương án; ảnh mặc định là ảnh chính của xe. */
+/** KAN-91: caption do Admin chọn từ 3 phương án; ảnh có thể gửi nhiều (tối đa 10). */
 const facebookPublishSchema = Joi.object({
   carId: Joi.string().trim().max(64).required(),
   caption: Joi.string().trim().min(1).max(5000).required(),
   imageUrl: Joi.string().trim().uri({ scheme: ['http', 'https'] }).max(2048).allow(null, ''),
+  imageUrls: Joi.array().items(
+    Joi.string().trim().uri({ scheme: ['http', 'https'] }).max(2048)
+  ).max(10).allow(null),
 });
 
 /**

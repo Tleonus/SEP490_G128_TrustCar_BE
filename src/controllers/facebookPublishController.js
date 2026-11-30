@@ -10,16 +10,17 @@ import { sendSuccess } from '../utils/apiResponse.js';
 /**
  * @route  POST /api/v1/marketing/facebook/publish
  * @access Admin
- * @body   { carId, caption, imageUrl? }
+ * @body   { carId, caption, imageUrl?, imageUrls? }
  * @desc   Đăng ảnh + caption lên Facebook Page đã cấu hình, trả postId và link bài viết.
  */
 export const publishCarPost = async (req, res, next) => {
   try {
-    const { carId, caption, imageUrl } = req.body;
+    const { carId, caption, imageUrl, imageUrls } = req.body;
     const result = await facebookPublishService.publishCarPost({
       carId,
       caption,
       imageUrl: imageUrl || null,
+      imageUrls: imageUrls || null,
       userId: req.userId,
       ipAddress: req.ip,
     });
