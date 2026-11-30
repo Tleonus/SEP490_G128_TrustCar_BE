@@ -22,11 +22,12 @@ import { rescheduleVisitAsStaff } from '../services/appointmentRescheduleService
 import { getStaffSlots } from '../services/appointmentStaffSlotService.js';
 import { searchCustomersForStaff, createVisitForCustomer } from '../services/appointmentStaffBookingService.js';
 import { listAssigneeOptions, reassignVisit } from '../services/appointmentAssigneeService.js';
+import { visitViewerOf } from '../services/appointmentVisitRules.js';
 import { sendSuccess, sendPaginated } from '../utils/apiResponse.js';
 
 export const list = async (req, res, next) => {
   try {
-    const { visits, pagination } = await listVisits({ query: req.query, userId: req.userId, ipAddress: req.ip });
+    const { visits, pagination } = await listVisits({ query: req.query, userId: req.userId, viewerId: visitViewerOf(req), ipAddress: req.ip });
     return sendPaginated(res, 'Visits retrieved successfully.', visits, pagination);
   } catch (error) {
     return next(error);
@@ -68,7 +69,7 @@ export const reschedule = async (req, res, next) => {
 export const slots = async (req, res, next) => {
   try {
     const { from, to, carIds, excludeVisitId } = req.query;
-    const data = await getStaffSlots({ from, to, carIds, excludeVisitId });
+    const data = await getStaffSlots({ from, to, carIds, excludeVisitId, viewerId: visitViewerOf(req) });
     return sendSuccess(res, 200, 'Visit slots retrieved successfully.', data);
   } catch (error) {
     return next(error);

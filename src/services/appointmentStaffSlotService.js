@@ -21,7 +21,7 @@ import { fail } from './appointmentErrors.js';
 import { parseRange } from './appointmentSlotService.js';
 import { vnDateKey, slotStartsForDate, staffWindowReason, formatVnIso } from './appointmentSlotRules.js';
 import { findOpenInRangeWithCode, findVisitRowsByAnyId, loadVisitContext } from './appointmentQueries.js';
-import { groupIntoVisits, deriveVisitStatus, visitCodeOf } from './appointmentVisitRules.js';
+import { groupIntoVisits, deriveVisitStatus, visitCodeOf, visibleTo } from './appointmentVisitRules.js';
 
 const DAY_MS = 24 * 3600 * 1000;
 const idOf = (value) => String(value);
@@ -68,10 +68,12 @@ const reasonFor = (start, { visits, wanted, now, capacity }) => {
  * @param {string} p.from  `YYYY-MM-DD` (Vietnam day).
  * @param {string} p.to    `YYYY-MM-DD`, inclusive (at most 14 days, within 60 days).
  * @param {string[]} [p.carIds]  Cars to check for conflicts; none → only capacity is judged.
+ * @param {string|null} [p.viewerId] Sales staff viewing: the slot lists only their own and unassigned visits
+ *   (others become `othersCount`); places left are still counted for the whole showroom. null = ADMIN.
  * @param {string} [p.excludeVisitId] A visit (any appointment id of it) to ignore, e.g. the one being moved.
  * @returns {Promise<{ days: Array<{ date: string, slots: object[] }> }>}
  */
-export const getStaffSlots = async ({ from, to, carIds = [], excludeVisitId = null, now = new Date() }) => {
+export const getStaffSlots = async ({ from, to, carIds = [], excludeVisitId = null, viewerId = null, now = new Date() }) => {
   const { first, days } = parseRange(from, to, now);
   const dateKeys = Array.from({ length: days }, (_, i) => vnDateKey(new Date(first.getTime() + i * DAY_MS)));
   const { capacityOn, staffing } = await getDayCapacities(dateKeys); // Admin ceiling and staff at work each day
@@ -106,7 +108,8 @@ export const getStaffSlots = async ({ from, to, carIds = [], excludeVisitId = nu
         staffAtWork, // sales staff at work that day (null when not tracked)
         reason,
         ...(busy ? { carIds: busy } : {}),
-        visits: there.map((visit) => visitBrief(visit, context)),
+        visits: there.filter((visit) => visibleTo(visit, viewerId)).map((visit) => visitBrief(visit, context)),
+        othersCount: there.filter((visit) => !visibleTo(visit, viewerId)).length,
       };
     });
     result.push({ date, slots });

@@ -19,7 +19,7 @@ import {
   findRowsInRange, findVisitRowsByAnyId, loadVisitContext,
 } from './appointmentQueries.js';
 import {
-  canTransition, cancellationOf, deriveVisitStatus, groupIntoVisits, isOpenRow, needsReminderCall, needsOutcome, visitContaining,
+  canTransition, cancellationOf, deriveVisitStatus, groupIntoVisits, isOpenRow, needsReminderCall, needsOutcome, visitContaining, visibleTo,
 } from './appointmentVisitRules.js';
 import { countReschedules } from './appointmentRescheduleChain.js';
 import { toStaffVisit } from './appointmentVisitMapper.js';
@@ -96,11 +96,13 @@ const matchesFilters = (visit, query, now, staffing) => {
  * @param {object} p
  * @param {object} [p.query] `{ status?, carId?, from?, to?, cancellationType?, needsReminderCall?, needsOutcome?, page?, limit? }`
  * @param {string|null} [p.userId]  Staff user (recorded when reconciliation cancels something).
+ * @param {string|null} [p.viewerId] Sales staff viewing (own + unassigned visits only); null = ADMIN, all visits.
  */
-export const listVisits = async ({ query = {}, userId = null, ipAddress, now = new Date() }) => {
+export const listVisits = async ({ query = {}, userId = null, viewerId = null, ipAddress, now = new Date() }) => {
   const { start, end } = boundsOf(query, now);
   await reconcileOpenAppointments({ userId, ipAddress, now }); // never throws
-  const all = groupIntoVisits(await findRowsInRange(start, end));
+  // sales staff: only their own visits and the unassigned ones; ADMIN (viewerId null): all
+  const all = groupIntoVisits(await findRowsInRange(start, end)).filter((visit) => visibleTo(visit, viewerId));
   const staffing = isTrue(query.needsStaff) ? await staffingOf(all) : undefined;
   const matching = all.filter((visit) => matchesFilters(visit, query, now, staffing));
   const visits = orderForStaff(matching, { sort: query.sort, now });
