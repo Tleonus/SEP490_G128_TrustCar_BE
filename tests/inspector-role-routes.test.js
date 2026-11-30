@@ -25,7 +25,9 @@ test('INSPECTOR can create, read and submit, and receives 403 on admin routes', 
   await sendForApproval(id, inspector).expect(200);
   await reject(id, inspector).expect(403);
   await api().post(`${BASE}/${id}/approve`).set('Authorization', inspector.auth).expect(404);
-  await api().put(`${BASE}/cars/${carId}/approve-sale`).set('Authorization', inspector.auth).expect(400);
+  // Separation of duties: the inspector's job ends at submit — putting the car
+  // on the floor is SALES_STAFF's call, so the route is closed to INSPECTOR.
+  await api().put(`${BASE}/cars/${carId}/approve-sale`).set('Authorization', inspector.auth).expect(403);
 });
 
 test.each(['fallback', 'populated'])('SALES_STAFF plus INSPECTOR inherits write via %s roles', async (source) => {

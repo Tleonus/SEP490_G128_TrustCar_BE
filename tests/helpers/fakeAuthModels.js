@@ -17,12 +17,12 @@
  *   emulated: a violating write throws a MongoServerError-like E11000 error.
  *
  * Supported query surface (keep in sync with what the auth code actually uses):
- *   User:     findOne / findById / exists / create / updateOne / findOneAndUpdate / save
+ *   User:     findOne / findById / exists / create / updateOne / findOneAndUpdate / save / countDocuments
  *   Customer: find / findOne / findById / create / updateOne / deleteOne
  *   Role:     findOne (fixed in-memory roles)
  *   chain: .select('+a -b') .populate() .lean() and await
  *   update operators: $set, $unset, $inc
- *   filter operators: equality (dot paths), $gt, $gte, $lt, $lte, $ne
+ *   filter operators: equality (dot paths, array-contains), $gt, $gte, $lt, $lte, $ne, $in, $or, $and
  *
  * Usage (top of a test file):
  *   import { setupAuthHarness } from './helpers/fakeAuthModels.js';
@@ -84,21 +84,46 @@ const isOperatorObject = (cond) =>
   !(cond instanceof mongoose.Types.ObjectId) &&
   Object.keys(cond).some((k) => k.startsWith('$'));
 
+/**
+ * Matches one field condition the way MongoDB does for the operators the auth
+ * code uses. Supports the array field semantics (`roleNames: 'ADMIN'` matches a
+ * document whose array contains ADMIN), `null` matching a missing path, and $in.
+ */
+const matchesValue = (actualRaw, cond) => {
+  const actual = norm(actualRaw);
+  const isArray = Array.isArray(actualRaw);
+
+  if (!isOperatorObject(cond)) {
+    if (cond === null) return actualRaw === null || actualRaw === undefined;
+    if (isArray) return actualRaw.some((v) => norm(v) === norm(cond));
+    return actual === norm(cond);
+  }
+
+  return Object.entries(cond).every(([op, expected]) => {
+    switch (op) {
+      case '$gt':  return actual !== undefined && actual >  norm(expected);
+      case '$gte': return actual !== undefined && actual >= norm(expected);
+      case '$lt':  return actual !== undefined && actual <  norm(expected);
+      case '$lte': return actual !== undefined && actual <= norm(expected);
+      case '$ne':  return isArray
+        ? !actualRaw.some((v) => norm(v) === norm(expected))
+        : actual !== norm(expected);
+      case '$in': {
+        const list = (Array.isArray(expected) ? expected : [expected]).map(norm);
+        return isArray
+          ? actualRaw.some((v) => list.includes(norm(v)))
+          : list.includes(actual);
+      }
+      default: throw new Error(`fakeAuthModels: unsupported filter operator ${op}`);
+    }
+  });
+};
+
 const matches = (doc, filter = {}) =>
   Object.entries(filter).every(([path, cond]) => {
-    const actual = norm(getPath(doc, path));
-    if (!isOperatorObject(cond)) return actual === norm(cond);
-    return Object.entries(cond).every(([op, expected]) => {
-      const e = norm(expected);
-      switch (op) {
-        case '$gt':  return actual !== undefined && actual >  e;
-        case '$gte': return actual !== undefined && actual >= e;
-        case '$lt':  return actual !== undefined && actual <  e;
-        case '$lte': return actual !== undefined && actual <= e;
-        case '$ne':  return actual !== e;
-        default: throw new Error(`fakeAuthModels: unsupported filter operator ${op}`);
-      }
-    });
+    if (path === '$or')  return Array.isArray(cond) && cond.some((sub) => matches(doc, sub));
+    if (path === '$and') return Array.isArray(cond) && cond.every((sub) => matches(doc, sub));
+    return matchesValue(getPath(doc, path), cond);
   });
 
 const applyUpdate = (doc, update) => {
@@ -237,6 +262,11 @@ export const setupAuthHarness = async () => {
     return Promise.resolve(raw ? { _id: raw._id } : null);
   });
 
+  // Used by the "at least one active administrator" guard in userService.
+  jest.spyOn(User, 'countDocuments').mockImplementation((filter = {}) => Promise.resolve(
+    [...users.values()].filter((u) => matches(u, filter)).length
+  ));
+
   jest.spyOn(User, 'updateOne').mockImplementation((filter, update) => {
     const raw = findRaw(filter);
     if (raw) {
@@ -335,6 +365,23 @@ export const setupAuthHarness = async () => {
   jest.spyOn(Role, 'findOne').mockImplementation((filter = {}) => listQuery(() => {
     const name = filter.name;
     return roleIds[name] && filter.isActive !== false ? { _id: roleIds[name], name, isActive: true } : null;
+  }));
+
+  // Role.find: resolves the fix TO default roles from the filter userService
+  // uses when it replaces a user's role set ({ _id: { $in: [...] }, isActive: true })
+  // and the one getAssignableRoles uses ({ name: { $in: StaffRoles } }).
+  const { ROLE_PERMISSIONS } = await import('../../src/constants/appConstants.js');
+  jest.spyOn(Role, 'find').mockImplementation((filter = {}) => listQuery(() => {
+    const idFilter = filter?._id?.$in;
+    const wantedIds = idFilter ? idFilter.map(String) : null;
+    const nameFilter = filter?.name;
+    return Object.entries(roleIds)
+      .map(([name, _id]) => ({ _id, name, isActive: true, permissions: ROLE_PERMISSIONS[name] || [] }))
+      .filter((role) => (wantedIds ? wantedIds.includes(String(role._id)) : true))
+      .filter((role) => (typeof nameFilter === 'string' ? role.name === nameFilter : true))
+      .filter((role) => (nameFilter?.$in ? nameFilter.$in.includes(role.name) : true))
+      .filter((role) => (filter.isActive === false ? !role.isActive : true))
+      .map(clone);
   }));
 
   jest.spyOn(ActivityLog, 'log').mockImplementation(async (entry) => { logs.push(entry); });

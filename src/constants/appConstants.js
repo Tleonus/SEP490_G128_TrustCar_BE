@@ -143,10 +143,15 @@ export const Permissions = Object.freeze({
   REPORT_EXPORT:     'report:export',
 
   // ── Inspection (CPO checklist) — KAN-94 ──
-  INSPECTION_READ:   'inspection:read',
-  INSPECTION_WRITE:  'inspection:write',  // create, edit, sign and quick inspect
-  INSPECTION_SUBMIT: 'inspection:submit',
-  INSPECTION_ADMIN:  'inspection:admin',  // manage templates, approve, reject, approve sale
+  // KAN-94/role-separation: authoring an inspection record is INSPECTOR-only.
+  // ADMIN can do everything (and is the only role allowed to approve a CPO
+  // certificate); SALES_STAFF is read-only on this domain.
+  INSPECTION_READ:   'inspection:read',   // read records, certificates, current-CPO status
+  INSPECTION_WRITE:  'inspection:write',  // create, edit, sign and quick inspect — INSPECTOR only
+  INSPECTION_SUBMIT: 'inspection:submit', // submit for CPO approval — INSPECTOR only
+  INSPECTION_ADMIN:  'inspection:admin',  // templates, approve/reject CPO — ADMIN only
+  // Putting an APPROVED_CPO car on the floor (APPROVED_CPO → AVAILABLE) is a
+  // commercial step guarded by CAR_STATUS_CHANGE, not by inspection:admin.
 
   // ── Showroom Service (KAN-96) ──
   SERVICE_READ:      'service:read',
@@ -154,6 +159,22 @@ export const Permissions = Object.freeze({
 });
 
 // ── Role → Permission Matrix ───────────────────────────────────────────────────
+/**
+ * Separation of duties between the three internal roles:
+ *
+ *  INSPECTOR   — owns the CPO checklist: car:read + inspection:read/write/submit.
+ *                Cannot touch inventory, CRM, appointments, deposits or marketing.
+ *  SALES_STAFF — owns the commercial pipeline: inventory, customers, leads,
+ *                appointments, deposits, showroom services. Read-only on
+ *                inspections (needs to know a car's CPO status before selling)
+ *                and may move APPROVED_CPO → AVAILABLE via car:status_change.
+ *  ADMIN       — everything, plus inspection:admin (approve/reject a CPO) and
+ *                user/settings management.
+ *
+ * A single person may hold several roles (KAN-93); the effective permission set
+ * is the union, e.g. SALES_STAFF + INSPECTOR is a salesperson who also performs
+ * inspections.
+ */
 export const ROLE_PERMISSIONS = Object.freeze({
   [Roles.ADMIN]: Object.values(Permissions),
 
@@ -161,7 +182,7 @@ export const ROLE_PERMISSIONS = Object.freeze({
     Permissions.CAR_READ,
     Permissions.CAR_CREATE,
     Permissions.CAR_UPDATE,
-    Permissions.CAR_STATUS_CHANGE,
+    Permissions.CAR_STATUS_CHANGE, // incl. APPROVED_CPO → AVAILABLE (đưa xe lên sàn)
     Permissions.CAR_IMAGE_MANAGE,
     Permissions.CUSTOMER_READ,
     Permissions.CUSTOMER_CREATE,
@@ -173,13 +194,12 @@ export const ROLE_PERMISSIONS = Object.freeze({
     Permissions.APPOINTMENT_CREATE,
     Permissions.APPOINTMENT_UPDATE,
     Permissions.REPORT_VIEW,
-    Permissions.INSPECTION_READ,
-    Permissions.INSPECTION_SUBMIT,
+    Permissions.INSPECTION_READ,   // read-only: CPO status, certificates — never writes
     Permissions.SERVICE_READ,      // KAN-96: read service packages while consulting
   ],
 
   [Roles.INSPECTOR]: [             // KAN-94
-    Permissions.CAR_READ,
+    Permissions.CAR_READ,          // needs the vehicle spec sheet to fill the checklist
     Permissions.INSPECTION_READ,
     Permissions.INSPECTION_WRITE,
     Permissions.INSPECTION_SUBMIT,
