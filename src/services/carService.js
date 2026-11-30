@@ -156,12 +156,23 @@ export const getCars = async (query) => {
   if (query.year) filter.year = Number(query.year);
 
   if (query.search) {
+    const s = query.search.trim();
     filter.$or = [
-      { vehicleCode: { $regex: query.search, $options: 'i' } },
-      { vin: { $regex: query.search, $options: 'i' } },
-      { licensePlate: { $regex: query.search, $options: 'i' } },
-      { make: { $regex: query.search, $options: 'i' } },
-      { model: { $regex: query.search, $options: 'i' } },
+      { vehicleCode: { $regex: s, $options: 'i' } },
+      { vin: { $regex: s, $options: 'i' } },
+      { licensePlate: { $regex: s, $options: 'i' } },
+      { make: { $regex: s, $options: 'i' } },
+      { model: { $regex: s, $options: 'i' } },
+      // Tìm theo "Make Model" hoặc "Make ModelVariant" (ví dụ: "VINFAST Lux A2.0 Premium")
+      {
+        $expr: {
+          $regexMatch: {
+            input: { $concat: ['$make', ' ', '$model'] },
+            regex: s,
+            options: 'i',
+          },
+        },
+      },
     ];
   }
 
