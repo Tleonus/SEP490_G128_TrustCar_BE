@@ -67,11 +67,13 @@ export const getUserById = async (req, res, next) => {
  */
 export const updateUser = async (req, res, next) => {
   try {
-    const { roleName, ...updates } = req.body;
+    // `reason` is audit metadata for ADMIN revocation — never a profile field.
+    const { roleName, reason, ...updates } = req.body;
     const user = await userService.updateUser({
       userId: req.params.id,
       updates,
       newRoleName: roleName,
+      reason,
       updatedByUserId: req.userId,
       ipAddress: req.ip,
     });
@@ -105,6 +107,7 @@ export const updateUserRoles = async (req, res, next) => {
     const user = await userService.updateUserRoles({
       userId: req.params.id,
       roleIds: req.body.roleIds,
+      reason: req.body.reason,
       updatedByUserId: req.userId,
       ipAddress: req.ip,
     });

@@ -11,12 +11,22 @@ import {
 import { carResponse, inspectionResponse, result, sendInspectionError, verdictResponse } from './inspectionResponses.js';
 
 const inspector = requireRole(Roles.INSPECTOR);
+// All staff may read certificate-level information (a salesperson must know
+// whether the car is CPO before selling it); only INSPECTOR/ADMIN may open the
+// raw record with the full checklist answers.
 const read = [requireRole(...StaffRoles), requirePermission(Permissions.INSPECTION_READ)];
 const readInspection = [requireRole(Roles.INSPECTOR, Roles.ADMIN), requirePermission(Permissions.INSPECTION_READ)];
 const write = [inspector, requirePermission(Permissions.INSPECTION_WRITE)];
 const submit = [inspector, requirePermission(Permissions.INSPECTION_SUBMIT)];
 const submitTemplate = [...write, requirePermission(Permissions.INSPECTION_SUBMIT)];
 const admin = [requireAdmin, requirePermission(Permissions.INSPECTION_ADMIN)];
+// Separation of duties: once a car is certified, putting it on the floor is a
+// commercial decision owned by SALES_STAFF (or ADMIN) through car:status_change.
+// The inspector's responsibility ends when the record is submitted.
+const approveForSale = [
+  requireRole(Roles.SALES_STAFF, Roles.ADMIN),
+  requirePermission(Permissions.CAR_STATUS_CHANGE),
+];
 
 function validate(schema, property, options) {
   return (req, res, next) => {
@@ -121,7 +131,7 @@ export function createInspectionRouter({ useCases, authenticate }) {
     (req) => useCases.signQuickInspectionUpload(req.params.id, actor(req)),
     { message: 'Upload signature issued.' },
   ));
-  router.put('/cars/:id/approve-sale', submit, byId, handle(
+  router.put('/cars/:id/approve-sale', approveForSale, byId, handle(
     (req) => useCases.approveSale(req.params.id),
     { message: 'Car approved for sale successfully.' },
   ));

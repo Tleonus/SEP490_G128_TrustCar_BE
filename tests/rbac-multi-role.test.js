@@ -293,9 +293,11 @@ describe('PUT /api/v1/users/:id/roles', () => {
 // ═══════════════════════════════════════════════════════════════════════════
 
 describe('permission union across roles', () => {
-  test('SALES_STAFF has exactly read and submit in its inspection permissions', () => {
+  test('SALES_STAFF is read-only on inspections (no write, no submit)', () => {
+    // Role separation: authoring a CPO record is INSPECTOR-only. Sales keeps
+    // inspection:read so it can check a car's CPO status before selling it.
     const inspection = ROLE_PERMISSIONS[Roles.SALES_STAFF].filter((permission) => permission.startsWith('inspection:'));
-    expect(inspection).toEqual([Permissions.INSPECTION_READ, Permissions.INSPECTION_SUBMIT]);
+    expect(inspection).toEqual([Permissions.INSPECTION_READ]);
   });
 
   test('INSPECTOR holds inspection permissions but not sales ones', () => {

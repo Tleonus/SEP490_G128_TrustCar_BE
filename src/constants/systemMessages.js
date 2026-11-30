@@ -46,7 +46,7 @@ export const SystemMessages = Object.freeze({
   MSG_CANNOT_MODIFY_SELF:{ code: 'CANNOT_MODIFY_SELF', message: 'You cannot perform this action on your own account.',           httpStatus: 400 },
   MSG_ALREADY_LOCKED:    { code: 'ALREADY_LOCKED',     message: 'This user account is already locked.',                          httpStatus: 409 },
   MSG_NOT_LOCKED:        { code: 'NOT_LOCKED',         message: 'This user account is not locked.',                              httpStatus: 409 },
-  MSG_LAST_ADMIN:        { code: 'LAST_ADMIN',         message: 'Cannot lock or deactivate the only remaining administrator.',   httpStatus: 400 },
+  MSG_LAST_ADMIN:        { code: 'LAST_ADMIN',         message: 'Cannot remove, lock or deactivate the last active administrator.', httpStatus: 400 },
 
   // ════════════════════════════════════════════════════════════════════════════
   // VEHICLE / CAR INVENTORY – MSG20 to MSG29
