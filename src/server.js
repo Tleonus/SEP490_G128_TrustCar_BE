@@ -18,6 +18,7 @@ import app, { corsOptions } from './app.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { configureCloudinary } from './config/cloudinary.js';
 import Role from './models/Role.js';
+import { getSlotCapacity } from './services/appointmentCapacity.js';
 import { seedAdminAccount } from './seeders/adminSeeder.js';
 import { startDepositExpiryJob, stopDepositExpiryJob } from './jobs/depositExpiryJob.js';
 import { seedShowroomServices } from './seeders/showroomServiceSeeder.js';
@@ -59,6 +60,9 @@ const startServer = async () => {
 
     // 6. Start background jobs (KAN-97 lead scoring)
     startLeadScoringJob();
+
+    // Load the Admin's test-drive slot times before the first request (booking checks them)
+    await getSlotCapacity().catch(() => {});
 
     // 7. Start HTTP server
     const server = app.listen(PORT, () => {

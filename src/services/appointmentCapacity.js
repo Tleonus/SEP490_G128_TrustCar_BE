@@ -15,7 +15,7 @@
 
 import { DEFAULT_SLOT_CAPACITY } from '../constants/appointmentRules.js';
 import { getBaseSettings } from './baseSettingsService.js';
-import { vnDateKey } from './appointmentSlotRules.js';
+import { setSlotTimes, vnDateKey } from './appointmentSlotRules.js';
 import { capacityOn, loadStaffing } from './appointmentStaffing.js';
 
 /** Pure: the capacity stored in a settings object, or the default when it is not a positive integer. */
@@ -29,7 +29,11 @@ export const capacityFrom = (settings) => {
  * @param {{ load?: () => Promise<object> }} [options]  `load` replaces the settings read (tests).
  * @returns {Promise<number>}
  */
-export const getSlotCapacity = async ({ load = getBaseSettings } = {}) => capacityFrom(await load());
+export const getSlotCapacity = async ({ load = getBaseSettings } = {}) => {
+  const settings = await load();
+  if (settings?.testDrive?.slotTimes) setSlotTimes(settings.testDrive.slotTimes); // Admin-edited slot times
+  return capacityFrom(settings);
+};
 
 /**
  * Capacity of the slots of several Vietnam days.

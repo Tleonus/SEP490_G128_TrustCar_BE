@@ -76,7 +76,13 @@ export const loadStaffing = async (dateKeys) => {
 
 /** Visits one slot of `dateKey` can hold. */
 export const capacityOn = (staffing, dateKey, maxGuests) =>
-  (staffing ? Math.min(maxGuests, staffing.availableOn(dateKey).length) : maxGuests);
+  (staffing ? Math.min(maxGuests, keepOneBack(staffing.availableOn(dateKey).length)) : maxGuests);
+
+/**
+ * People who can go out with customers: one stays at the showroom whenever two or more are at work
+ * (with one person, that person takes the customer; with nobody, no visit).
+ */
+export const keepOneBack = (atWork) => (atWork >= 2 ? atWork - 1 : atWork);
 
 /** Ids of the people already handling another open visit in this slot. */
 export const busyAt = (slotRows, skip = new Set()) => new Set(slotRows

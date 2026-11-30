@@ -24,11 +24,27 @@ const put = (who, car, iso, extra = {}) =>
   fakes.addAppointment({ customer: who._id, car: car._id, scheduledAt: new Date(iso), ...extra });
 
 describe('staff grid (REQ-035, AC-34)', () => {
+  it('a sales viewer sees own and unassigned visits; others only as a count, places stay showroom-wide', async () => {
+    const me = new mongoose.Types.ObjectId();
+    const other = new mongoose.Types.ObjectId();
+    const cust = fakes.addCustomer({ fullName: 'Khách' });
+    put(cust, fakes.addCar(), TEN, { appointmentCode: 'APT-0001', assignedTo: me })
+    put(fakes.addCustomer({ fullName: 'Khách 2' }), fakes.addCar(), TEN, { appointmentCode: 'APT-0002', assignedTo: other })
+    put(fakes.addCustomer({ fullName: 'Khách 3' }), fakes.addCar(), TEN, { appointmentCode: 'APT-0003', assignedTo: null })
+    const mine = slotAt(await staff({ viewerId: String(me) }), '2026-11-10', '10:00');
+    expect(mine.visits.map((v) => v.visitCode).sort()).toEqual(['APT-0001', 'APT-0003']);
+    expect(mine.othersCount).toBe(1);
+    const all = slotAt(await staff(), '2026-11-10', '10:00');
+    expect(all.visits).toHaveLength(3);
+    expect(all.othersCount).toBe(0);
+    expect(mine.capacityRemaining).toBe(all.capacityRemaining);
+  });
+
   it('lists the four slots of every day with the places left and an empty visit list', async () => {
     const result = await staff();
     expect(result.days.map((d) => d.date)).toEqual(['2026-11-08', '2026-11-09', '2026-11-10']);
     expect(slotAt(result, '2026-11-10', '10:00')).toEqual({
-      start: '2026-11-10T10:00:00+07:00', available: true, capacityRemaining: 2, staffAtWork: null, reason: null, visits: [],
+      start: '2026-11-10T10:00:00+07:00', available: true, capacityRemaining: 2, staffAtWork: null, reason: null, visits: [], othersCount: 0,
     });
   });
 

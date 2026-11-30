@@ -62,10 +62,11 @@ describe('pure rules', () => {
   const staff = [{ _id: 'a', fullName: 'An' }, { _id: 'b', fullName: 'Bình' }, { _id: 'c', fullName: 'Chi' }];
   const row = (person, customer, at = SLOT) => ({ _id: `${person}-${customer}`, assignedTo: person, customer, scheduledAt: at, status: 'CONFIRMED', isActive: true });
 
-  it('capacity = min(Admin ceiling, staff at work that day)', () => {
+  it('capacity = min(Admin ceiling, staff at work that day - 1 who stays at the showroom)', () => {
     const staffing = buildStaffing({ staff, absences: [{ date: DAY, user: 'a' }, { date: DAY, user: 'b' }] });
-    expect(capacityOn(staffing, DAY, 3)).toBe(1);
-    expect(capacityOn(staffing, '2026-11-11', 2)).toBe(2);
+    expect(capacityOn(staffing, DAY, 3)).toBe(1); // only Chi at work: she goes herself
+    expect(capacityOn(staffing, '2026-11-11', 3)).toBe(2); // 3 at work, one stays
+    expect(capacityOn(staffing, '2026-11-11', 1)).toBe(1);
     expect(capacityOn(null, DAY, 3)).toBe(3); // staffing off
   });
 
@@ -94,6 +95,7 @@ describe('pure rules', () => {
 
 describe('booking takes a free staff member; no free staff → slot full', () => {
   it('each new visit gets a different person; the third customer is refused although the ceiling is 3', async () => {
+    fakes.addStaff({ fullName: 'Dũng Sales' }); // 3 at work, one stays at the showroom → 2 per slot
     const v1 = await book(customer());
     const v2 = await book(customer());
     expect(new Set([assigneeOfVisit(v1.visitId), assigneeOfVisit(v2.visitId)])).toEqual(new Set([idOf(an._id), idOf(binh._id)]));
@@ -106,8 +108,8 @@ describe('booking takes a free staff member; no free staff → slot full', () =>
     fakes.markAttendance(binh, DAY);
     await book(customer());
     expect((await reject(book(customer()))).code).toBe('APPOINTMENT_CAPACITY_FULL');
-    await book(customer(), NEXT_DAY_SLOT);
-    await book(customer(), NEXT_DAY_SLOT);
+    await book(customer(), NEXT_DAY_SLOT); // An and Bình at work: one goes, one stays
+    expect((await reject(book(customer(), NEXT_DAY_SLOT))).code).toBe('APPOINTMENT_CAPACITY_FULL');
   });
 
   it('nobody at work → every slot of the day is full', async () => {
@@ -135,6 +137,7 @@ describe('booking takes a free staff member; no free staff → slot full', () =>
 
 describe('staff booking, moving and confirming', () => {
   it('the booking sales staff member goes with the customer when free; an ADMIN booking picks a free salesperson', async () => {
+    fakes.addStaff({ fullName: 'Dũng Sales' }); // 3 at work, one stays at the showroom → 2 per slot
     const mine = await createVisitForCustomer({ userId: binh._id, customerId: customer()._id, carIds: [String(fakes.addCar()._id)], scheduledAt: SLOT, now: NOW });
     expect(mine.assignedTo).toEqual({ _id: idOf(binh._id), fullName: 'Bình Sales' });
     const byAdmin = await createVisitForCustomer({ userId: admin._id, customerId: customer()._id, carIds: [String(fakes.addCar()._id)], scheduledAt: SLOT, now: NOW });
@@ -142,6 +145,7 @@ describe('staff booking, moving and confirming', () => {
   });
 
   it('a moved visit keeps its person when free in the new slot, else gets a free one', async () => {
+    fakes.addStaff({ fullName: 'Dũng Sales' }); // 3 at work, one stays at the showroom → 2 per slot
     const v1 = await book(customer()); // An
     const { visit } = await rescheduleVisitAsStaff({ id: v1.visitId, userId: admin._id, scheduledAt: SLOT_PM, now: NOW });
     expect(visit.assignedTo._id).toBe(idOf(an._id));
@@ -173,6 +177,7 @@ describe('reassigning a visit', () => {
   });
 
   it('refuses a busy person, a person off that day, a non-salesperson and a past visit', async () => {
+    fakes.addStaff({ fullName: 'Dũng Sales' }); // 3 at work, one stays at the showroom → 2 per slot
     const v1 = await book(customer()); // An
     await book(customer()); // Bình
     expect((await reject(reassignVisit({ id: v1.visitId, staffId: idOf(binh._id), userId: admin._id, now: NOW }))).code).toBe('APPOINTMENT_STAFF_BUSY');
