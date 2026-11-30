@@ -41,6 +41,8 @@ const updateUserSchema = Joi.object({
   fullName: Joi.string().trim().min(2).max(100),
   phone:    joiPhone().optional(),
   roleName: Joi.string().valid(...StaffRoles).optional(),
+  // Required (checked in the service) when the change removes the ADMIN role.
+  reason:   Joi.string().trim().max(200).allow('', null).optional(),
 }).min(1).messages({
   'object.min': 'At least one field must be provided for update.',
 });
@@ -66,6 +68,8 @@ const updateUserRolesSchema = Joi.object({
       'any.required':  'roleIds is required.',
       'string.hex':    'Each role id must be a valid ObjectId.',
     }),
+  // Required (checked in the service) when the change removes the ADMIN role.
+  reason: Joi.string().trim().max(200).allow('', null).optional(),
 });
 
 // KAN-101 — admin-driven account actions.

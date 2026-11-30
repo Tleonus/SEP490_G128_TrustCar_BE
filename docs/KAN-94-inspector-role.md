@@ -6,6 +6,12 @@
 **Due:** 03/12/2026  
 **Blocked by:** KAN-93 (User.roles array phải xong trước)
 
+> **Cập nhật (tách bạch vai trò):** tài liệu này viết lúc `SALES_STAFF` còn giữ
+> `inspection:write`. Quyết định hiện hành là **chỉ `INSPECTOR` được lập/nộp biên bản**,
+> `SALES_STAFF` chỉ đọc chứng nhận CPO và đưa xe `APPROVED_CPO` lên sàn bằng
+> `car:status_change`. Xem `docs/ROLE-SEPARATION.md` — các mục 3, 5 và test T7/T8 dưới
+> đây đã lỗi thời so với mã nguồn hiện tại.
+
 ---
 
 ## 1. Mục tiêu
