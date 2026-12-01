@@ -219,3 +219,18 @@ export const canTransition = (current, target, scheduledAt, now = new Date()) =>
   if ((target === COMPLETED || target === NO_SHOW) && timeOf(now) < timeOf(scheduledAt)) return false;
   return true;
 };
+
+// ── Who sees which visit (staff list / slot grid) ────────────────────────────
+
+/**
+ * A sales staff member sees the visits they are in charge of and the visits nobody is in charge
+ * of yet (so none is left unseen); `viewerId` null = ADMIN, sees everything.
+ */
+export const visibleTo = (visit, viewerId) => {
+  if (!viewerId) return true;
+  const assignee = visit.rows.find((row) => row.assignedTo)?.assignedTo;
+  return !assignee || String(assignee) === String(viewerId);
+};
+
+/** `null` for ADMIN (sees all visits), otherwise the user's id (sees own + unassigned visits). */
+export const visitViewerOf = (req) => ((req.userRoleNames ?? []).includes('ADMIN') ? null : req.userId ?? null);

@@ -46,6 +46,7 @@ export const DEFAULT_BASE_SETTINGS = Object.freeze({
   testDrive: {
     slotDurationMinutes: 60,
     maxGuestsPerSlot: 3,
+    slotTimes: ['08:00', '10:00', '13:00', '15:00'],
     openTime: '09:00',
     closeTime: '17:00',
     lunchBreakStart: '12:00',

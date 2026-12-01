@@ -47,6 +47,8 @@ const baseSettingsShape = {
   testDrive: Joi.object({
     slotDurationMinutes: Joi.number().integer().min(15).max(480).required(),
     maxGuestsPerSlot: Joi.number().integer().min(1).max(100).required(),
+    // Test-drive start times (HH:MM, Vietnam). Optional: missing = keep the current list.
+    slotTimes: Joi.array().items(timeSchema).min(1).max(10).unique(),
     // Optional so existing admin forms keep working; the service merges and range-checks them.
     openTime: timeSchema,
     closeTime: timeSchema,

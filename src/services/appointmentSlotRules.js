@@ -11,7 +11,7 @@
 
 import { APPOINTMENT_CONSTRAINTS } from '../constants/appConstants.js';
 import { SystemMessages as MSG } from '../constants/systemMessages.js';
-import { SLOTS, VN_UTC_OFFSET_HOURS, SlotReason } from '../constants/appointmentRules.js';
+import { SLOTS, VN_UTC_OFFSET_HOURS, VISIT_DURATION_MIN, SlotReason } from '../constants/appointmentRules.js';
 import { fail } from './appointmentErrors.js';
 
 const MINUTE_MS = 60 * 1000;
@@ -68,12 +68,40 @@ export const formatVnIso = (date) => {
   return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}:${pad(p.second)}+07:00`;
 };
 
+/**
+ * Slot start times in use (`HH:MM`, Vietnam time). Starts as the built-in `SLOTS`; the Admin setting
+ * `testDrive.slotTimes` replaces it whenever settings are read or saved (appointmentCapacity / baseSettingsService).
+ */
+let currentSlots = [...SLOTS];
+
+/** Pure check of a slot list: null when valid, else what is wrong (in order, at least one visit apart). */
+export const findSlotTimesError = (list, durationMin = VISIT_DURATION_MIN) => {
+  if (!Array.isArray(list) || list.length === 0) return 'testDrive.slotTimes must have at least one time.';
+  const minutes = list.map((t) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(t) ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : NaN));
+  if (minutes.some(Number.isNaN)) return 'testDrive.slotTimes must be HH:MM times.';
+  for (let i = 1; i < minutes.length; i += 1) {
+    if (minutes[i] - minutes[i - 1] < durationMin) {
+      return `Slots must be in order and at least ${durationMin} minutes apart (${list[i - 1]} -> ${list[i]}).`;
+    }
+  }
+  return null;
+};
+
+/** Use `list` as the slot times (ignored when invalid, so a bad record never breaks booking). */
+export const setSlotTimes = (list) => {
+  if (findSlotTimesError(list) === null) currentSlots = [...list];
+  return currentSlots;
+};
+
+/** Slot start times in use. */
+export const currentSlotTimes = () => [...currentSlots];
+
 /** `HH:MM` slot label of `date` when it sits exactly on a slot, else null. */
 export const slotLabelOf = (date) => {
   const p = toVnParts(date);
   if (p.second !== 0 || p.ms !== 0) return null;
   const label = `${pad(p.hour)}:${pad(p.minute)}`;
-  return SLOTS.includes(label) ? label : null;
+  return currentSlots.includes(label) ? label : null;
 };
 
 export const isOnSlot = (date) => slotLabelOf(date) !== null;
@@ -82,7 +110,7 @@ export const isOnSlot = (date) => slotLabelOf(date) !== null;
 export const slotStartsForDate = (dateKey) => {
   const parts = parseDateKey(dateKey);
   if (!parts) return [];
-  return SLOTS.map((label) => {
+  return currentSlots.map((label) => {
     const [hour, minute] = label.split(':').map(Number);
     return vnInstant(parts, hour, minute);
   });

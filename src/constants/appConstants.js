@@ -25,6 +25,9 @@ export const CarStatus = Object.freeze({
 /**
  * Valid status transitions (State Machine).
  * Key = current status; Value = array of allowed next statuses.
+ * A car reaches AVAILABLE only from APPROVED_CPO (passed the CPO inspection, BF-01) or back from
+ * RESERVED when a deposit ends: INCOMING / MAINTENANCE must go through the inspection first, and a
+ * car leaving MAINTENANCE returns to INCOMING to be inspected.
  * Ref: GBR-05
  */
 export const CAR_STATUS_TRANSITIONS = Object.freeze({
@@ -32,8 +35,8 @@ export const CAR_STATUS_TRANSITIONS = Object.freeze({
   [CarStatus.UNDER_INSPECTION]: [CarStatus.APPROVED_CPO, CarStatus.REJECTED],
   [CarStatus.APPROVED_CPO]:     [CarStatus.AVAILABLE, CarStatus.DELISTED],
   [CarStatus.REJECTED]:         [CarStatus.UNDER_INSPECTION, CarStatus.DELISTED],
-  [CarStatus.INCOMING]:         [CarStatus.AVAILABLE, CarStatus.MAINTENANCE, CarStatus.DELISTED, CarStatus.UNDER_INSPECTION],
-  [CarStatus.MAINTENANCE]:      [CarStatus.AVAILABLE, CarStatus.DELISTED],
+  [CarStatus.INCOMING]:         [CarStatus.MAINTENANCE, CarStatus.DELISTED, CarStatus.UNDER_INSPECTION],
+  [CarStatus.MAINTENANCE]:      [CarStatus.INCOMING, CarStatus.DELISTED],
   [CarStatus.AVAILABLE]:        [CarStatus.RESERVED, CarStatus.DELISTED],
   [CarStatus.RESERVED]:         [CarStatus.AVAILABLE, CarStatus.SOLD],
   [CarStatus.SOLD]:             [], // Terminal – GBR-06
