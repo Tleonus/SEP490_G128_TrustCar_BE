@@ -25,11 +25,13 @@ test('paginates certificates with more criteria than fit on one page', () => {
   const groups = Array.from({ length: 40 }, (_, index) => ({
     key: `CRITERION_${index + 1}`, label: `Tieu chi ${index + 1}`, passed: true,
   }));
-  const pdf = renderCertificatePdf({ certificateId: CODE, groups }, { idOrCode: 'TC-2026-0042' }).toString('latin1');
+  const buf = renderCertificatePdf({ certificateId: CODE, groups }, { idOrCode: 'TC-2026-0042' });
+  const raw = buf.toString('latin1');
+  const text = pdfText(buf);
 
-  expect(pdf).toMatch(/\/Count [2-9]\b/);
-  expect(pdf).toContain('Tieu chi 40');
-  expect(pdf).toContain('Quet ma de xem chung nhan goc');
+  expect(raw).toMatch(/\/Count [2-9]\b/);
+  expect(text).toContain('Tieu chi 40');
+  expect(text).toContain('Quét mã để xem chứng nhận gốc');
 });
 
 let inspector;
