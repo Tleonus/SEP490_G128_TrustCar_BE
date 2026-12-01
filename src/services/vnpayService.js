@@ -27,6 +27,11 @@
 
 import crypto from 'node:crypto';
 import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc.js';
+import timezone from 'dayjs/plugin/timezone.js';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
 import { getVnpayConfig, assertVnpayEnabled } from '../config/vnpay.js';
 
 /** Keys we exclude from the signed payload. */
@@ -171,9 +176,13 @@ export const buildPaymentUrl = ({ deposit, ipAddress, now = new Date(), config }
   }
 
   const vnpTxnRef = generateTxnRef(deposit.depositCode, now.getTime());
-  const createDate = dayjs(now).format('YYYYMMDDHHmmss');
+  // SỬA DÒNG NÀY: Ép timezone về Việt Nam
+  const createDate = dayjs(now).tz('Asia/Ho_Chi_Minh').format('YYYYMMDDHHmmss');
+
   const expiresAt = new Date(now.getTime() + cfg.timeoutMinutes * 60_000);
-  const expireDate = dayjs(expiresAt).format('YYYYMMDDHHmmss');
+
+  // SỬA DÒNG NÀY: Ép timezone về Việt Nam
+  const expireDate = dayjs(expiresAt).tz('Asia/Ho_Chi_Minh').format('YYYYMMDDHHmmss');
 
   const orderInfo = toAscii(
     `Dat coc xe ${deposit.carVehicleCode || deposit.carTitle || deposit.depositCode}`,
@@ -206,6 +215,7 @@ export const buildPaymentUrl = ({ deposit, ipAddress, now = new Date(), config }
   console.log('[VNPAY] secretLen:', cfg.hashSecret?.length);
   console.log('[VNPAY] signData:', canonicalise(params));
   console.log('[VNPAY] finalUrl:', paymentUrl);
+
   return { paymentUrl, vnpTxnRef, expiresAt, params };
 };
 
