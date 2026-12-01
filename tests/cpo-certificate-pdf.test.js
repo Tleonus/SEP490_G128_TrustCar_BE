@@ -11,6 +11,7 @@ import { setupInspectionHarness } from './helpers/fakeInspectionModels.js';
 import { getChecklist } from '../src/config/inspectionChecklist.js';
 import { makeQrMatrix } from '../src/utils/qrMatrix.js';
 import { renderCertificatePdf, certificateQrTarget } from '../src/services/cpoCertificatePdf.js';
+import { pdfText } from './helpers/pdfText.js';
 
 const h = await setupInspectionHarness();
 const api = () => request(h.app);
@@ -24,11 +25,13 @@ test('paginates certificates with more criteria than fit on one page', () => {
   const groups = Array.from({ length: 40 }, (_, index) => ({
     key: `CRITERION_${index + 1}`, label: `Tieu chi ${index + 1}`, passed: true,
   }));
-  const pdf = renderCertificatePdf({ certificateId: CODE, groups }, { idOrCode: 'TC-2026-0042' }).toString('latin1');
+  const buf = renderCertificatePdf({ certificateId: CODE, groups }, { idOrCode: 'TC-2026-0042' });
+  const raw = buf.toString('latin1');
+  const text = pdfText(buf);
 
-  expect(pdf).toMatch(/\/Count [2-9]\b/);
-  expect(pdf).toContain('Tieu chi 40');
-  expect(pdf).toContain('Quet ma de xem chung nhan goc');
+  expect(raw).toMatch(/\/Count [2-9]\b/);
+  expect(text).toContain('Tieu chi 40');
+  expect(text).toContain('Quét mã để xem chứng nhận gốc');
 });
 
 let inspector;
@@ -212,7 +215,7 @@ describe('renderCertificatePdf', () => {
     expect(text.startsWith('%PDF-1.4')).toBe(true);
     expect(text).toContain('/Type /Catalog');
     expect(text).toContain('/Type /Page');
-    expect(text).toContain('Helvetica');
+    expect(text).toContain('NotoSans');
     expect(text).toContain('startxref');
     expect(text.trimEnd().endsWith('%%EOF')).toBe(true);
   });
@@ -222,5 +225,49 @@ describe('renderCertificatePdf', () => {
     const buf = renderCertificatePdf(minimal, { idOrCode: 'TC-2026-0042' });
 
     expect(buf.toString('latin1').startsWith('%PDF-1.4')).toBe(true);
+  });
+
+  test('certificate labels, data and scope retain Vietnamese accents in both report levels', () => {
+    for (const level of ['FULL', 'MINIMAL']) {
+      const buffer = renderCertificatePdf({
+        ...report, level,
+        vehicle: { ...report.vehicle, color: 'Đỏ', mileage: 38000 },
+        scopeNote: 'Báo cáo dựa trên kiểm tra ngoại quan và vận hành tại xưởng TrustCar.',
+      }, { idOrCode: 'TC-2026-0042' });
+      const text = pdfText(buffer);
+      expect(text).toContain('CHỨNG NHẬN KIỂM ĐỊNH');
+      expect(text).toContain('Số chứng nhận:');
+      expect(text).toContain('Ngày cấp:');
+      expect(text).toContain('Năm sản xuất');
+      expect(text).toContain('Đỏ');
+      expect(text).toContain('38.000 km');
+      expect(text).toContain('Khung gầm, thân vỏ không đâm va');
+      expect(text).toContain('ĐẠT');
+      expect(text).toContain('Người kiểm định:');
+      expect(text).toContain('Báo cáo dựa trên kiểm tra ngoại quan');
+      expect(text).not.toMatch(/CERTIFIED PRE-OWNED|CHUNG NHAN|KIEM DINH/);
+    }
+  });
+
+  test('long defect locations continue on another page and keep all displayed text', () => {
+    const groups = report.groups.map((group, i) => ({
+      ...group,
+      minorDefects: i ? [] : Array.from({ length: 6 }, (_, index) => ({
+        label: `Vết xước số ${index + 1}`, location: 'M '.repeat(100).trim(),
+      })),
+    }));
+    const buffer = renderCertificatePdf({ ...report, groups }, { idOrCode: 'TC-2026-0042' });
+    expect(buffer.toString('latin1')).toContain('/Count 2');
+    const text = pdfText(buffer);
+    expect(text).toContain('Vết xước số 6');
+    expect(text).toContain('CHỨNG NHẬN KIỂM ĐỊNH - TIẾP THEO');
+    expect(text).toContain('Quét mã để xem chứng nhận gốc');
+  });
+
+  test('long vehicle names wrap without reducing text to an unreadable size', () => {
+    const vehicle = { ...report.vehicle, make: 'M'.repeat(60), model: 'N'.repeat(100), variant: 'P'.repeat(100) };
+    const buffer = renderCertificatePdf({ ...report, vehicle }, { idOrCode: 'TC-2026-0042' });
+    expect(pdfText(buffer).replace(/\s/g, '')).toContain(vehicle.make + vehicle.model + vehicle.variant);
+    expect(buffer.toString('latin1')).not.toMatch(/\/F2 (?:[0-6]\.\d+) Tf/);
   });
 });

@@ -23,6 +23,7 @@ import { seedAdminAccount } from './seeders/adminSeeder.js';
 import { startDepositExpiryJob, stopDepositExpiryJob } from './jobs/depositExpiryJob.js';
 import { seedShowroomServices } from './seeders/showroomServiceSeeder.js';
 import { startLeadScoringJob, stopLeadScoringJob } from './jobs/leadScoringJob.js';
+import { initChatSocket, closeChatSocket } from './realtime/chatSocket.js';
 import './models/index.js'; // Register the complete ERD model set before startup.
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -64,15 +65,18 @@ const startServer = async () => {
     // Load the Admin's test-drive slot times before the first request (booking checks them)
     await getSlotCapacity().catch(() => {});
 
-    // 7. Start HTTP server
+    // 7. Start HTTP server + real-time Socket.IO chat hub
     const server = app.listen(PORT, () => {
       console.log('════════════════════════════════════════════════════');
       console.log(`🚀  TrustCar API Server running on port ${PORT}`);
       console.log(`📍  Environment: ${NODE_ENV}`);
       console.log(`🔗  Health:  http://localhost:${PORT}/api/v1/health`);
       console.log(`🔗  API:     http://localhost:${PORT}/api/v1`);
+      console.log(`💬  Socket:  ws://localhost:${PORT}`);
       console.log('════════════════════════════════════════════════════');
     });
+
+    initChatSocket(server, corsOptions);
 
 
     // ── Graceful Shutdown ─────────────────────────────────────────────────
@@ -83,6 +87,9 @@ const startServer = async () => {
       stopDepositExpiryJob();
       // Stop background jobs (KAN-97)
       stopLeadScoringJob();
+
+      // Close Socket.IO connections
+      await closeChatSocket();
 
       // Stop accepting new connections
       server.close(async () => {

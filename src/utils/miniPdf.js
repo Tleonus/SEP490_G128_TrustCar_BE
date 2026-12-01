@@ -2,12 +2,14 @@
  * @file miniPdf.js
  * @description Minimal PDF 1.4 writer with no dependencies.
  *
- * Supports text (WinAnsi encoded, Helvetica built-in font), filled rectangles and
+ * Supports text (WinAnsi Helvetica, or opt-in embedded Unicode fonts), filled rectangles and
  * stroked lines — enough for a single-page certificate. Coordinates are in points
  * with the origin at the bottom-left, matching the PDF spec. Multi-byte characters
  * that have no WinAnsi equivalent (e.g. Vietnamese tone marks) are transliterated
  * to their base letter so the text stays readable without embedding a font.
  */
+
+import { createUnicodePdfFonts } from './unicodePdfFont.js';
 
 const WIN_ANSI_EXTRA = new Map([
   ['€', 0x80], ['‚', 0x82], ['ƒ', 0x83], ['„', 0x84], ['…', 0x85], ['†', 0x86],
@@ -107,15 +109,41 @@ const assemble = (objects, catalogId) => {
  * single-page branch stays byte-identical to pre-KAN-98 output when `newPage`
  * is never called.
  *
- * @param {{ width?: number, height?: number }} [options] page size in points (default A4).
+ * @param {{ width?: number, height?: number, unicode?: boolean }} [options] Unicode embeds Noto Sans.
  */
-export const createPdf = ({ width = 595.28, height = 841.89 } = {}) => {
+export const createPdf = ({ width = 595.28, height = 841.89, unicode = false } = {}) => {
   let commands = [];
   const finishedPages = [];
+  const fonts = unicode ? createUnicodePdfFonts() : null;
+  const measure = (text, size, bold = false) => fonts ? fonts[bold ? 1 : 0].width(text, size) : textWidth(text, size);
 
   const api = {
     width,
     height,
+
+    textWidth: measure,
+
+    /** Wrap without dropping Unicode accents; measure using the actual selected font. */
+    wrapText(text, size, maxWidth, bold = false) {
+      const lines = [];
+      let current = '';
+      for (const word of String(text).normalize('NFC').split(/\s+/).filter(Boolean)) {
+        if (measure(word, size, bold) > maxWidth) {
+          if (current) lines.push(current);
+          current = '';
+          for (const ch of word) {
+            if (current && measure(current + ch, size, bold) > maxWidth) { lines.push(current); current = ''; }
+            current += ch;
+          }
+          continue;
+        }
+        const next = current ? `${current} ${word}` : word;
+        if (current && measure(next, size, bold) > maxWidth) { lines.push(current); current = word; }
+        else current = next;
+      }
+      if (current) lines.push(current);
+      return lines.length ? lines : [''];
+    },
 
     /** Closes the current page and starts a new one. Single-page callers must not call this. */
     newPage() {
@@ -149,14 +177,14 @@ export const createPdf = ({ width = 595.28, height = 841.89 } = {}) => {
      */
     text(str, x, y, { fontSize = 12, color = [0, 0, 0], align = 'left', bold = false } = {}) {
       const font = bold ? '/F2' : '/F1';
-      const width2 = textWidth(str, fontSize);
+      const width2 = measure(str, fontSize, bold);
       const drawX = align === 'center' ? x - width2 / 2 : align === 'right' ? x - width2 : x;
-      const literal = escapeLiteral(encodeWinAnsi(str)).toString('latin1');
+      const literal = fonts ? `<${fonts[bold ? 1 : 0].encode(str)}>` : `(${escapeLiteral(encodeWinAnsi(str)).toString('latin1')})`;
       commands.push('BT');
       commands.push(`${num(color[0])} ${num(color[1])} ${num(color[2])} rg`);
       commands.push(`${font} ${num(fontSize)} Tf`);
       commands.push(`${num(drawX)} ${num(y)} Td`);
-      commands.push(`(${literal}) Tj`);
+      commands.push(`${literal} Tj`);
       commands.push('ET');
       return y;
     },
@@ -164,7 +192,7 @@ export const createPdf = ({ width = 595.28, height = 841.89 } = {}) => {
     /** @returns {Buffer} the finished PDF. */
     toBuffer() {
       // ── Single-page branch: unchanged from pre-KAN-98 output ────────────
-      if (finishedPages.length === 0) {
+      if (finishedPages.length === 0 && !fonts) {
         const content = Buffer.from(`${commands.join('\n')}\n`, 'latin1');
         const objects = [];
         const add = (body) => { objects.push(body); return objects.length; };
@@ -195,8 +223,8 @@ export const createPdf = ({ width = 595.28, height = 841.89 } = {}) => {
 
       const catalogId = add(null); // placeholder
       const pagesId   = add(null); // placeholder
-      const fontId    = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
-      const fontBoldId = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+      const fontId = fonts ? fonts[0].embed(add) : add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+      const fontBoldId = fonts ? fonts[1].embed(add) : add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
 
       const pageIds = contents.map((raw) => {
         const content = Buffer.from(`${raw}\n`, 'latin1');

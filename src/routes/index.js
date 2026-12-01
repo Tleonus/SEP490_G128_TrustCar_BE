@@ -43,9 +43,12 @@ import auditLogRoutes       from './auditLogRoutes.js';
 import marketingRoutes      from './marketingRoutes.js';
 import loanSettingsRoutes   from './loanSettingsRoutes.js';
 import publicChatRoutes     from './publicChatRoutes.js';
+import liveChatPublicRoutes from './liveChatPublicRoutes.js';
+import manageChatRoutes     from './manageChatRoutes.js';
 import profileRoutes        from './profileRoutes.js';
 import depositRoutes        from './depositRoutes.js';
 import { publicRouter as publicServiceRoutes, manageRouter as manageServiceRoutes } from './serviceRoutes.js';
+import { publicRouter as publicBlogRoutes, manageRouter as manageBlogRoutes } from './blogRoutes.js';
 import trackRoutes          from './trackRoutes.js';
 import vehicleHistoryRoutes from './vehicleHistoryRoutes.js';
 import analyticsRoutes      from './analyticsRoutes.js';  // KAN-100
@@ -72,6 +75,8 @@ router.use('/manage/audit-logs', auditLogRoutes);
 router.use('/public/cars', publicCarRoutes);
 router.use('/public/wishlist', publicWishlistRoutes);
 router.use('/public/chat', publicChatRoutes);
+router.use('/public/live-chat', liveChatPublicRoutes);
+router.use('/manage/chat', manageChatRoutes);
 router.use('/public', publicSettingsRoutes);
 router.use('/public', vehicleHistoryRoutes); // KAN-98: /public/history/:code/pdf + /public/verify/:hash
 router.use('/settings', loanSettingsRoutes);
@@ -127,6 +132,10 @@ router.use('/deposits', depositRoutes);
 // ── Showroom Services (KAN-96) ─────────────────────────────────────────────
 router.use('/public/services', publicServiceRoutes);
 router.use('/manage/services', manageServiceRoutes);
+
+// ── Blog / Tin tức & External Used-Car News Sync ───────────────────────────
+router.use('/public/blog', publicBlogRoutes);
+router.use('/manage/blog', manageBlogRoutes);
 
 // ── Interaction Tracking (KAN-97) ──────────────────────────────────────────
 router.use('/track', trackRoutes);
