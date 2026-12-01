@@ -98,6 +98,13 @@ export const vnpayIpn = handle(async (req, res) => {
  * Does NOT update the DB. Verifies the signature, then redirects to one of the
  * FE pages so the user sees a branded confirmation instead of a raw JSON body.
  */
+/**
+ * @route GET /api/v1/deposits/vnpay-return (public — browser redirect)
+ * 
+ * FALLBACK: Vì VNPay Sandbox không phải lúc nào cũng gọi IPN, ta xử lý
+ * cập nhật DB ngay tại đây (nếu chữ ký hợp lệ). Nếu IPN có đến sau đó,
+ * hàm handleVnpayIpn đã được thiết kế idempotent nên sẽ không bị cộng tiền 2 lần.
+ */
 export const vnpayReturn = handle(async (req, res) => {
   const cfg = getVnpayConfig();
   const feBase = resolveFeBase();
@@ -119,12 +126,34 @@ export const vnpayReturn = handle(async (req, res) => {
   }
 
   const vnpTxnRef = typeof query.vnp_TxnRef === 'string' ? query.vnp_TxnRef : null;
+  const responseCode = String(query.vnp_ResponseCode || '');
+
+  // ====== BẮT ĐẦU PHẦN SỬA ======
+  // Nếu thanh toán thành công, chủ động xử lý IPN ngay tại đây (fallback)
+  if (responseCode === '00') {
+    try {
+      // Gọi hàm xử lý IPN để cập nhật DB (idempotent - an toàn nếu gọi 2 lần)
+      await handleVnpayIpn({
+        query: query,
+        ipAddress: req.ip
+      });
+      logger.info('[vnpay-return] Fallback IPN processed successfully', { vnpTxnRef });
+    } catch (error) {
+      // Nếu có lỗi (VD: đã xử lý rồi), vẫn tiếp tục redirect để user không bị kẹt
+      logger.warn('[vnpay-return] Fallback IPN failed (may be already processed)', {
+        vnpTxnRef,
+        error: error.message
+      });
+    }
+  }
+  // ====== KẾT THÚC PHẦN SỬA ======
+
+  // Sau khi xử lý DB, tìm deposit để redirect đúng trang
   const deposit = vnpTxnRef
     ? await Deposit.findOne({ vnpayTxnRef: vnpTxnRef }).lean()
     : null;
 
   const depositId = deposit?._id ? String(deposit._id) : null;
-  const responseCode = String(query.vnp_ResponseCode || '');
   const txnNo = query.vnp_TransactionNo || null;
 
   if (!deposit) {
