@@ -21,9 +21,7 @@ export const startOrResumeConversation = async (req, res, next) => {
 
 export const listMyConversations = async (req, res, next) => {
   try {
-    const result = await liveChatService.listCustomerConversations(req.user || null, {
-      conversationCode: req.query.conversationCode || null,
-    });
+    const result = await liveChatService.listCustomerConversations(req.user);
     return sendSuccess(res, 200, 'Customer conversations retrieved successfully.', result);
   } catch (error) {
     return next(error);
@@ -32,7 +30,7 @@ export const listMyConversations = async (req, res, next) => {
 
 export const getPublicConversation = async (req, res, next) => {
   try {
-    const result = await liveChatService.getPublicLiveConversation(req.params.code);
+    const result = await liveChatService.getPublicLiveConversation(req.params.code, req.user);
     return sendSuccess(res, 200, 'Conversation retrieved successfully.', result);
   } catch (error) {
     return next(error);
@@ -43,6 +41,7 @@ export const sendCustomerMessage = async (req, res, next) => {
   try {
     const result = await liveChatService.sendCustomerLiveMessage(req.params.code, {
       content: req.body.content,
+      user: req.user,
     });
     return sendSuccess(res, 201, 'Message sent successfully.', result);
   } catch (error) {
@@ -52,7 +51,7 @@ export const sendCustomerMessage = async (req, res, next) => {
 
 export const markCustomerRead = async (req, res, next) => {
   try {
-    const conversation = await liveChatService.markCustomerLiveRead(req.params.code);
+    const conversation = await liveChatService.markCustomerLiveRead(req.params.code, req.user);
     return sendSuccess(res, 200, 'Conversation marked as read.', { conversation });
   } catch (error) {
     return next(error);

@@ -137,6 +137,7 @@ export const startOrResumeLiveConversation = async (payload = {}, context = {}) 
   }
 
   if (conversation) {
+    assertCustomerConversationAccess(conversation, context.user);
     const patch = {};
     if (userId && !conversation.userId) patch.userId = userId;
     if (rawName && !conversation.contactName) patch.contactName = rawName;
@@ -157,6 +158,7 @@ export const startOrResumeLiveConversation = async (payload = {}, context = {}) 
     if (initialMessage) {
       const sent = await sendCustomerLiveMessage(conversation.conversationCode, {
         content: initialMessage,
+        user: context.user,
       });
       const messages = await loadMessagesForConversation(conversation._id);
       return { conversation: sent.conversation, messages };
@@ -260,14 +262,42 @@ export const startOrResumeLiveConversation = async (payload = {}, context = {}) 
   };
 };
 
+const STAFF_ROLE_SET = new Set(['ADMIN', 'SALES_STAFF']);
+
+const isStaffUser = (user) => {
+  if (!user) return false;
+  const roles = Array.isArray(user.roleNames) && user.roleNames.length > 0
+    ? user.roleNames
+    : (user.roleName ? [user.roleName] : []);
+  return roles.some((r) => STAFF_ROLE_SET.has(r));
+};
+
+const assertCustomerConversationAccess = (conv, user) => {
+  if (!user) {
+    throw new AppError('Vui lòng đăng nhập để sử dụng tính năng chat tư vấn.', 401, 'UNAUTHORIZED');
+  }
+  if (isStaffUser(user)) return;
+
+  const uid = (user._id || user.id || '').toString();
+  const convUid = conv.userId ? conv.userId.toString() : null;
+  if (convUid && uid && convUid === uid) return;
+
+  const userPhone = user.phone ? normalizePhone(user.phone) : null;
+  const convPhone = conv.contactPhone ? normalizePhone(conv.contactPhone) : null;
+  if (!convUid && userPhone && convPhone && userPhone === convPhone) return;
+
+  throw new AppError('Bạn không có quyền truy cập cuộc trò chuyện này.', 403, 'FORBIDDEN');
+};
+
 /**
- * Fetches a live conversation and its full message history for the customer.
+ * Fetches a live conversation and its full message history for the signed-in customer.
  */
-export const getPublicLiveConversation = async (conversationCode) => {
+export const getPublicLiveConversation = async (conversationCode, user = null) => {
   const conv = await findConversationByIdOrCode(conversationCode);
   if (!conv) {
     throw new AppError('Không tìm thấy cuộc trò chuyện.', 404, 'CONVERSATION_NOT_FOUND');
   }
+  assertCustomerConversationAccess(conv, user);
   const messages = await loadMessagesForConversation(conv._id);
   return {
     conversation: serializeConversation(conv),
@@ -278,7 +308,7 @@ export const getPublicLiveConversation = async (conversationCode) => {
 /**
  * Customer sends a new message in their live conversation.
  */
-export const sendCustomerLiveMessage = async (conversationCode, { content }) => {
+export const sendCustomerLiveMessage = async (conversationCode, { content, user = null }) => {
   const text = String(content || '').trim();
   if (!text) {
     throw new AppError('Nội dung tin nhắn không được để trống.', 422, 'VALIDATION_ERROR');
@@ -288,6 +318,7 @@ export const sendCustomerLiveMessage = async (conversationCode, { content }) => 
   if (!existing) {
     throw new AppError('Không tìm thấy cuộc trò chuyện.', 404, 'CONVERSATION_NOT_FOUND');
   }
+  assertCustomerConversationAccess(existing, user);
 
   const now = new Date();
   const createdMsg = await ChatMessage.create({
@@ -332,18 +363,21 @@ export const sendCustomerLiveMessage = async (conversationCode, { content }) => 
 /**
  * Marks all staff replies as read on the customer side.
  */
-export const markCustomerLiveRead = async (conversationCode) => {
-  const updated = await ChatConversation.findOneAndUpdate(
-    { conversationCode: String(conversationCode || '').trim() },
+export const markCustomerLiveRead = async (conversationCode, user = null) => {
+  const existing = await findConversationByIdOrCode(conversationCode);
+  if (!existing) {
+    throw new AppError('Không tìm thấy cuộc trò chuyện.', 404, 'CONVERSATION_NOT_FOUND');
+  }
+  assertCustomerConversationAccess(existing, user);
+
+  const updated = await ChatConversation.findByIdAndUpdate(
+    existing._id,
     { $set: { unreadByCustomer: 0 } },
     { new: true },
   )
     .populate('assignedUserId', 'fullName email roleName')
     .lean();
 
-  if (!updated) {
-    throw new AppError('Không tìm thấy cuộc trò chuyện.', 404, 'CONVERSATION_NOT_FOUND');
-  }
   return serializeConversation(updated);
 };
 
@@ -662,25 +696,20 @@ export const syncEnquiryToLiveConversation = async ({
 };
 
 /**
- * Lists LIVE consultation conversations belonging to the signed-in customer
- * (and/or matching a browser-stored conversationCode).
+ * Lists LIVE consultation conversations strictly belonging to the signed-in user.
  */
-export const listCustomerConversations = async (user = null, { conversationCode = null } = {}) => {
-  const orMatchers = [];
+export const listCustomerConversations = async (user = null) => {
   const userId = user?._id || user?.id || null;
-  if (userId) orMatchers.push({ userId });
+  if (!userId) {
+    return { items: [], totalUnread: 0 };
+  }
 
+  const orMatchers = [{ userId }];
   if (user?.phone) {
     const normalized = normalizePhone(user.phone);
-    if (normalized) orMatchers.push({ contactPhone: normalized });
-  }
-
-  if (conversationCode && String(conversationCode).trim()) {
-    orMatchers.push({ conversationCode: String(conversationCode).trim() });
-  }
-
-  if (orMatchers.length === 0) {
-    return { items: [], totalUnread: 0 };
+    if (normalized) {
+      orMatchers.push({ userId: null, contactPhone: normalized });
+    }
   }
 
   const docs = await ChatConversation.find({

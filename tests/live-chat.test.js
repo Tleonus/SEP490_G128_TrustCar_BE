@@ -231,10 +231,19 @@ const makeTokenForRole = async (roleName, overrides = {}) => {
 describe('Live Consultation Chat (REST + Socket.IO)', () => {
   test('customer starts conversation, sends messages, staff replies, and history persists', async () => {
     const { token: staffToken } = await makeTokenForRole('SALES_STAFF');
+    const { token: customerToken } = await makeTokenForRole('CUSTOMER', {
+      fullName: 'Nguyễn Minh Quân',
+      phone: '0912345678',
+    });
+    const { token: otherCustomerToken } = await makeTokenForRole('CUSTOMER', {
+      fullName: 'Khách Khác',
+      phone: '0900000001',
+    });
 
-    // 1. Customer starts conversation
+    // 1. Customer starts conversation (must be authenticated)
     const startRes = await request(h.app)
       .post('/api/v1/public/live-chat/conversations')
+      .set('Authorization', `Bearer ${customerToken}`)
       .send({
         customerName: 'Nguyễn Minh Quân',
         customerPhone: '0912345678',
@@ -246,6 +255,15 @@ describe('Live Consultation Chat (REST + Socket.IO)', () => {
     const convCode = startRes.body.data.conversation.conversationCode;
     expect(convCode).toMatch(/^LIVE-/);
     expect(startRes.body.data.messages.length).toBe(2); // system welcome + initial customer msg
+
+    // Unauthenticated or different customer cannot read this conversation
+    await request(h.app)
+      .get(`/api/v1/public/live-chat/conversations/${convCode}`)
+      .expect(401);
+    await request(h.app)
+      .get(`/api/v1/public/live-chat/conversations/${convCode}`)
+      .set('Authorization', `Bearer ${otherCustomerToken}`)
+      .expect(403);
 
     // 2. Staff lists conversations
     const listRes = await request(h.app)
@@ -280,6 +298,7 @@ describe('Live Consultation Chat (REST + Socket.IO)', () => {
     // 5. Customer reloads conversation and sees full persisted history
     const reloadRes = await request(h.app)
       .get(`/api/v1/public/live-chat/conversations/${convCode}`)
+      .set('Authorization', `Bearer ${customerToken}`)
       .expect(200);
 
     expect(reloadRes.body.data.messages).toHaveLength(3);
@@ -290,6 +309,7 @@ describe('Live Consultation Chat (REST + Socket.IO)', () => {
     const { token: customerToken } = await makeTokenForRole('CUSTOMER');
 
     await request(h.app).get('/api/v1/manage/chat/conversations').expect(401);
+    await request(h.app).get('/api/v1/public/live-chat/my-conversations').expect(401);
     await request(h.app)
       .get('/api/v1/manage/chat/conversations')
       .set('Authorization', `Bearer ${customerToken}`)
@@ -298,6 +318,9 @@ describe('Live Consultation Chat (REST + Socket.IO)', () => {
 
   test('delivers messages in real time over Socket.IO between customer and staff', async () => {
     const { token: staffToken } = await makeTokenForRole('SALES_STAFF');
+    const { token: customerToken } = await makeTokenForRole('CUSTOMER', {
+      fullName: 'Trần Lan Anh',
+    });
 
     const httpServer = http.createServer(h.app);
     initChatSocket(httpServer, { origin: '*' });
@@ -311,6 +334,7 @@ describe('Live Consultation Chat (REST + Socket.IO)', () => {
     try {
       const startRes = await request(httpServer)
         .post('/api/v1/public/live-chat/conversations')
+        .set('Authorization', `Bearer ${customerToken}`)
         .send({ customerName: 'Trần Lan Anh', initialMessage: 'Xin chào showroom' })
         .expect(200);
 
@@ -357,6 +381,7 @@ describe('Live Consultation Chat (REST + Socket.IO)', () => {
 
       await request(httpServer)
         .post(`/api/v1/public/live-chat/conversations/${convCode}/messages`)
+        .set('Authorization', `Bearer ${customerToken}`)
         .send({ content: 'Cảm ơn em, gửi chị giá lăn bánh nhé.' })
         .expect(201);
 
