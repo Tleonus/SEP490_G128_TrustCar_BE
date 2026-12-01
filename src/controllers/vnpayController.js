@@ -54,10 +54,13 @@ const resolveFeBase = () => {
 
 /** @route POST /api/v1/deposits/:id/vnpay-url (JWT: owner or staff) */
 export const createVnpayUrl = handle(async (req, res) => {
+
+  const clientIp = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress || '127.0.0.1';
+
   const data = await createVnpayPaymentIntent({
     user: req.user,
     depositId: req.params.id,
-    ipAddress: req.ip,
+    ipAddress: clientIp, // Truyền IP thật vào
   });
   return sendSuccess(res, 200, 'Đã tạo liên kết thanh toán VNPay.', data);
 });
