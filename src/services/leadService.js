@@ -189,10 +189,32 @@ export const createPublicEnquiry = async (payload, context = {}) => {
     },
   });
 
+  // Bridge the submitted enquiry into the Live Consultation Chat inbox so staff
+  // see it immediately in `/admin/tu-van` and can reply directly on the web.
+  let conversationCode = null;
+  if (!context.skipLiveChatSync) {
+    try {
+      const { syncEnquiryToLiveConversation } = await import('./liveChatService.js');
+      const liveConv = await syncEnquiryToLiveConversation({
+        lead,
+        customer,
+        user: context.user || null,
+        fullName: payload.fullName,
+        phone,
+        message: payload.message,
+        vehicleCode: payload.vehicleCode || null,
+      });
+      conversationCode = liveConv?.conversationCode || null;
+    } catch {
+      // Non-fatal: Lead recording must still succeed even if live chat sync fails
+    }
+  }
+
   return {
-    leadCode:  lead.leadCode,
-    stage:     lead.stage,
-    createdAt: lead.createdAt,
+    leadCode:         lead.leadCode,
+    stage:            lead.stage,
+    createdAt:        lead.createdAt,
+    conversationCode,
   };
 };
 

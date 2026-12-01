@@ -14,6 +14,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import Joi from 'joi';
 import * as leadController from '../controllers/leadController.js';
+import { optionalAuth } from '../middlewares/authMiddleware.js';
 import { validate } from '../middlewares/validateMiddleware.js';
 import { joiPhone } from '../utils/validators.js';
 
@@ -71,6 +72,7 @@ const submitEnquirySchema = Joi.object({
 router.post(
   '/',
   enquiryLimiter,
+  optionalAuth,
   validate(submitEnquirySchema),
   (req, res, next) => {
     // Normalize the two accepted spellings into the shape leadService expects,

@@ -19,6 +19,17 @@ export const startOrResumeConversation = async (req, res, next) => {
   }
 };
 
+export const listMyConversations = async (req, res, next) => {
+  try {
+    const result = await liveChatService.listCustomerConversations(req.user || null, {
+      conversationCode: req.query.conversationCode || null,
+    });
+    return sendSuccess(res, 200, 'Customer conversations retrieved successfully.', result);
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const getPublicConversation = async (req, res, next) => {
   try {
     const result = await liveChatService.getPublicLiveConversation(req.params.code);
@@ -96,6 +107,7 @@ export const updateStaffConversation = async (req, res, next) => {
 
 export default {
   startOrResumeConversation,
+  listMyConversations,
   getPublicConversation,
   sendCustomerMessage,
   markCustomerRead,

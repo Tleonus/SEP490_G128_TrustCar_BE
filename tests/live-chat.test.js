@@ -116,8 +116,14 @@ beforeAll(() => {
     _id: new mongoose.Types.ObjectId(),
     ...doc,
   }));
+  jest.spyOn(Lead, 'findOne').mockImplementation(() => ({
+    sort: () => ({ select: () => ({ lean: async () => null }) }),
+    select: () => ({ lean: async () => null }),
+    lean: async () => null,
+  }));
   jest.spyOn(Lead, 'create').mockImplementation(async (doc) => ({
     _id: new mongoose.Types.ObjectId(),
+    createdAt: new Date(),
     ...doc,
   }));
 
@@ -363,5 +369,46 @@ describe('Live Consultation Chat (REST + Socket.IO)', () => {
       await closeChatSocket();
       await new Promise((resolve) => httpServer.close(resolve));
     }
+  });
+
+  test('contact form POST /api/v1/leads bridges into staff inbox and customer my-conversations', async () => {
+    const { token: staffToken } = await makeTokenForRole('SALES_STAFF');
+    const { token: customerToken } = await makeTokenForRole('CUSTOMER', {
+      fullName: 'Nguyen Duc Nguyen',
+      phone: '0985469544',
+    });
+
+    const enquiryRes = await request(h.app)
+      .post('/api/v1/leads')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({
+        full_name: 'Nguyen Duc Nguyen',
+        phone_number: '0985469544',
+        email: 'nguyen@example.com',
+        request_content: 'Tư vấn thủ tục trả góp ngân hàng',
+      })
+      .expect(201);
+
+    const convCode = enquiryRes.body.data.conversationCode;
+    expect(convCode).toMatch(/^LIVE-/);
+
+    // Staff immediately sees the contact-form request in /api/v1/manage/chat/conversations
+    const inboxRes = await request(h.app)
+      .get('/api/v1/manage/chat/conversations')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .expect(200);
+
+    expect(inboxRes.body.data).toHaveLength(1);
+    expect(inboxRes.body.data[0].conversationCode).toBe(convCode);
+    expect(inboxRes.body.data[0].lastMessagePreview).toContain('Tư vấn thủ tục trả góp ngân hàng');
+
+    // Customer sees their conversation in /api/v1/public/live-chat/my-conversations
+    const myRes = await request(h.app)
+      .get('/api/v1/public/live-chat/my-conversations')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .expect(200);
+
+    expect(myRes.body.data.items).toHaveLength(1);
+    expect(myRes.body.data.items[0].conversationCode).toBe(convCode);
   });
 });

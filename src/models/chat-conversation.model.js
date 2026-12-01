@@ -6,6 +6,7 @@ const { Schema } = mongoose;
 const ChatConversationSchema = new Schema(
   {
     conversationCode: { type: String, required: true, unique: true, trim: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', default: null, index: true },
     leadId: { type: Schema.Types.ObjectId, ref: 'Lead', default: null, index: true },
     assignedUserId: { type: Schema.Types.ObjectId, ref: 'User', default: null },

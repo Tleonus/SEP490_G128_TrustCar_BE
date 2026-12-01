@@ -36,6 +36,8 @@ router.post(
   liveChatController.startOrResumeConversation,
 );
 
+router.get('/my-conversations', optionalAuth, liveChatController.listMyConversations);
+
 router.get('/conversations/:code', liveChatController.getPublicConversation);
 
 router.post(

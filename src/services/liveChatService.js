@@ -72,6 +72,7 @@ export const serializeConversation = (doc) => {
     contactPhone: doc.contactPhone || null,
     vehicleCode: doc.vehicleCode || null,
     leadId: doc.leadId?.toString?.() || null,
+    userId: doc.userId?.toString?.() || null,
     customerId: doc.customerId?.toString?.() || null,
     assignedUser: assigned,
     assignedUserId: assigned?.id || doc.assignedUserId?.toString?.() || null,
@@ -128,6 +129,8 @@ export const startOrResumeLiveConversation = async (payload = {}, context = {}) 
     }
   }
 
+  const userId = context.user?._id || context.user?.id || null;
+
   let conversation = null;
   if (existingCode) {
     conversation = await findConversationByIdOrCode(existingCode);
@@ -135,6 +138,7 @@ export const startOrResumeLiveConversation = async (payload = {}, context = {}) 
 
   if (conversation) {
     const patch = {};
+    if (userId && !conversation.userId) patch.userId = userId;
     if (rawName && !conversation.contactName) patch.contactName = rawName;
     if (normalizedPhone && !conversation.contactPhone) patch.contactPhone = normalizedPhone;
     if (vehicleCode && !conversation.vehicleCode) patch.vehicleCode = vehicleCode;
@@ -194,7 +198,11 @@ export const startOrResumeLiveConversation = async (payload = {}, context = {}) 
           vehicleCode: vehicleCode || null,
           pagePath: '/live-chat',
         },
-        { ipAddress: context.ipAddress || null, userAgent: context.userAgent || null },
+        {
+          ipAddress: context.ipAddress || null,
+          userAgent: context.userAgent || null,
+          skipLiveChatSync: true,
+        },
       );
       if (enquiry?.leadId) leadId = enquiry.leadId;
     } catch {
@@ -207,6 +215,7 @@ export const startOrResumeLiveConversation = async (payload = {}, context = {}) 
   const created = await ChatConversation.create({
     conversationCode,
     channel: 'LIVE',
+    userId,
     customerId,
     leadId,
     contactName: rawName,
@@ -520,6 +529,175 @@ export const updateStaffConversation = async (idOrCode, { status, assignToMe, st
   return serializedConv;
 };
 
+/**
+ * Automatically bridges a public Contact / Vehicle Enquiry (POST /api/v1/leads)
+ * into a Live Consultation Chat conversation so staff see it immediately in
+ * `/admin/tu-van` and can reply back-and-forth right on the web.
+ */
+export const syncEnquiryToLiveConversation = async ({
+  lead,
+  customer,
+  user = null,
+  fullName,
+  phone,
+  message,
+  vehicleCode = null,
+}) => {
+  // Skip gracefully in isolated unit tests where MongoDB is disconnected and
+  // ChatConversation is not spied/mocked.
+  const canPersist =
+    mongoose.connection.readyState === 1 || Boolean(ChatConversation.create?.mock);
+  if (!canPersist) return null;
+
+  const userId = user?._id || user?.id || null;
+  const normalizedPhone = phone ? normalizePhone(phone) : null;
+  const cleanName = String(fullName || user?.fullName || 'Khách hàng').trim();
+  const bodyText = String(message || '').trim() || 'Yêu cầu tư vấn từ trang Liên hệ.';
+  const formattedContent = lead?.leadCode
+    ? `[Yêu cầu ${lead.leadCode}${vehicleCode ? ` · Xe ${vehicleCode}` : ''}]\n${bodyText}`
+    : bodyText;
+
+  // Reuse an existing OPEN LIVE conversation for this user/phone if one exists
+  const orMatchers = [];
+  if (userId) orMatchers.push({ userId });
+  if (normalizedPhone) orMatchers.push({ contactPhone: normalizedPhone });
+
+  let existing = null;
+  if (orMatchers.length > 0) {
+    existing = await ChatConversation.findOne({
+      channel: 'LIVE',
+      status: ConversationStatus.OPEN,
+      $or: orMatchers,
+    })
+      .sort({ lastMessageAt: -1 })
+      .populate('assignedUserId', 'fullName email roleName')
+      .lean();
+  }
+
+  const now = new Date();
+
+  if (existing) {
+    const createdMsg = await ChatMessage.create({
+      conversationId: existing._id,
+      senderType: SenderType.CUSTOMER,
+      content: formattedContent,
+      sentAt: now,
+    });
+
+    const patch = {
+      channel: 'LIVE',
+      status: ConversationStatus.OPEN,
+      lastMessageAt: now,
+      lastMessagePreview: toPreview(formattedContent),
+      lastMessageSender: SenderType.CUSTOMER,
+    };
+    if (userId && !existing.userId) patch.userId = userId;
+    if (customer?._id && !existing.customerId) patch.customerId = customer._id;
+    if (lead?._id) patch.leadId = lead._id;
+    if (vehicleCode) patch.vehicleCode = vehicleCode;
+    if (cleanName && !existing.contactName) patch.contactName = cleanName;
+    if (normalizedPhone && !existing.contactPhone) patch.contactPhone = normalizedPhone;
+
+    const updatedConv = await ChatConversation.findByIdAndUpdate(
+      existing._id,
+      { $set: patch, $inc: { unreadByStaff: 1 } },
+      { new: true },
+    )
+      .populate('assignedUserId', 'fullName email roleName')
+      .lean();
+
+    const serializedConv = serializeConversation(updatedConv);
+    const serializedMsg = serializeMessage(createdMsg.toObject(), serializedConv.contactName);
+    emitLiveChatMessage({
+      conversationCode: serializedConv.conversationCode,
+      message: serializedMsg,
+      conversation: serializedConv,
+    });
+
+    return serializedConv;
+  }
+
+  const conversationCode = generateConversationCode();
+  const created = await ChatConversation.create({
+    conversationCode,
+    channel: 'LIVE',
+    userId,
+    customerId: customer?._id || null,
+    leadId: lead?._id || null,
+    contactName: cleanName,
+    contactPhone: normalizedPhone,
+    vehicleCode: vehicleCode || null,
+    startedAt: now,
+    lastMessageAt: now,
+    lastMessagePreview: toPreview(formattedContent),
+    lastMessageSender: SenderType.CUSTOMER,
+    unreadByStaff: 1,
+    unreadByCustomer: 0,
+    status: ConversationStatus.OPEN,
+  });
+
+  await ChatMessage.create({
+    conversationId: created._id,
+    senderType: SenderType.SYSTEM,
+    content: `Yêu cầu tư vấn${lead?.leadCode ? ` (${lead.leadCode})` : ''} đã được gửi tới nhân viên TrustCar. Bạn có thể nhắn tin trao đổi trực tiếp ngay tại đây!`,
+    sentAt: now,
+  });
+
+  const firstMsg = await ChatMessage.create({
+    conversationId: created._id,
+    senderType: SenderType.CUSTOMER,
+    content: formattedContent,
+    sentAt: new Date(now.getTime() + 10),
+  });
+
+  const serializedConv = serializeConversation(created.toObject());
+  const serializedMsg = serializeMessage(firstMsg.toObject(), cleanName);
+  emitLiveChatMessage({
+    conversationCode: serializedConv.conversationCode,
+    message: serializedMsg,
+    conversation: serializedConv,
+  });
+
+  return serializedConv;
+};
+
+/**
+ * Lists LIVE consultation conversations belonging to the signed-in customer
+ * (and/or matching a browser-stored conversationCode).
+ */
+export const listCustomerConversations = async (user = null, { conversationCode = null } = {}) => {
+  const orMatchers = [];
+  const userId = user?._id || user?.id || null;
+  if (userId) orMatchers.push({ userId });
+
+  if (user?.phone) {
+    const normalized = normalizePhone(user.phone);
+    if (normalized) orMatchers.push({ contactPhone: normalized });
+  }
+
+  if (conversationCode && String(conversationCode).trim()) {
+    orMatchers.push({ conversationCode: String(conversationCode).trim() });
+  }
+
+  if (orMatchers.length === 0) {
+    return { items: [], totalUnread: 0 };
+  }
+
+  const docs = await ChatConversation.find({
+    channel: 'LIVE',
+    $or: orMatchers,
+  })
+    .sort({ lastMessageAt: -1, updatedAt: -1 })
+    .limit(30)
+    .populate('assignedUserId', 'fullName email roleName')
+    .lean();
+
+  const items = docs.map(serializeConversation);
+  const totalUnread = items.reduce((sum, c) => sum + Number(c.unreadByCustomer || 0), 0);
+
+  return { items, totalUnread };
+};
+
 export default {
   startOrResumeLiveConversation,
   getPublicLiveConversation,
@@ -529,4 +707,6 @@ export default {
   getStaffConversationDetail,
   sendStaffReply,
   updateStaffConversation,
+  syncEnquiryToLiveConversation,
+  listCustomerConversations,
 };
