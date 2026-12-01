@@ -8,8 +8,10 @@
 import * as depositService from '../services/depositService.js';
 import { sendSuccess, sendPaginated } from '../utils/apiResponse.js';
 
-const requestContext = (req) => ({ ipAddress: req.ip, userAgent: req.get('user-agent') || null });
-
+const requestContext = (req) => ({
+  ipAddress: req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress || '127.0.0.1',
+  userAgent: req.get('user-agent') || null
+});
 const handle = (fn) => async (req, res, next) => {
   try {
     await fn(req, res);

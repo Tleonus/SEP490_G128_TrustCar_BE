@@ -156,12 +156,23 @@ export const getCars = async (query) => {
   if (query.year) filter.year = Number(query.year);
 
   if (query.search) {
+    const s = query.search.trim();
     filter.$or = [
-      { vehicleCode: { $regex: query.search, $options: 'i' } },
-      { vin: { $regex: query.search, $options: 'i' } },
-      { licensePlate: { $regex: query.search, $options: 'i' } },
-      { make: { $regex: query.search, $options: 'i' } },
-      { model: { $regex: query.search, $options: 'i' } },
+      { vehicleCode: { $regex: s, $options: 'i' } },
+      { vin: { $regex: s, $options: 'i' } },
+      { licensePlate: { $regex: s, $options: 'i' } },
+      { make: { $regex: s, $options: 'i' } },
+      { model: { $regex: s, $options: 'i' } },
+      // Tìm theo "Make Model" hoặc "Make ModelVariant" (ví dụ: "VINFAST Lux A2.0 Premium")
+      {
+        $expr: {
+          $regexMatch: {
+            input: { $concat: ['$make', ' ', '$model'] },
+            regex: s,
+            options: 'i',
+          },
+        },
+      },
     ];
   }
 
@@ -269,7 +280,14 @@ export const updateCar = async ({ carId, updates, userId, ipAddress }) => {
     'internalNotes', 'carModelRef', 'marketPrice',
   ];
   allowedFields.forEach((field) => {
-    if (updates[field] !== undefined) car[field] = updates[field];
+    if (updates[field] === undefined) return;
+    if (field === 'specifications' && updates.specifications && typeof updates.specifications === 'object') {
+      // Gộp thay vì ghi đè: cập nhật một phần (vd. chỉ màu / số chỗ) không được xoá các thông số đã lưu khác.
+      const current = car.specifications?.toObject ? car.specifications.toObject() : (car.specifications || {});
+      car.specifications = { ...current, ...updates.specifications };
+      return;
+    }
+    car[field] = updates[field];
   });
 
   car.updatedBy = userId;

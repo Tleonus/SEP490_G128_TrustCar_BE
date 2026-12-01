@@ -25,6 +25,9 @@ export const CarStatus = Object.freeze({
 /**
  * Valid status transitions (State Machine).
  * Key = current status; Value = array of allowed next statuses.
+ * A car reaches AVAILABLE only from APPROVED_CPO (passed the CPO inspection, BF-01) or back from
+ * RESERVED when a deposit ends: INCOMING / MAINTENANCE must go through the inspection first, and a
+ * car leaving MAINTENANCE returns to INCOMING to be inspected.
  * Ref: GBR-05
  */
 export const CAR_STATUS_TRANSITIONS = Object.freeze({
@@ -32,8 +35,8 @@ export const CAR_STATUS_TRANSITIONS = Object.freeze({
   [CarStatus.UNDER_INSPECTION]: [CarStatus.APPROVED_CPO, CarStatus.REJECTED],
   [CarStatus.APPROVED_CPO]:     [CarStatus.AVAILABLE, CarStatus.DELISTED],
   [CarStatus.REJECTED]:         [CarStatus.UNDER_INSPECTION, CarStatus.DELISTED],
-  [CarStatus.INCOMING]:         [CarStatus.AVAILABLE, CarStatus.MAINTENANCE, CarStatus.DELISTED, CarStatus.UNDER_INSPECTION],
-  [CarStatus.MAINTENANCE]:      [CarStatus.AVAILABLE, CarStatus.DELISTED],
+  [CarStatus.INCOMING]:         [CarStatus.MAINTENANCE, CarStatus.DELISTED, CarStatus.UNDER_INSPECTION],
+  [CarStatus.MAINTENANCE]:      [CarStatus.INCOMING, CarStatus.DELISTED],
   [CarStatus.AVAILABLE]:        [CarStatus.RESERVED, CarStatus.DELISTED],
   [CarStatus.RESERVED]:         [CarStatus.AVAILABLE, CarStatus.SOLD],
   [CarStatus.SOLD]:             [], // Terminal – GBR-06
@@ -41,10 +44,11 @@ export const CAR_STATUS_TRANSITIONS = Object.freeze({
 });
 
 // ── Inspection Record Lifecycle ───────────────────────────────────────────────
-// A DRAFT record is editable; SUBMITTED is locked and carries the CPO verdict.
+// A draft is editable, a pending record awaits approval, and a submitted record carries the verdict.
 export const InspectionStatus = Object.freeze({
-  DRAFT:     'DRAFT',
-  SUBMITTED: 'SUBMITTED',
+  DRAFT:            'DRAFT',
+  PENDING_APPROVAL: 'PENDING_APPROVAL',
+  SUBMITTED:        'SUBMITTED',
 });
 
 /**
@@ -142,9 +146,15 @@ export const Permissions = Object.freeze({
   REPORT_EXPORT:     'report:export',
 
   // ── Inspection (CPO checklist) — KAN-94 ──
-  INSPECTION_READ:   'inspection:read',
-  INSPECTION_WRITE:  'inspection:write',  // create draft, update, submit
-  INSPECTION_ADMIN:  'inspection:admin',  // reject, approve-sale (ADMIN only)
+  // KAN-94/role-separation: authoring an inspection record is INSPECTOR-only.
+  // ADMIN can do everything (and is the only role allowed to approve a CPO
+  // certificate); SALES_STAFF is read-only on this domain.
+  INSPECTION_READ:   'inspection:read',   // read records, certificates, current-CPO status
+  INSPECTION_WRITE:  'inspection:write',  // create, edit, sign and quick inspect — INSPECTOR only
+  INSPECTION_SUBMIT: 'inspection:submit', // submit for CPO approval — INSPECTOR only
+  INSPECTION_ADMIN:  'inspection:admin',  // templates, approve/reject CPO — ADMIN only
+  // Putting an APPROVED_CPO car on the floor (APPROVED_CPO → AVAILABLE) is a
+  // commercial step guarded by CAR_STATUS_CHANGE, not by inspection:admin.
 
   // ── Showroom Service (KAN-96) ──
   SERVICE_READ:      'service:read',
@@ -152,6 +162,22 @@ export const Permissions = Object.freeze({
 });
 
 // ── Role → Permission Matrix ───────────────────────────────────────────────────
+/**
+ * Separation of duties between the three internal roles:
+ *
+ *  INSPECTOR   — owns the CPO checklist: car:read + inspection:read/write/submit.
+ *                Cannot touch inventory, CRM, appointments, deposits or marketing.
+ *  SALES_STAFF — owns the commercial pipeline: inventory, customers, leads,
+ *                appointments, deposits, showroom services. Read-only on
+ *                inspections (needs to know a car's CPO status before selling)
+ *                and may move APPROVED_CPO → AVAILABLE via car:status_change.
+ *  ADMIN       — everything, plus inspection:admin (approve/reject a CPO) and
+ *                user/settings management.
+ *
+ * A single person may hold several roles (KAN-93); the effective permission set
+ * is the union, e.g. SALES_STAFF + INSPECTOR is a salesperson who also performs
+ * inspections.
+ */
 export const ROLE_PERMISSIONS = Object.freeze({
   [Roles.ADMIN]: Object.values(Permissions),
 
@@ -159,7 +185,7 @@ export const ROLE_PERMISSIONS = Object.freeze({
     Permissions.CAR_READ,
     Permissions.CAR_CREATE,
     Permissions.CAR_UPDATE,
-    Permissions.CAR_STATUS_CHANGE,
+    Permissions.CAR_STATUS_CHANGE, // incl. APPROVED_CPO → AVAILABLE (đưa xe lên sàn)
     Permissions.CAR_IMAGE_MANAGE,
     Permissions.CUSTOMER_READ,
     Permissions.CUSTOMER_CREATE,
@@ -171,15 +197,15 @@ export const ROLE_PERMISSIONS = Object.freeze({
     Permissions.APPOINTMENT_CREATE,
     Permissions.APPOINTMENT_UPDATE,
     Permissions.REPORT_VIEW,
-    Permissions.INSPECTION_READ,   // KAN-94
-    Permissions.INSPECTION_WRITE,  // KAN-94
+    Permissions.INSPECTION_READ,   // read-only: CPO status, certificates — never writes
     Permissions.SERVICE_READ,      // KAN-96: read service packages while consulting
   ],
 
   [Roles.INSPECTOR]: [             // KAN-94
-    Permissions.CAR_READ,
+    Permissions.CAR_READ,          // needs the vehicle spec sheet to fill the checklist
     Permissions.INSPECTION_READ,
     Permissions.INSPECTION_WRITE,
+    Permissions.INSPECTION_SUBMIT,
   ],
 
   [Roles.CUSTOMER]: [],
@@ -274,6 +300,8 @@ export const ActivityEventType = Object.freeze({
   APPOINTMENT_RESCHEDULED: 'APPOINTMENT_RESCHEDULED',
   APPOINTMENT_REASSIGNED: 'APPOINTMENT_REASSIGNED',
   APPOINTMENT_NO_SHOW_CORRECTED: 'APPOINTMENT_NO_SHOW_CORRECTED',
+  STAFF_ATTENDANCE_MARKED: 'STAFF_ATTENDANCE_MARKED',
+  STAFF_ATTENDANCE_KEEPER_CHANGED: 'STAFF_ATTENDANCE_KEEPER_CHANGED',
 
   // Showroom Service (KAN-96)
   SERVICE_CREATED:        'SERVICE_CREATED',
@@ -290,6 +318,7 @@ export const ActivityEventType = Object.freeze({
   INSPECTION_DRAFT_CREATED: 'INSPECTION_DRAFT_CREATED',
   INSPECTION_SUBMITTED:     'INSPECTION_SUBMITTED',
   INSPECTION_REJECTED:      'INSPECTION_REJECTED',
+  INSPECTION_TEMPLATE_PUBLISHED: 'INSPECTION_TEMPLATE_PUBLISHED',
 
   // Wishlist & Price Drop Alerts
   CAR_SAVED_WISHLIST:       'CAR_SAVED_WISHLIST',

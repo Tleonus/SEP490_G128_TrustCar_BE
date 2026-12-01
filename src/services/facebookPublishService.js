@@ -103,12 +103,13 @@ export const mapGraphError = (payload) => {
  * @param {object} params
  * @param {string} params.carId    ObjectId của xe
  * @param {string} params.caption  Nội dung bài đăng (đã gồm hashtag nếu có)
- * @param {string} [params.imageUrl] Ảnh muốn đăng; bỏ trống thì lấy ảnh chính của xe
+ * @param {string} [params.imageUrl] Ảnh muốn đăng (deprecated, dùng imageUrls)
+ * @param {string[]} [params.imageUrls] Mảng URLs ảnh theo thứ tự đăng (tối đa 10 ảnh)
  * @param {string} params.userId   Admin thực hiện (ghi nhật ký)
  * @param {string} [params.ipAddress]
  * @returns {Promise<{ postId: string, permalinkUrl: string|null, pageId: string, publishedAt: string }>}
  */
-export const publishCarPost = async ({ carId, caption, imageUrl, userId, ipAddress }) => {
+export const publishCarPost = async ({ carId, caption, imageUrl, imageUrls, userId, ipAddress }) => {
   const config = getFacebookConfig();
   if (!config.configured) {
     throw new AppError(
@@ -142,8 +143,19 @@ export const publishCarPost = async ({ carId, caption, imageUrl, userId, ipAddre
     );
   }
 
-  const photoUrl = String(imageUrl ?? '').trim() || resolveShareImage(car);
-  if (!photoUrl) {
+  // Quyết định danh sách ảnh đăng: ưu tiên imageUrls, fallback imageUrl, cuối cùng ảnh chính xe
+  let photoUrls = [];
+  if (Array.isArray(imageUrls) && imageUrls.length > 0) {
+    photoUrls = imageUrls.filter((url) => String(url ?? '').trim()).slice(0, 10);
+  } else if (imageUrl) {
+    const single = String(imageUrl).trim();
+    if (single) photoUrls = [single];
+  }
+  if (photoUrls.length === 0) {
+    const fallback = resolveShareImage(car);
+    if (fallback) photoUrls = [fallback];
+  }
+  if (photoUrls.length === 0) {
     throw new AppError(
       'This vehicle has no public image to publish. Add a primary image first.',
       422,
@@ -151,10 +163,37 @@ export const publishCarPost = async ({ carId, caption, imageUrl, userId, ipAddre
     );
   }
 
+  // Nếu chỉ có 1 ảnh: dùng API POST /photos như cũ (đơn giản hơn)
+  if (photoUrls.length === 1) {
+    return await publishSinglePhoto({
+      config,
+      photoUrl: photoUrls[0],
+      caption: text,
+      car,
+      userId,
+      ipAddress,
+    });
+  }
+
+  // Nhiều ảnh: upload từng ảnh unpublished, rồi tạo bài viết với attached_media
+  return await publishMultiplePhotos({
+    config,
+    photoUrls,
+    caption: text,
+    car,
+    userId,
+    ipAddress,
+  });
+};
+
+/**
+ * Đăng 1 ảnh đơn lẻ lên Facebook Page (API cũ, đơn giản).
+ */
+async function publishSinglePhoto({ config, photoUrl, caption, car, userId, ipAddress }) {
   const endpoint = `${GRAPH_ORIGIN}/${config.graphVersion}/${encodeURIComponent(config.pageId)}/photos`;
   const body = new URLSearchParams({
     url: photoUrl,
-    caption: text,
+    caption,
     published: 'true',
     access_token: config.accessToken,
   });
@@ -193,7 +232,6 @@ export const publishCarPost = async ({ carId, caption, imageUrl, userId, ipAddre
 
   const permalinkUrl = facebookPermalink(postId, config.pageId);
 
-  // Ghi nhật ký không được làm hỏng kết quả: bài đã đăng thật trên Facebook.
   try {
     await ActivityLog.log({
       eventType: ActivityEventType.CAR_PUBLISHED_FACEBOOK,
@@ -214,6 +252,121 @@ export const publishCarPost = async ({ carId, caption, imageUrl, userId, ipAddre
     pageId: config.pageId,
     publishedAt: new Date().toISOString(),
   };
-};
+}
+
+/**
+ * Đăng nhiều ảnh lên Facebook Page dưới dạng album.
+ * Luồng: upload từng ảnh với published=false → lấy photo_id → tạo bài viết với attached_media.
+ */
+async function publishMultiplePhotos({ config, photoUrls, caption, car, userId, ipAddress }) {
+  const photoEndpoint = `${GRAPH_ORIGIN}/${config.graphVersion}/${encodeURIComponent(config.pageId)}/photos`;
+  const feedEndpoint = `${GRAPH_ORIGIN}/${config.graphVersion}/${encodeURIComponent(config.pageId)}/feed`;
+
+  // Bước 1: Upload từng ảnh unpublished
+  const photoIds = [];
+  for (let i = 0; i < photoUrls.length; i++) {
+    const body = new URLSearchParams({
+      url: photoUrls[i],
+      published: 'false',
+      access_token: config.accessToken,
+    });
+
+    let response;
+    try {
+      response = await fetch(photoEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      logger.error?.(`Facebook photo upload ${i + 1} failed: ${error.message}`);
+      throw new AppError(
+        `Could not upload photo ${i + 1} to Facebook. Check the Backend network and try again.`,
+        502,
+        'FACEBOOK_UNREACHABLE',
+      );
+    }
+
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || payload?.error) {
+      logger.warn?.(`Facebook photo upload ${i + 1} rejected (HTTP ${response.status}): ${JSON.stringify(payload?.error ?? payload)}`);
+      throw mapGraphError(payload);
+    }
+
+    const photoId = String(payload?.id ?? '').trim();
+    if (!photoId) {
+      throw new AppError(
+        `Facebook accepted photo ${i + 1} but returned no id.`,
+        502,
+        'FACEBOOK_PUBLISH_FAILED',
+      );
+    }
+    photoIds.push(photoId);
+  }
+
+  // Bước 2: Tạo bài viết với attached_media
+  const attachedMedia = photoIds.map((id) => ({ media_fbid: id }));
+  const feedBody = new URLSearchParams({
+    message: caption,
+    attached_media: JSON.stringify(attachedMedia),
+    access_token: config.accessToken,
+  });
+
+  let response;
+  try {
+    response = await fetch(feedEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: feedBody,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch (error) {
+    logger.error?.(`Facebook feed post failed: ${error.message}`);
+    throw new AppError(
+      'Could not create feed post on Facebook. Check the Backend network and try again.',
+      502,
+      'FACEBOOK_UNREACHABLE',
+    );
+  }
+
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.error) {
+    logger.warn?.(`Facebook feed post rejected (HTTP ${response.status}): ${JSON.stringify(payload?.error ?? payload)}`);
+    throw mapGraphError(payload);
+  }
+
+  const postId = String(payload?.id ?? '').trim();
+  if (!postId) {
+    throw new AppError(
+      'Facebook accepted the feed post but returned no id.',
+      502,
+      'FACEBOOK_PUBLISH_FAILED',
+    );
+  }
+
+  const permalinkUrl = facebookPermalink(postId, config.pageId);
+
+  try {
+    await ActivityLog.log({
+      eventType: ActivityEventType.CAR_PUBLISHED_FACEBOOK,
+      performedBy: userId,
+      targetModel: 'Car',
+      targetId: car._id,
+      targetCode: car.vehicleCode,
+      summary: `Vehicle ${car.vehicleCode} published to Facebook Page with ${photoUrls.length} photos (post ${postId})`,
+      ipAddress,
+    });
+  } catch (error) {
+    logger.error?.(`Activity log for Facebook publish failed: ${error.message}`);
+  }
+
+  return {
+    postId,
+    permalinkUrl,
+    pageId: config.pageId,
+    publishedAt: new Date().toISOString(),
+  };
+}
 
 export default { publishCarPost, facebookPermalink };

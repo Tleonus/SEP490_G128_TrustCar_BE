@@ -43,6 +43,73 @@ const resolveRole = async (roleName) => {
 };
 
 // ════════════════════════════════════════════════════════════════════════════
+// ADMIN SAFETY NET
+// ════════════════════════════════════════════════════════════════════════════
+// KAN-93 lets one account hold several roles, so "is this person an admin?"
+// can never be answered from `roleName` (the primary role) alone.
+
+/** Roles held by a user document, tolerating documents seeded before KAN-93. */
+const rolesHeldBy = (user) =>
+  (user.roleNames?.length ? user.roleNames : (user.roleName ? [user.roleName] : []));
+
+/** True when the user holds ADMIN as any of their roles. */
+const holdsAdmin = (user) => rolesHeldBy(user).includes(Roles.ADMIN);
+
+/**
+ * Number of usable administrators other than `excludeUserId`: active, not
+ * locked, and holding ADMIN as any of their roles.
+ *
+ * "Usable" matters — an admin who is locked (or deactivated) cannot sign in, so
+ * counting them would let the last reachable administrator be removed by
+ * accident and lock everybody out.
+ */
+const countOtherActiveAdmins = (excludeUserId) => User.countDocuments({
+  _id: { $ne: excludeUserId },
+  isActive: true,
+  $and: [
+    { $or: [{ roleNames: Roles.ADMIN }, { roleName: Roles.ADMIN }] },
+    { $or: [{ lockedUntil: null }, { lockedUntil: { $lte: new Date() } }] },
+  ],
+});
+
+/**
+ * Invariant for every operation that strips administrative power (revoking the
+ * ADMIN role, deactivating or locking an admin): at least one active
+ * administrator must remain, otherwise nobody could manage users, settings or
+ * approve CPO certificates again.
+ *
+ * @param {object} user - The target user document.
+ * @throws {AppError} LAST_ADMIN when the target is the last active admin.
+ */
+const assertAnotherAdminRemains = async (user) => {
+  if (!holdsAdmin(user)) return;
+  const others = await countOtherActiveAdmins(user._id);
+  if (others === 0) {
+    throw new AppError(
+      MSG.MSG_LAST_ADMIN.message,
+      MSG.MSG_LAST_ADMIN.httpStatus,
+      MSG.MSG_LAST_ADMIN.code
+    );
+  }
+};
+
+/**
+ * A role revocation that removes ADMIN must be explained — the reason is stored
+ * in the ActivityLog so the decision can be traced later.
+ */
+const requireAdminRevocationReason = (reason) => {
+  const trimmed = typeof reason === 'string' ? reason.trim() : '';
+  if (!trimmed) {
+    throw new AppError(
+      'A reason is required to revoke the ADMIN role.',
+      400,
+      'REASON_REQUIRED'
+    );
+  }
+  return trimmed;
+};
+
+// ════════════════════════════════════════════════════════════════════════════
 // SERVICE METHODS
 // ════════════════════════════════════════════════════════════════════════════
 
@@ -176,6 +243,8 @@ export const getAssignableRoles = async () => {
  * - Every role id must exist and be active.
  * - CUSTOMER cannot be mixed with staff roles, and cannot be assigned to a
  *   staff account (customers are self-registered, never managed here).
+ * - Revoking the ADMIN role requires a reason and must leave at least one
+ *   active administrator behind (LAST_ADMIN / REASON_REQUIRED).
  *
  * The first role of the input array becomes the primary role
  * (mirrored into `role` / `roleName` for backward compatibility), and the
@@ -186,10 +255,11 @@ export const getAssignableRoles = async () => {
  * @param {string} params.userId           - Target user.
  * @param {string[]} params.roleIds        - Array of Role ObjectId strings.
  * @param {string} params.updatedByUserId  - Admin performing the change.
+ * @param {string} [params.reason]         - Required when the ADMIN role is removed.
  * @param {string} [params.ipAddress]
  * @returns {Promise<object>} Updated user (safe, no password).
  */
-export const updateUserRoles = async ({ userId, roleIds, updatedByUserId, ipAddress }) => {
+export const updateUserRoles = async ({ userId, roleIds, updatedByUserId, reason, ipAddress }) => {
   const user = await User.findById(userId).select('+tokenVersion');
   if (!user) throw new AppError(MSG.MSG17.message, 404, MSG.MSG17.code);
 
@@ -222,7 +292,16 @@ export const updateUserRoles = async ({ userId, roleIds, updatedByUserId, ipAddr
     throw new AppError('The role of a customer account cannot be changed.', MSG.MSG42.httpStatus, MSG.MSG42.code);
   }
 
-  const beforeRoles = user.roleNames?.length ? [...user.roleNames] : (user.roleName ? [user.roleName] : []);
+  const beforeRoles = rolesHeldBy(user);
+
+  // ADMIN guards — a privilege can always be handed back, but never silently
+  // and never in a way that leaves the system without an administrator.
+  const revokingAdmin = beforeRoles.includes(Roles.ADMIN) && !roleNames.includes(Roles.ADMIN);
+  let revocationReason = null;
+  if (revokingAdmin) {
+    revocationReason = requireAdminRevocationReason(reason);
+    await assertAnotherAdminRemains(user);
+  }
 
   user.roles     = orderedRoles.map((r) => r._id);
   user.roleNames = roleNames;
@@ -242,6 +321,7 @@ export const updateUserRoles = async ({ userId, roleIds, updatedByUserId, ipAddr
     changes: { before: { roleNames: beforeRoles }, after: { roleNames } },
     summary: `Roles updated for ${user.email}: [${roleNames.join(', ')}]`,
     ipAddress,
+    metadata: { reason: revocationReason },
   });
 
   return user.toSafeObject();
@@ -250,15 +330,20 @@ export const updateUserRoles = async ({ userId, roleIds, updatedByUserId, ipAddr
 /**
  * Updates mutable profile fields for a user (Admin only for other users).
  *
+ * The legacy single-role path (`newRoleName`) is kept for old clients, but:
+ * - it refuses to touch an account that holds several roles (use updateUserRoles);
+ * - removing ADMIN requires a reason and must leave an active administrator.
+ *
  * @param {object} params
  * @param {string} params.userId         - Target user to update.
  * @param {object} params.updates        - Fields to update (fullName, phone, avatar).
  * @param {string} [params.newRoleName]  - If provided and caller is Admin, changes role.
+ * @param {string} [params.reason]       - Required when the change removes ADMIN.
  * @param {string} params.updatedByUserId
  * @param {string} [params.ipAddress]
  * @returns {Promise<object>} Updated user (safe).
  */
-export const updateUser = async ({ userId, updates, newRoleName, updatedByUserId, ipAddress }) => {
+export const updateUser = async ({ userId, updates, newRoleName, reason, updatedByUserId, ipAddress }) => {
   const user = await User.findById(userId).select('+tokenVersion');
   if (!user) throw new AppError(MSG.MSG17.message, 404, MSG.MSG17.code);
 
@@ -280,6 +365,23 @@ export const updateUser = async ({ userId, updates, newRoleName, updatedByUserId
 
   // Role change (Admin only – enforced at route level, GBR-03)
   if (newRoleName && newRoleName !== user.roleName) {
+    // KAN-93: this single-role path must not silently collapse a multi-role
+    // account (e.g. SALES_STAFF + INSPECTOR → SALES_STAFF would drop a role the
+    // caller never asked to remove). Multi-role accounts go through PUT /:id/roles.
+    const heldRoles = rolesHeldBy(user);
+    if (heldRoles.length > 1) {
+      throw new AppError(
+        'This account holds several roles. Use PUT /users/:id/roles to change them.',
+        409,
+        'MULTI_ROLE_USE_ROLES_ENDPOINT'
+      );
+    }
+
+    if (heldRoles.includes(Roles.ADMIN) && newRoleName !== Roles.ADMIN) {
+      requireAdminRevocationReason(reason);
+      await assertAnotherAdminRemains(user);
+    }
+
     const newRole = await resolveRole(newRoleName);
     user.role = newRole._id;
     user.roleName = newRole.name;
@@ -329,6 +431,9 @@ export const deactivateUser = async ({ targetUserId, requestingUserId, ipAddress
   if (!user.isActive) {
     throw new AppError('This account is already inactive.', 409, 'ACCOUNT_ALREADY_INACTIVE');
   }
+
+  // Never let the last administrator disappear from the system.
+  await assertAnotherAdminRemains(user);
 
   user.isActive = false;
   user.updatedBy = requestingUserId;
@@ -497,21 +602,8 @@ export const lockUser = async ({
   }
 
   // Refuse to lock the only active admin — the system would become unreachable.
-  if (user.roleName === Roles.ADMIN) {
-    const otherAdmins = await User.countDocuments({
-      _id: { $ne: user._id },
-      roleName: Roles.ADMIN,
-      isActive: true,
-      $or: [{ lockedUntil: null }, { lockedUntil: { $lte: new Date() } }],
-    });
-    if (otherAdmins === 0) {
-      throw new AppError(
-        MSG.MSG_LAST_ADMIN.message,
-        MSG.MSG_LAST_ADMIN.httpStatus,
-        MSG.MSG_LAST_ADMIN.code,
-      );
-    }
-  }
+  // Counts ADMIN anywhere in roleNames, so a multi-role admin counts too.
+  await assertAnotherAdminRemains(user);
 
   user.lockedUntil  = ADMIN_LOCK_SENTINEL;
   user.lockedReason = 'ADMIN_LOCK';

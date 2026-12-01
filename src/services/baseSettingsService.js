@@ -1,6 +1,7 @@
 import { BASE_SETTINGS_GROUP, BASE_SETTINGS_KEY, findTestDriveHoursError, getDefaultBaseSettings, toPublicBaseSettings } from '../config/baseSettings.js';
 import SystemSetting from '../models/system-setting.model.js';
 import { AppError } from '../utils/apiResponse.js';
+import { findSlotTimesError, setSlotTimes } from './appointmentSlotRules.js';
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -57,7 +58,7 @@ export const updateBaseSettings = async (value, updatedByUserId) => {
   const current = await getBaseSettings();
   const testDrive = { ...current.testDrive, ...value.testDrive };
 
-  const hoursError = findTestDriveHoursError(testDrive);
+  const hoursError = findTestDriveHoursError(testDrive) ?? (testDrive.slotTimes ? findSlotTimesError(testDrive.slotTimes) : null);
   if (hoursError) {
     throw new AppError('Request validation failed.', 422, 'VALIDATION_ERROR', [{ field: 'testDrive', message: hoursError }]);
   }
@@ -80,7 +81,9 @@ export const updateBaseSettings = async (value, updatedByUserId) => {
     { upsert: true, new: true, setDefaultsOnInsert: true }
   ).lean();
 
-  return mergeSettings(record?.value || editableValue);
+  const saved = mergeSettings(record?.value || editableValue);
+  if (saved.testDrive?.slotTimes) setSlotTimes(saved.testDrive.slotTimes); // new slot times apply at once
+  return saved;
 };
 
 export default { getBaseSettings, updateBaseSettings };

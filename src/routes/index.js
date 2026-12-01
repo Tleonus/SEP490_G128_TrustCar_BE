@@ -30,6 +30,7 @@ import customerCarRoutes from './customerCarRoutes.js';
 import customerAppointmentRoutes from './customerAppointmentRoutes.js';
 import serviceAppointmentRoutes from './serviceAppointmentRoutes.js';
 import appointmentRoutes from './appointmentRoutes.js';
+import staffAttendanceRoutes from './staffAttendanceRoutes.js';
 import baseSettingsRoutes   from './baseSettingsRoutes.js';
 import publicSettingsRoutes from './publicSettingsRoutes.js';
 import wishlistRoutes       from './wishlistRoutes.js';
@@ -105,6 +106,12 @@ router.use('/manage/leads', leadRoutes);
 // KAN-100 — Admin analytics dashboard
 router.use('/manage/analytics', analyticsRoutes);
 
+// Alias: FE /admin/sales (salesCrmApi.js) gọi /manage/appointments?status=COMPLETED.
+// Mount cùng router với /appointments (verifyToken + requirePermission APPOINTMENT_READ)
+// để Promise.all([listLeads, listCompletedAppointments]) không reject và pipeline Sale
+// hết rơi về demoCrmStore. Cùng pattern đã dùng cho /manage/leads ở KAN-97.
+router.use('/manage/appointments', appointmentRoutes);
+
 // ── Marketing Tooling (Admin & Sales staff) ────────────────────────────────
 router.use('/marketing', marketingRoutes);
 
@@ -114,6 +121,7 @@ router.use('/marketing', marketingRoutes);
 router.use('/customer/appointments/service', serviceAppointmentRoutes);
 router.use('/customer/appointments', customerAppointmentRoutes);
 router.use('/appointments', appointmentRoutes);
+router.use('/staff-attendance', staffAttendanceRoutes); // who is at work → test-drive staffing
 
 // ── Own profile & settings (signed-in account) ─────────────────────────────
 router.use('/profile', profileRoutes);

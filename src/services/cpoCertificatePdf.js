@@ -65,6 +65,19 @@ const drawQr = (pdf, matrix, x, y, moduleSize) => {
 export const renderCertificatePdf = (report, { idOrCode }) => {
   const pdf = createPdf({ width: PAGE_W, height: PAGE_H, unicode: true });
   const vehicle = report.vehicle || {};
+  const matrix = makeQrMatrix(certificateQrTarget(idOrCode), { ecc: 'M' });
+  const qrModuleSize = 3;
+  const tableFloor = 98 + (matrix.size + 2) * qrModuleSize;
+
+  const ensureSpace = (cursor, needed) => {
+    if (cursor - needed >= tableFloor) return cursor;
+    pdf.newPage();
+    pdf.rect(0, PAGE_H - 40, PAGE_W, 40, NAVY);
+    pdf.text(`TRUSTCAR - ${report.certificateId || '-'}`, MARGIN, PAGE_H - 25, {
+      fontSize: 11, bold: true, color: [1, 1, 1],
+    });
+    return PAGE_H - 62;
+  };
 
   // Header band.
   pdf.rect(0, PAGE_H - 78, PAGE_W, 78, NAVY);
@@ -100,17 +113,19 @@ export const renderCertificatePdf = (report, { idOrCode }) => {
 
   // Criteria table.
   y -= 96 + titleExtra;
-  pdf.text('KẾT QUẢ 5 NHÓM TIÊU CHÍ', MARGIN, y, { fontSize: 10, bold: true, color: NAVY });
+  pdf.text('KẾT QUẢ KIỂM ĐỊNH', MARGIN, y, { fontSize: 10, bold: true, color: NAVY });
   y -= 8;
   pdf.line(MARGIN, y, PAGE_W - MARGIN, y, GOLD, 1);
   y -= 20;
 
   const groups = report.groups || [];
   groups.forEach((group, index) => {
-    const rowH = 26;
-    if (index % 2 === 0) pdf.rect(MARGIN, y - 7, CONTENT_W, rowH, LIGHT);
+    const lines = pdf.wrapText(group.label || group.key, 10, CONTENT_W - 125);
+    const rowH = 26 + (lines.length - 1) * 12;
+    y = ensureSpace(y, rowH);
+    if (index % 2 === 0) pdf.rect(MARGIN, y + 19 - rowH, CONTENT_W, rowH, LIGHT);
     pdf.text(String(index + 1).padStart(2, '0'), MARGIN + 10, y, { fontSize: 10, bold: true, color: GOLD });
-    pdf.text(group.label || group.key, MARGIN + 36, y, { fontSize: 10, color: INK });
+    lines.forEach((line, i) => pdf.text(line, MARGIN + 36, y - i * 12, { fontSize: 10, color: INK }));
     const verdict = group.passed ? 'ĐẠT' : 'KHÔNG ĐẠT';
     pdf.text(verdict, PAGE_W - MARGIN - 12, y, { fontSize: 10, bold: true, color: group.passed ? GREEN : RED, align: 'right' });
     y -= rowH;
@@ -131,7 +146,8 @@ export const renderCertificatePdf = (report, { idOrCode }) => {
 
   // Minor defects, FULL reports only.
   if (report.level === ReportLevel.FULL) {
-    const defects = groups.flatMap((g) => (g.minorDefects || []).map((d) => ({ group: g.label, ...d })));
+    const defects = groups.flatMap((g) => g.minorDefects || []).slice(0, 6);
+    y = ensureSpace(y, 34 + Math.max(defects.length, 1) * 16);
     y -= 12;
     pdf.text('KHUYẾT ĐIỂM NHỎ', MARGIN, y, { fontSize: 10, bold: true, color: NAVY });
     y -= 16;
@@ -139,7 +155,7 @@ export const renderCertificatePdf = (report, { idOrCode }) => {
       pdf.text('Không ghi nhận khuyết điểm nhỏ.', MARGIN, y, { fontSize: 9, color: MUTED });
       y -= 16;
     } else {
-      defects.slice(0, 6).forEach((d) => {
+      defects.forEach((d) => {
         const line = `- ${d.label}${d.location ? ` (${d.location})` : ''}`;
         pdf.wrapText(line, 9, CONTENT_W).forEach((part) => {
           ensureTextRoom(14);
@@ -151,18 +167,18 @@ export const renderCertificatePdf = (report, { idOrCode }) => {
   }
 
   // Scope note.
+  const scopeLines = pdf.wrapText(report.scopeNote || '', 8, CONTENT_W);
+  y = ensureSpace(y, 8 + scopeLines.length * 11);
   y -= 8;
-  pdf.wrapText(report.scopeNote || '', 8, CONTENT_W).forEach((line) => {
+  scopeLines.forEach((line) => {
     ensureTextRoom(11);
     pdf.text(line, MARGIN, y, { fontSize: 8, color: MUTED });
     y -= 11;
   });
 
   // QR block, bottom-right.
-  const target = certificateQrTarget(idOrCode);
-  const matrix = makeQrMatrix(target, { ecc: 'M' });
   const qrX = PAGE_W - MARGIN - 150;
-  const qrSide = drawQr(pdf, matrix, qrX, 78, 3);
+  const qrSide = drawQr(pdf, matrix, qrX, 78, qrModuleSize);
   pdf.text('Quét mã để xem chứng nhận gốc', qrX + qrSide / 2, 66, { fontSize: 7, color: MUTED, align: 'center' });
 
   // Footer: level, inspector, disclaimer.
