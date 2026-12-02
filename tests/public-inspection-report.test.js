@@ -6,6 +6,7 @@
 
 import request from 'supertest';
 import { setupInspectionHarness } from './helpers/fakeInspectionModels.js';
+import { pdfText } from './helpers/pdfText.js';
 import {
   CRITERIA_REPORT_SCOPE_NOTE, getChecklist, PUBLIC_REPORT_SCOPE_NOTE,
 } from '../src/config/inspectionChecklist.js';
@@ -135,11 +136,11 @@ describe('Public documents for a certified criteria revision', () => {
       ]) {
         const pdf = await api().get(path);
         expect(pdf.status).toBe(200);
-        const bytes = pdf.body.toString('latin1');
-        expected.forEach(({ label }) => expect(bytes).toContain(label));
-        expect(bytes).not.toContain(privateValue);
-        expect(bytes).not.toContain(missingGroup.label);
-        expect(bytes).not.toContain(revision === 1 ? newGroup.label : oldGroup.label);
+        const text = pdfText(pdf.body);
+        expected.forEach(({ label }) => expect(text).toContain(label));
+        expect(text).not.toContain(privateValue);
+        expect(text).not.toContain(missingGroup.label);
+        expect(text).not.toContain(revision === 1 ? newGroup.label : oldGroup.label);
       }
       expect(aggregate).toHaveBeenCalledTimes(3);
       for (const [pipeline] of aggregate.mock.calls) {
