@@ -205,10 +205,9 @@ const UserSchema = new mongoose.Schema(
 );
 
 // ── Indexes ────────────────────────────────────────────────────────────────
-UserSchema.index({ email: 1 });
+// email: index đã tạo bởi `unique: true` ở trên — khai báo lại sẽ bị Mongoose cảnh báo trùng index.
 UserSchema.index({ roleName: 1 });
 UserSchema.index({ roleNames: 1 }); // KAN-93: filter staff by any of their roles
-UserSchema.index({ isActive: 1 });
 UserSchema.index(
   { firebaseUid: 1 },
   { unique: true, partialFilterExpression: { firebaseUid: { $type: 'string' } } }
