@@ -23,6 +23,7 @@ import { sendSuccess, sendPaginated } from '../utils/apiResponse.js';
 export const submitEnquiry = async (req, res, next) => {
   try {
     const result = await leadService.createPublicEnquiry(req.body, {
+      user: req.user || null,
       ipAddress: req.ip,
       userAgent: req.get('user-agent'),
     });

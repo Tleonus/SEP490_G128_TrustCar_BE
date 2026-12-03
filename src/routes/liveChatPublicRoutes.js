@@ -6,12 +6,16 @@
 import { Router } from 'express';
 import Joi from 'joi';
 import * as liveChatController from '../controllers/liveChatController.js';
-import { optionalAuth } from '../middlewares/authMiddleware.js';
+import { verifyTokenAllowIncomplete } from '../middlewares/authMiddleware.js';
 import { validate } from '../middlewares/validateMiddleware.js';
 import { createPublicChatLimiter } from '../middlewares/rateLimiters.js';
 
 const router = Router();
 const liveChatLimiter = createPublicChatLimiter();
+
+// All customer live consultation chat endpoints require an authenticated user
+// so conversations are strictly isolated per account and never leak after logout.
+router.use(verifyTokenAllowIncomplete);
 
 const startConversationSchema = Joi.object({
   conversationCode: Joi.string().trim().max(120).allow('', null).optional(),
@@ -31,10 +35,11 @@ const sendMessageSchema = Joi.object({
 router.post(
   '/conversations',
   liveChatLimiter,
-  optionalAuth,
   validate(startConversationSchema),
   liveChatController.startOrResumeConversation,
 );
+
+router.get('/my-conversations', liveChatController.listMyConversations);
 
 router.get('/conversations/:code', liveChatController.getPublicConversation);
 
