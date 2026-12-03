@@ -28,6 +28,8 @@ import inventoryRoutes   from './inventoryRoutes.js';
 import inspectionRoutes  from './inspectionRoutes.js';
 import customerCarRoutes from './customerCarRoutes.js';
 import customerAppointmentRoutes from './customerAppointmentRoutes.js';
+import customerValuationRoutes from './customerValuationRoutes.js';
+import customerPurchaseRoutes from './customerPurchaseRoutes.js';
 import serviceAppointmentRoutes from './serviceAppointmentRoutes.js';
 import appointmentRoutes from './appointmentRoutes.js';
 import staffAttendanceRoutes from './staffAttendanceRoutes.js';
@@ -89,6 +91,8 @@ router.use('/inspections', inspectionRoutes);
 
 // ── Customer-only Vehicle Comparison (CUSTOMER role) ───────────────────────
 router.use('/customer/cars', customerCarRoutes);
+router.use('/customer/vehicle-assessments', customerValuationRoutes);
+router.use('/staff/customer-cpo', customerPurchaseRoutes);
 router.use('/customer/wishlist', wishlistRoutes);
 router.use('/admin', baseSettingsRoutes);
 router.use('/admin', emailLogRoutes);

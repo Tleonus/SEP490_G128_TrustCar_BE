@@ -239,10 +239,8 @@ const AppointmentSchema = new mongoose.Schema(
 
 // ── Indexes ────────────────────────────────────────────────────────────────
 AppointmentSchema.index({ car: 1, scheduledAt: 1, status: 1 }); // Conflict detection (GBR-20)
-AppointmentSchema.index({ customer: 1 });
 AppointmentSchema.index({ assignedTo: 1 });
 AppointmentSchema.index({ status: 1, scheduledAt: 1 });
-AppointmentSchema.index({ appointmentCode: 1 });
 
 // KAN-96: a customer can only hold ONE open SERVICE appointment at a given slot.
 // The partial filter means the index does not interfere with TEST_DRIVE rows
