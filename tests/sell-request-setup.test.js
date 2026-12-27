@@ -32,13 +32,13 @@ describe('setup:sell-requests', () => {
     expect(state).toMatchObject({ exists: false, indexes: [{ name: '_id_' }] });
   });
 
-  test('creates one collection and five indexes, and does nothing the second time', async () => {
+  test('creates one collection and six indexes, and does nothing the second time', async () => {
     const { db, state, touched } = fakeDb();
     expect((await run(db, '--apply', '--confirm-db=fixture_db')).exitCode).toBe(0);
     expect(state.indexes).toHaveLength(1 + SELL_REQUEST_INDEXES.length);
     const again = await run(db, '--apply', '--confirm-db=fixture_db');
     expect(again).toMatchObject({ exitCode: 0, output: expect.stringContaining('Indexes to create: none') });
-    expect(state.indexes).toHaveLength(6);
+    expect(state.indexes).toHaveLength(7);
     expect(db.createCollection).toHaveBeenCalledTimes(1);
     expect([...touched]).toEqual([SELL_REQUEST_COLLECTION]);
   });

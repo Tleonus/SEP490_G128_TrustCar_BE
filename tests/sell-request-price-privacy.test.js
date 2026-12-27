@@ -1,6 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
 import { publicEstimate, withoutPrice } from '../src/helpers/customer_cpo/usecases/valuationResultView.js';
-import { CUSTOMER, sellRequestApi, STAFF, review } from './helpers/sellRequestApi.js';
+import { finishedInspection } from './helpers/fakeSellRequests.js';
+import { CUSTOMER, inspecting, sellRequestApi, STAFF, review } from './helpers/sellRequestApi.js';
 
 describe('the customer never sees the system price', () => {
   test('an estimate is reduced to its status and time', () => {
@@ -32,5 +33,24 @@ describe('the customer never sees the system price', () => {
       seen.push((await as('customer').get(`${CUSTOMER}/${submitted.id}`)).text, (await as('customer').get(CUSTOMER)).text);
     }
     expect(seen.join()).not.toMatch(/400000001|450000001|secret-policy|suggestion|valuationSnapshot|policyVersion/);
+  });
+
+  test('nor drafts, staff names or the Manager’s reason in the second appraisal', async () => {
+    const api = sellRequestApi();
+    const id = await inspecting(api);
+    const seen = [];
+    const steps = [
+      ['put', 'inspector', 'inspection', { priceVnd: 399999999, note: 'ghi chú nháp', conclusion: 'PASS', items: [] }],
+      ['post', 'inspector', 'offer', finishedInspection], ['post', 'customer', 'decision', { offerVersion: 1, choice: 'SELL' }],
+      ['post', 'inspector', 'purchase-review', {}], ['post', 'manager', 'purchase-rejection', { reason: 'lý do nội bộ' }],
+      ['post', 'inspector', 'purchase-review', {}], ['post', 'manager', 'purchase-approval', {}],
+    ];
+    for (const [index, [method, user, path, body]] of steps.entries()) {
+      const base = user === 'customer' ? CUSTOMER : STAFF;
+      expect((await api.as(user)[method](`${base}/${id}/${path}`, { version: 5 + index, ...body })).status).toBe(200);
+      seen.push((await api.as('customer').get(`${CUSTOMER}/${id}`)).text, (await api.as('customer').get(CUSTOMER)).text);
+    }
+    expect(seen.join()).toContain('425000000');
+    expect(seen.join()).not.toMatch(/399999999|ghi chú nháp|lý do nội bộ|Kiểm định Một|Quản lý|400000001|publicId|private\/|SEND_PURCHASE|REJECT_PURCHASE/);
   });
 });

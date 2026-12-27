@@ -10,9 +10,16 @@ import { emailButton, frontendUrl } from '../../utils/emailLayout.js';
 const messages = Object.freeze({
   QUOTED: { subject: 'Đã có kết quả thẩm định', text: 'Showroom đã có kết quả thẩm định lần 1 cho hồ sơ' },
   REJECTED: { subject: 'Hồ sơ bán xe đã có phản hồi', text: 'Showroom đã phản hồi hồ sơ' },
+  OFFERED: { subject: 'Đã có giá mua xe', text: 'Showroom đã thẩm định xe và gửi giá mua cho hồ sơ' },
+  VISIT_MISSED: { subject: 'Bạn đã lỡ lịch mang xe đến', text: 'Bạn có thể đặt lại ngày mang xe đến cho hồ sơ' },
+  PURCHASE_APPROVED: { subject: 'Showroom đã duyệt mua xe', text: 'Showroom đã duyệt mua xe của hồ sơ' },
+  RETURNED: { subject: 'Hồ sơ bán xe đã kết thúc', text: 'Showroom trả lại xe và kết thúc hồ sơ' },
 });
 
-/** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-032 */
+/**
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-032
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-070
+ */
 export function buildSellRequestMail(event, { id, code }) {
   const { subject, text } = messages[event];
   const link = `${frontendUrl()}/ban-xe?ho-so=${encodeURIComponent(id)}`;

@@ -5,10 +5,11 @@
  */
 
 import { latestQuote, QUOTE_NOTICE } from './domain/quote.js';
+import { latestOffer, OFFER_NOTICE } from './domain/offer.js';
 import { SellRequestAction } from './domain/status.js';
 
-const { SAVE_REVIEW, REASSIGN } = SellRequestAction;
-const internalActions = new Set([SAVE_REVIEW, REASSIGN]);
+const { SAVE_REVIEW, REASSIGN, SAVE_INSPECTION, CHANGE_PHOTOS, SEND_PURCHASE, REJECT_PURCHASE } = SellRequestAction;
+const internalActions = new Set([SAVE_REVIEW, REASSIGN, SAVE_INSPECTION, CHANGE_PHOTOS, SEND_PURCHASE, REJECT_PURCHASE]);
 const vehicleFields = ['make', 'model', 'variant', 'year', 'mileage'];
 
 const vehicleOf = record => {
@@ -27,11 +28,38 @@ function summary(record) {
 /** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-007 */
 export const customerSummary = summary;
 
+/** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-056 */
+function customerOffer(record) {
+  const offer = latestOffer(record);
+  if (!offer) return null;
+  const { version, offeredAt, priceVnd, mileage, note, items, photoIds } = offer;
+  const photos = record.inspection.photos.filter(({ id }) => photoIds.includes(id));
+  return {
+    version, offeredAt, priceVnd, mileage, note, notice: OFFER_NOTICE,
+    items: items.map(({ id, label, result, note: itemNote }) => ({ id, label, result, note: itemNote })),
+    photos: photos.map(({ id, itemId }) => ({ id, itemId })),
+  };
+}
+
+function decisionOf({ decision }) {
+  if (!decision) return null;
+  const { choice, offerVersion, priceVnd, at } = decision;
+  return { choice, offerVersion, priceVnd, at };
+}
+
+/** Everything the Manager needs to decide, without storage paths. */
+function inspectionOf({ inspection }) {
+  if (!inspection) return null;
+  const { arrivedAt, items, draft, photos } = inspection;
+  return { arrivedAt, items, draft, photos: photos.map(({ id, itemId }) => ({ id, itemId })) };
+}
+
 /**
  * No price suggestion, draft, staff name or internal history reaches the customer.
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-007
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-016
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-020
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-068
  */
 export function customerDetail(record) {
   const quote = latestQuote(record);
@@ -44,6 +72,8 @@ export function customerDetail(record) {
       version: quote.version, quotedAt: quote.quotedAt, range: rangeOf(quote.range),
       checklist: checklistOf(quote.checklist), note: quote.note, notice: QUOTE_NOTICE,
     },
+    offer: customerOffer(record),
+    decision: decisionOf(record),
     closedReason: record.closedReason,
     milestones: record.history.filter(({ action }) => !internalActions.has(action))
       .map(({ at, action, to }) => ({ at, action, status: to })),
@@ -94,6 +124,7 @@ function photosOf({ fields = [], evidence = [] }) {
 /**
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-005
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-041
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-063
  */
 export function staffDetail(record, customerName = null) {
   const snapshot = record.assessmentSnapshot;
@@ -110,6 +141,10 @@ export function staffDetail(record, customerName = null) {
     suggestion: suggestionOf(record),
     draft: record.draft,
     quotes: record.quotes,
+    inspection: inspectionOf(record),
+    offers: record.offers ?? [],
+    decision: decisionOf(record),
+    purchase: record.purchase ?? null,
     closedReason: record.closedReason,
     history: record.history.map(({ at, action, actorName, actorRole, from, to, reason, detail }) => (
       { at, action, actorName, actorRole, from, to, reason, detail }

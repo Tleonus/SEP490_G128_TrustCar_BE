@@ -6,6 +6,7 @@
 
 import Joi from 'joi';
 import { sellRequestError, SellRequestStatus } from '../../helpers/sell_requests/domain/status.js';
+import { OFFER_CHOICES } from '../../helpers/sell_requests/usecases/customerActions.js';
 
 const key = Joi.string().pattern(/^[A-Za-z0-9_-]{1,120}$/);
 const positiveInteger = Joi.number().integer().positive().max(Number.MAX_SAFE_INTEGER);
@@ -29,12 +30,28 @@ export const reviewInput = Joi.object({
   range: Joi.object({ minVnd: Joi.number().allow(null), maxVnd: Joi.number().allow(null) }).allow(null),
 }).required();
 
-/** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-008 */
+export const decisionInput = Joi.object({
+  version, offerVersion: version, choice: Joi.string().valid(...OFFER_CHOICES).required(), reason: text,
+}).required();
+export const arrivalInput = Joi.object({ version, arrived: Joi.boolean().required() }).required();
+const result = {
+  version, mileage: Joi.number().allow(null), priceVnd: Joi.number().allow(null), note: text, items: Joi.array().required(),
+};
+export const offerInput = Joi.object(result).required();
+export const inspectionInput = Joi.object({ ...result, conclusion: text }).required();
+/** Sent as form fields next to the file, so the version arrives as text. */
+export const photoInput = Joi.object({ version, itemId: Joi.string().max(120).required() }).required();
+
+/**
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-008
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-045
+ */
 const page = Joi.number().integer().min(1).max(100000).default(1);
 const limit = Joi.number().integer().min(1).max(50).default(20);
 export const listQuery = Joi.object({ page, limit });
 export const staffListQuery = Joi.object({
   page, limit, status: Joi.string().valid(...Object.values(SellRequestStatus)), mine: Joi.boolean().default(false),
+  visitDate: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/),
 });
 
 function check(schema, value, convert) {
@@ -44,5 +61,5 @@ function check(schema, value, convert) {
 }
 
 export const validate = (schema, value) => check(schema, value, false);
-/** Query values always arrive as text. */
+/** Query values and form fields always arrive as text. */
 export const validateQuery = (schema, value) => check(schema, value, true);

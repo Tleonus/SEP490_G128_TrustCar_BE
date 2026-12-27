@@ -5,24 +5,34 @@
  */
 
 import mongoose from 'mongoose';
+import { cloudinary } from '../../config/cloudinary.js';
 import { createFormTemplateRepository } from '../../repositories/inspections/formTemplateRepository.js';
 import { createValuationPersistence } from '../../repositories/customer_cpo/valuationPersistence.js';
 import { createSellRequestRepository } from '../../repositories/sell_requests/sellRequestRepository.js';
 import { createSubmitSellRequest } from '../../helpers/customer_cpo/usecases/submitSellRequest.js';
 import { createValuationPolicy } from '../../helpers/customer_cpo/valuationPolicy.js';
+import { createCloudinaryValuationMedia } from '../../helpers/customer_cpo/valuationEvidence.js';
+import { findCustomerContact } from '../../helpers/appointments/appointmentQueries.js';
+import { createSellRequestNotifier } from '../../helpers/sell_requests/sellRequestMail.js';
 import { createCustomerSellRequestActions } from '../../helpers/sell_requests/usecases/customerActions.js';
 import { sellRequestError } from '../../helpers/sell_requests/domain/status.js';
 import { SELL_REQUEST_COLLECTION } from '../../migrations/sellRequestIndexes.js';
 import { getBaseSettings } from '../base_settings/service.js';
 
 export function createCustomerSellRequestApplication({
-  sellRequests, drafts, valuations, templates, businessHours, now = Date.now,
+  sellRequests, drafts, valuations, templates, businessHours, inspectionMedia, notify, now = Date.now,
 }) {
   return {
     submit: createSubmitSellRequest({ drafts, valuations, templates, sellRequests, now }),
-    ...createCustomerSellRequestActions({ sellRequests, businessHours, now }),
+    ...createCustomerSellRequestActions({ sellRequests, businessHours, inspectionMedia, notify, now }),
   };
 }
+
+/** Photos of the second appraisal; both APIs read them, only staff write them. */
+export const inspectionMedia = createCloudinaryValuationMedia({
+  cloudinary, timeoutMs: 15000, folder: 'trustcar/sell-request-inspections',
+});
+export const notifier = createSellRequestNotifier({ findContact: findCustomerContact });
 
 let repository = null;
 
@@ -54,7 +64,7 @@ export async function getRuntimeApplication() {
     valuationAttempts: db.collection('customer_vehicle_valuation_attempts'),
   });
   return createCustomerSellRequestApplication({
-    sellRequests, drafts, valuations: attempts, templates: runtimeTemplates,
+    sellRequests, drafts, valuations: attempts, templates: runtimeTemplates, inspectionMedia, notify: notifier.notify,
     businessHours: async () => (await getBaseSettings()).businessHours,
   });
 }

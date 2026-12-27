@@ -15,15 +15,17 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('sell request e-mail', () => {
-  test.each(['QUOTED', 'REJECTED'])('%s carries the code and link but no price, phone or reason', async event => {
+  test.each(['QUOTED', 'REJECTED', 'OFFERED', 'VISIT_MISSED', 'PURCHASE_APPROVED', 'RETURNED'])('%s carries the code and link but no price, phone or reason', async event => {
     const send = jest.fn(async () => {});
     const mail = createSellRequestNotifier({ findContact: async () => contact, send });
-    mail.notify({ event, request: { ...request, closedReason: 'Xe ngập nước' } });
+    mail.notify({ event, request: {
+      ...request, closedReason: 'Xe ngập nước', offers: [{ priceVnd: 425000000 }], decision: { priceVnd: 425000000 },
+    } });
     await mail.settle();
     const [message] = send.mock.calls[0];
     expect(message).toMatchObject({ to: contact.email, subject: expect.stringContaining('SR-ABCD2345') });
     expect(message.html).toContain('/ban-xe?ho-so=request-id');
-    expect(JSON.stringify(message)).not.toMatch(/410000000|440000000|400000001|0900000001|500000000|ngập nước/);
+    expect(JSON.stringify(message)).not.toMatch(/410000000|440000000|425000000|400000001|0900000001|500000000|ngập nước/);
   });
 
   test('skips a customer without an address and logs nothing personal', async () => {

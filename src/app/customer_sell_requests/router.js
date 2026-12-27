@@ -10,7 +10,10 @@ import { requireRole } from '../../middlewares/roleMiddleware.js';
 import { createCustomerSellRequestController, noStore, respondError } from './controller.js';
 import { getRuntimeApplication } from './service.js';
 
-/** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-028 */
+/**
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-028
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-056
+ */
 export function createCustomerSellRequestRouter({ auth, getApplication }) {
   const router = Router();
   const controller = createCustomerSellRequestController({ getApplication });
@@ -20,6 +23,8 @@ export function createCustomerSellRequestRouter({ auth, getApplication }) {
   router.get('/:id', controller.get);
   router.post('/:id/accept', controller.accept);
   router.patch('/:id/visit', controller.reschedule);
+  router.post('/:id/decision', controller.decide);
+  router.get('/:id/inspection/photos/:photoId', controller.readInspectionPhoto);
   router.post('/:id/withdraw', controller.withdraw);
   router.use(respondError);
   return router;

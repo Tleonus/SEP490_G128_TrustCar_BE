@@ -82,6 +82,31 @@ describe('sell request repository', () => {
     expect(await repository.findByOwner(all.items[0].id, 'customer-2')).toMatchObject({ ownerId: 'customer-2' });
   });
 
+  test('lists one day of visits in the order of the appointments', async () => {
+    const repository = createSellRequestRepository({ requests: fakeSellRequestCollection() });
+    const times = ['2026-12-31T09:00:00.000Z', '2026-12-31T02:00:00.000Z', '2026-12-31T17:00:00.000Z', null];
+    for (const [index, scheduledAt] of times.entries()) {
+      await repository.createIfAbsent({ ...scope, requestRef: `r${index}` }, data({
+        input: { assessmentId: `a${index}` }, status: 'VISIT_SCHEDULED', visit: scheduledAt && { scheduledAt },
+      }));
+    }
+    const visitDay = { from: '2026-12-30T17:00:00.000Z', to: '2026-12-31T17:00:00.000Z' };
+    const { items, total } = await repository.listForStaff({ visitDay, status: 'VISIT_SCHEDULED' }, { page: 1, limit: 20 });
+    expect(total).toBe(2);
+    expect(items.map(item => item.visit.scheduledAt)).toEqual([times[1], times[0]]);
+  });
+
+  test('stores an offer on an older record, and photos without a history entry', async () => {
+    const repository = createSellRequestRepository({ requests: fakeSellRequestCollection() });
+    const record = await repository.createIfAbsent(scope, data());
+    const offered = await repository.updateIfCurrent(record, { set: { status: 'OFFERED' }, offer: { version: 1 }, history: entry });
+    expect(offered).toMatchObject({ offers: [{ version: 1 }], history: [entry] });
+    const changed = await repository.updateIfCurrent(offered, { set: { inspection: { photos: [1] } }, history: null, at: 'later' });
+    expect(changed).toMatchObject({ version: 3, updatedAt: 'later', history: [entry], inspection: { photos: [1] } });
+    expect(await repository.updateIfCurrent(offered, { set: {}, history: null, at: 'x' })).toBeNull();
+    await expect(repository.updateIfCurrent(changed, { set: {}, history: null })).rejects.toThrow(TypeError);
+  });
+
   test('is unavailable until both unique indexes exist with the right shape', async () => {
     const log = jest.spyOn(console, 'error').mockImplementation(() => {});
     const requests = fakeSellRequestCollection();

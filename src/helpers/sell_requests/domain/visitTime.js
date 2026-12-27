@@ -19,6 +19,18 @@ const dateKey = ms => vietnamClock(ms).toISOString().slice(0, 10);
 /** Holidays are stored as `YYYY-MM-DD` or as the ISO instant of that day. */
 const holidayKey = value => (value.length === 10 ? value : dateKey(Date.parse(value)));
 
+const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The UTC instants a Vietnam calendar day starts and ends at.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-045
+ */
+export function visitDayRange(date) {
+  const start = datePattern.test(date ?? '') ? Date.parse(`${date}T00:00:00.000Z`) - vietnamOffsetMs : NaN;
+  if (!Number.isFinite(start) || dateKey(start) !== date) throw sellRequestError('VALIDATION_ERROR');
+  return { from: new Date(start).toISOString(), to: new Date(start + dayMs).toISOString() };
+}
+
 function isOpenAt(ms, { weeklySchedule = [], holidays = [] } = {}) {
   const clock = vietnamClock(ms);
   const day = weeklySchedule.find(item => item.dayOfWeek === clock.getUTCDay());
@@ -48,4 +60,21 @@ export function resolveVisitTime(value, { now, businessHours }) {
  */
 export function requireBeforeVisit(visit, now) {
   if (!visit || now >= Date.parse(visit.scheduledAt)) throw sellRequestError('SELL_REQUEST_STATE_CONFLICT');
+}
+
+/**
+ * The car may arrive any time from the start of the booked day.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-046
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-048
+ */
+export function requireVisitDay(visit, now) {
+  if (dayNumber(now) < dayNumber(Date.parse(visit.scheduledAt))) throw sellRequestError('VISIT_TIME_MISMATCH');
+}
+
+/**
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-047
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-048
+ */
+export function requireVisitPassed(visit, now) {
+  if (now <= Date.parse(visit.scheduledAt)) throw sellRequestError('VISIT_TIME_MISMATCH');
 }

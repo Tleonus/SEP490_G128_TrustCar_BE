@@ -33,10 +33,10 @@ export function createSellRequestRepository({ requests, makeCode = randomCode })
   if (typeof requests?.findOneAndUpdate !== 'function') throw new TypeError('A sell request collection is required.');
   let ready = false;
 
-  async function findPage(filter, { page, limit }) {
+  async function findPage(filter, { page, limit }, sort = { receivedAt: -1, _id: -1 }) {
     const [rows, total] = await Promise.all([
       requests.find(filter, {
-        sort: { receivedAt: -1, _id: -1 }, skip: (page - 1) * limit, limit, maxTimeMS: readBudgetMs,
+        sort, skip: (page - 1) * limit, limit, maxTimeMS: readBudgetMs,
       }).toArray(),
       requests.countDocuments(filter, { maxTimeMS: readBudgetMs }),
     ]);
@@ -97,22 +97,29 @@ export function createSellRequestRepository({ requests, makeCode = randomCode })
 
     listByOwner: (ownerId, paging) => findPage({ ownerId }, paging),
 
-    listForStaff: ({ status, assigneeId }, paging) => findPage({
+    /**
+     * With `visitDay`, one day of visits in the order of the appointments.
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-045
+     */
+    listForStaff: ({ status, assigneeId, visitDay }, paging) => findPage({
       ...(status ? { status } : {}), ...(assigneeId ? { 'assignee.id': assigneeId } : {}),
-    }, paging),
+      ...(visitDay ? { 'visit.scheduledAt': { $gte: visitDay.from, $lt: visitDay.to } } : {}),
+    }, paging, visitDay ? { 'visit.scheduledAt': 1, _id: 1 } : undefined),
 
     /**
      * Applies one change when the record is still the version the caller read, together with its
-     * history entry. Returns null when someone else changed it first.
+     * history entry. Returns null when someone else changed it first. Photos of an unsent draft
+     * pass `history: null` and their own time, because they are not a step of the request.
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-030
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-031
      */
-    async updateIfCurrent({ id, status, version }, { set = {}, quote = null, history }) {
-      if (!history) throw new TypeError('A history entry is required.');
+    async updateIfCurrent({ id, status, version }, { set = {}, quote = null, offer = null, history, at = history?.at }) {
+      if (history === undefined || !at) throw new TypeError('A history entry is required.');
+      const pushed = { ...(history ? { history } : {}), ...(quote ? { quotes: quote } : {}), ...(offer ? { offers: offer } : {}) };
       const fields = set.status ? { ...set, open: isOpenStatus(set.status) } : set;
       return toRequest(await requests.findOneAndUpdate({ _id: id, status, version }, {
-        $set: { ...fields, updatedAt: history.at },
-        $push: { history, ...(quote ? { quotes: quote } : {}) },
+        $set: { ...fields, updatedAt: at },
+        ...(Object.keys(pushed).length > 0 ? { $push: pushed } : {}),
         $inc: { version: 1 },
       }, afterWrite));
     },

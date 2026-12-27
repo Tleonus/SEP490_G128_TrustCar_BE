@@ -7,7 +7,7 @@
 import { buildPaginationMeta, sendError, sendPaginated, sendSuccess } from '../../utils/apiResponse.js';
 import { isSellRequestErrorCode, sellRequestError } from '../../helpers/sell_requests/domain/status.js';
 import {
-  acceptInput, closeInput, listQuery, requestId, submitInput, validate, validateQuery, visitInput,
+  acceptInput, closeInput, decisionInput, evidenceId, listQuery, requestId, submitInput, validate, validateQuery, visitInput,
 } from './validator.js';
 
 export const handle = action => (req, res, next) => Promise.resolve().then(() => action(req, res)).catch(next);
@@ -20,6 +20,10 @@ export const sendPage = (res, { items, total }, { page, limit }) => (
 export function idOf(req) {
   if (requestId.validate(req.params.id).error) throw sellRequestError('SELL_REQUEST_NOT_FOUND');
   return req.params.id;
+}
+
+export function sendImage(res, { bytes, contentType }) {
+  res.type(contentType).set('X-Content-Type-Options', 'nosniff').send(bytes);
 }
 
 /** Runs a check, then hands over to the next middleware. */
@@ -65,6 +69,10 @@ export function createCustomerSellRequestController({ getApplication }) {
     accept: handle(async (req, res) => send(res, await call(req, 'accept', idOf(req), validate(acceptInput, req.body)))),
     reschedule: handle(async (req, res) => (
       send(res, await call(req, 'reschedule', idOf(req), validate(visitInput, req.body)))
+    )),
+    decide: handle(async (req, res) => send(res, await call(req, 'decide', idOf(req), validate(decisionInput, req.body)))),
+    readInspectionPhoto: handle(async (req, res) => (
+      sendImage(res, await call(req, 'readInspectionPhoto', idOf(req), validate(evidenceId, req.params.photoId)))
     )),
     withdraw: handle(async (req, res) => send(res, await call(req, 'withdraw', idOf(req), validate(closeInput, req.body)))),
   };

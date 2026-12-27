@@ -14,7 +14,7 @@ const read = (record, path) => path.split('.').reduce((value, field) => value?.[
 
 const matches = (record, filter) => Object.entries(filter).every(([path, expected]) => {
   const value = read(record, path);
-  if (expected && typeof expected === 'object') return value >= expected.$gte;
+  if (expected && typeof expected === 'object') return value >= expected.$gte && (expected.$lt === undefined || value < expected.$lt);
   return value === expected;
 });
 
@@ -37,9 +37,12 @@ export function fakeSellRequestCollection() {
     indexes: async () => [],
     findOne: async filter => structuredClone(select(filter)[0] ?? null),
     countDocuments: async filter => select(filter).length,
-    find: (filter, { skip = 0, limit }) => ({
-      toArray: async () => structuredClone(select(filter)
-        .sort((a, b) => (a.receivedAt < b.receivedAt ? 1 : -1)).slice(skip, skip + limit)),
+    find: (filter, { skip = 0, limit, sort }) => ({
+      toArray: async () => {
+        const [[path, direction]] = Object.entries(sort);
+        return structuredClone(select(filter)
+          .sort((a, b) => (read(a, path) < read(b, path) ? -direction : direction)).slice(skip, skip + limit));
+      },
     }),
     findOneAndUpdate: async (filter, update, { upsert = false } = {}) => {
       const [record] = select(filter);
@@ -49,7 +52,7 @@ export function fakeSellRequestCollection() {
         return structuredClone(records.get(filter._id));
       }
       Object.assign(record, structuredClone(update.$set ?? {}));
-      for (const [field, value] of Object.entries(update.$push ?? {})) record[field].push(structuredClone(value));
+      for (const [field, value] of Object.entries(update.$push ?? {})) (record[field] ??= []).push(structuredClone(value));
       for (const [field, value] of Object.entries(update.$inc ?? {})) record[field] += value;
       return structuredClone(record);
     },
@@ -92,4 +95,37 @@ export const quotedRecord = (overrides = {}) => sellRequestRecord({
     quotedBy: { id: 'inspector-1', name: 'Kiểm định Một' }, quotedAt: '2026-12-27T05:00:00.000Z',
   }],
   ...overrides,
+});
+
+export const visitScheduledAt = '2026-12-29T03:00:00.000Z';
+export const inspectionTemplate = {
+  revision: 3, groups: [{ key: 'ENGINE', label: 'Động cơ', required: true }, { key: 'BRAKE', label: 'Phanh', required: true }],
+};
+export const finishedInspection = {
+  mileage: 42000, priceVnd: 425000000, note: 'Xe đúng mô tả',
+  items: [{ id: 'ENGINE', result: 'PASS', note: null }, { id: 'BRAKE', result: 'FAIL', note: 'Mòn má phanh' }],
+};
+const inspectionState = {
+  templateRevision: 3, arrivedAt: visitScheduledAt, items: inspectionTemplate.groups.map(({ key, label }) => ({ id: key, label, firstResult: null })),
+  photos: [{ id: 'visit-photo-1', itemId: 'BRAKE', publicId: 'private/visit-photo-1', format: 'jpeg' }],
+  draft: { ...finishedInspection, conclusion: null },
+};
+
+export const scheduledRecord = (overrides = {}) => quotedRecord({
+  status: 'VISIT_SCHEDULED', visit: { scheduledAt: visitScheduledAt }, ...overrides,
+});
+export const inspectingRecord = (overrides = {}) => scheduledRecord({ status: 'INSPECTING', inspection: inspectionState, ...overrides });
+
+/** The assigned inspector offered 425 million; the customer has not answered. */
+export const offeredRecord = (overrides = {}) => inspectingRecord({
+  status: 'OFFERED', decision: null, purchase: null,
+  offers: [{
+    ...finishedInspection, version: 1, photoIds: ['visit-photo-1'], offeredAt: '2026-12-29T04:00:00.000Z',
+    items: finishedInspection.items.map((item, index) => ({ ...item, label: inspectionTemplate.groups[index].label })),
+    offeredBy: { id: 'inspector-1', name: 'Kiểm định Một' },
+  }],
+  ...overrides,
+});
+export const agreedRecord = (overrides = {}) => offeredRecord({
+  status: 'SALE_AGREED', decision: { choice: 'SELL', offerVersion: 1, priceVnd: 425000000, at: '2026-12-29T05:00:00.000Z' }, ...overrides,
 });

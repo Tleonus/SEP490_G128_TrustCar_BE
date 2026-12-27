@@ -7,11 +7,10 @@ import User from '../users/model.js';
 import Customer from '../../models/Customer.js';
 import { cloudinary } from '../../config/cloudinary.js';
 import { roleNamesOf } from '../../helpers/auth/effectivePermissions.js';
-import { findCustomerContact } from '../../helpers/appointments/appointmentQueries.js';
 import { createCloudinaryValuationMedia } from '../../helpers/customer_cpo/valuationEvidence.js';
-import { createSellRequestNotifier } from '../../helpers/sell_requests/sellRequestMail.js';
 import { createStaffSellRequestActions } from '../../helpers/sell_requests/usecases/staffActions.js';
-import { getRuntimeRepository } from '../customer_sell_requests/service.js';
+import { createFormTemplateRepository } from '../../repositories/inspections/formTemplateRepository.js';
+import { getRuntimeRepository, inspectionMedia, notifier } from '../customer_sell_requests/service.js';
 
 const staff = {
   /** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-019 */
@@ -31,10 +30,10 @@ const customers = {
 };
 
 const media = createCloudinaryValuationMedia({ cloudinary, timeoutMs: 15000 });
-const notifier = createSellRequestNotifier({ findContact: findCustomerContact });
 
 export async function getRuntimeApplication() {
   return createStaffSellRequestActions({
-    sellRequests: await getRuntimeRepository(), staff, customers, media, notify: notifier.notify,
+    sellRequests: await getRuntimeRepository(), staff, customers, media, inspectionMedia,
+    inspectionTemplates: createFormTemplateRepository(), notify: notifier.notify,
   });
 }

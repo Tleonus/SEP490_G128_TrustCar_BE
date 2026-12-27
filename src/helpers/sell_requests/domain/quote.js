@@ -9,7 +9,7 @@ export const MAX_QUOTES = 20;
 export const MAX_NOTE_LENGTH = 1000;
 export const QUOTE_NOTICE = 'Giá tham khảo, chưa phải cam kết mua.';
 
-const isPrice = value => Number.isSafeInteger(value) && value > 0;
+export const isPrice = value => Number.isSafeInteger(value) && value > 0;
 
 /**
  * A draft may miss one or both prices; a quote may not.

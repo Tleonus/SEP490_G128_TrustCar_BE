@@ -4,7 +4,7 @@ import {
 } from '../src/helpers/sell_requests/domain/status.js';
 import { buildChecklist, normalizeChecklist } from '../src/helpers/sell_requests/domain/checklist.js';
 import { nextQuoteVersion, normalizeNote, normalizeRange } from '../src/helpers/sell_requests/domain/quote.js';
-import { requireBeforeVisit, resolveVisitTime } from '../src/helpers/sell_requests/domain/visitTime.js';
+import { requireBeforeVisit, requireVisitDay, requireVisitPassed, resolveVisitTime, visitDayRange } from '../src/helpers/sell_requests/domain/visitTime.js';
 import { getDefaultBaseSettings } from '../src/config/baseSettings.js';
 
 const invalid = expect.objectContaining({ code: 'VALIDATION_ERROR', statusCode: 422 });
@@ -16,11 +16,30 @@ describe('sell request transitions', () => {
     [A.SAVE_REVIEW]: { [S.IN_REVIEW]: S.IN_REVIEW },
     [A.QUOTE]: { [S.IN_REVIEW]: S.QUOTED, [S.QUOTED]: S.QUOTED },
     [A.REJECT]: { [S.IN_REVIEW]: S.REJECTED },
-    [A.REASSIGN]: { [S.IN_REVIEW]: S.IN_REVIEW, [S.QUOTED]: S.QUOTED, [S.VISIT_SCHEDULED]: S.VISIT_SCHEDULED },
+    [A.REASSIGN]: Object.fromEntries(OPEN_SELL_REQUEST_STATUSES.filter(status => status !== S.SUBMITTED).map(status => [status, status])),
     [A.ACCEPT]: { [S.QUOTED]: S.VISIT_SCHEDULED },
-    [A.RESCHEDULE]: { [S.VISIT_SCHEDULED]: S.VISIT_SCHEDULED },
+    [A.RESCHEDULE]: { [S.VISIT_SCHEDULED]: S.VISIT_SCHEDULED, [S.VISIT_MISSED]: S.VISIT_SCHEDULED },
     [A.WITHDRAW]: Object.fromEntries(OPEN_SELL_REQUEST_STATUSES.map(status => [status, S.WITHDRAWN])),
+    [A.ARRIVE]: { [S.VISIT_SCHEDULED]: S.INSPECTING },
+    [A.MISS_VISIT]: { [S.VISIT_SCHEDULED]: S.VISIT_MISSED },
+    [A.SAVE_INSPECTION]: { [S.INSPECTING]: S.INSPECTING },
+    [A.CHANGE_PHOTOS]: { [S.INSPECTING]: S.INSPECTING },
+    [A.OFFER]: { [S.INSPECTING]: S.OFFERED, [S.OFFERED]: S.OFFERED, [S.SALE_AGREED]: S.OFFERED },
+    [A.RETURN_CAR]: { [S.INSPECTING]: S.RETURNED, [S.SALE_AGREED]: S.RETURNED },
+    [A.SELL]: { [S.OFFERED]: S.SALE_AGREED },
+    [A.CONSIGN]: { [S.OFFERED]: S.CONSIGNMENT_REQUESTED },
+    [A.DECLINE_OFFER]: { [S.OFFERED]: S.RETURNED },
+    [A.SEND_PURCHASE]: { [S.SALE_AGREED]: S.PURCHASE_REVIEW },
+    [A.APPROVE_PURCHASE]: { [S.PURCHASE_REVIEW]: S.PURCHASE_APPROVED },
+    [A.REJECT_PURCHASE]: { [S.PURCHASE_REVIEW]: S.SALE_AGREED },
   };
+
+  test('every action is covered, and only four states are final', () => {
+    expect(Object.keys(allowed).sort()).toEqual(Object.values(A).filter(action => action !== A.SUBMIT).sort());
+    expect(Object.values(S).filter(status => !OPEN_SELL_REQUEST_STATUSES.includes(status)).sort())
+      .toEqual(['PURCHASE_APPROVED', 'REJECTED', 'RETURNED', 'WITHDRAWN']);
+  });
+
   const cases = Object.keys(allowed).flatMap(action => Object.values(S).map(status => [action, status]));
 
   test.each(cases)('%s from %s', (action, status) => {
@@ -135,5 +154,20 @@ describe('visit time', () => {
     expect(() => requireBeforeVisit(visit, start - 1)).not.toThrow();
     expect(() => requireBeforeVisit(visit, start)).toThrow(conflict);
     expect(() => requireBeforeVisit(null, start)).toThrow(conflict);
+  });
+
+  test('arrival opens at midnight in Vietnam, a missed visit only after its time', () => {
+    const visit = { scheduledAt: '2026-12-31T10:00:00+07:00' };
+    const mismatch = expect.objectContaining({ code: 'VISIT_TIME_MISMATCH', statusCode: 409 });
+    expect(() => requireVisitDay(visit, Date.parse('2026-12-30T23:59:59+07:00'))).toThrow(mismatch);
+    expect(() => requireVisitDay(visit, Date.parse('2026-12-31T00:00:00+07:00'))).not.toThrow();
+    expect(() => requireVisitDay(visit, Date.parse('2027-01-02T09:00:00+07:00'))).not.toThrow();
+    expect(() => requireVisitPassed(visit, Date.parse(visit.scheduledAt))).toThrow(mismatch);
+    expect(() => requireVisitPassed(visit, Date.parse(visit.scheduledAt) + 1)).not.toThrow();
+  });
+
+  test('a day filter covers one Vietnam day', () => {
+    expect(visitDayRange('2026-12-31')).toEqual({ from: '2026-12-30T17:00:00.000Z', to: '2026-12-31T17:00:00.000Z' });
+    for (const value of ['2026-02-30', '31/12/2026', undefined]) expect(() => visitDayRange(value)).toThrow(invalid);
   });
 });

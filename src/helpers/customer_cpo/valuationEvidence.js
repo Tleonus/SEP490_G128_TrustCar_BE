@@ -11,7 +11,9 @@ function detectedFormat(bytes) {
   return null;
 }
 
-export function createCloudinaryValuationMedia({ cloudinary, timeoutMs, fetchImpl = globalThis.fetch }) {
+export function createCloudinaryValuationMedia({
+  cloudinary, timeoutMs, folder = 'trustcar/customer-assessments', fetchImpl = globalThis.fetch,
+}) {
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647) {
     throw new TypeError('Invalid customer evidence timeout.');
   }
@@ -21,11 +23,11 @@ export function createCloudinaryValuationMedia({ cloudinary, timeoutMs, fetchImp
       if (!Buffer.isBuffer(bytes) || !imageTypes[detectedFormat(bytes)]) throw failure('VALIDATION_ERROR', 422);
       return new Promise((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream({
-          resource_type: 'image', type: 'authenticated', public_id: `trustcar/customer-assessments/${id}`,
+          resource_type: 'image', type: 'authenticated', public_id: `${folder}/${id}`,
           allowed_formats: Object.keys(imageTypes), overwrite: false, timeout: timeoutMs,
         }, (error, asset) => {
           if (error || asset?.type !== 'authenticated' || !imageTypes[asset.format] ||
-              asset.public_id !== `trustcar/customer-assessments/${id}`) {
+              asset.public_id !== `${folder}/${id}`) {
             reject(failure('ASSESSMENT_MEDIA_UNAVAILABLE', 503));
             return;
           }

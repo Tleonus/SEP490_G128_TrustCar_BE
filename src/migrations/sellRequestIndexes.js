@@ -15,6 +15,7 @@ export const SELL_REQUEST_INDEXES = Object.freeze([
   { key: { ownerId: 1, receivedAt: -1 }, options: { name: 'owner_received' } },
   { key: { status: 1, receivedAt: -1 }, options: { name: 'status_received' } },
   { key: { 'assignee.id': 1, receivedAt: -1 }, options: { name: 'assignee_received' } },
+  { key: { 'visit.scheduledAt': 1, status: 1 }, options: { name: 'visit_status' } },
 ]);
 
 /** An index with the right name but another shape does not count: it would not protect the data. */
