@@ -3,6 +3,7 @@ import { QuestionType, validateQuestionAnswer } from '../inspections/domain/form
 import { ValuationPriceKind } from './domain/valuationPricing.js';
 import { isDiscountBps, MAX_CONDITION_CRITERIA } from './domain/conditionPricing.js';
 import { InspectionResult } from '../inspections/domain/criteria.js';
+import { withPhotoCatalog } from './domain/photoCatalog.js';
 
 const day = 86400000;
 const fieldId = /^[A-Za-z0-9_-]{1,120}$/;
@@ -68,11 +69,12 @@ function validatePolicy(policy) {
   });
 }
 
-function publicField({ id: fieldId, label, type, required, config }) {
+/** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-035 */
+function publicField({ id: fieldId, label, type, required, config, guidance, illustration }) {
   const settings = type === QuestionType.SINGLE_CHOICE
     ? { options: config.options.map(({ id: optionId, label: optionLabel }) => ({ id: optionId, label: optionLabel })) }
     : config;
-  return { id: fieldId, label, type, required, config: settings };
+  return { id: fieldId, label, type, required, config: settings, ...(guidance ? { guidance, illustration } : {}) };
 }
 
 const cmpText = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -134,15 +136,20 @@ function readPurchaseQuote(config) {
   } };
 }
 
-/** Versioned server-side policy. Customer answers never set criterion outcomes or price bounds. */
+/**
+ * Versioned server-side policy. Customer answers never set criterion outcomes or price bounds.
+ * Photo questions come from the shared catalog, not from the configuration.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-034
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-042
+ */
 export function createValuationPolicy({ revisions, config }) {
-  if (!id(config?.pricingVersion) || !Array.isArray(config.policies) || config.policies.length === 0 ||
-      !config.policies.every(validatePolicy) || !validPricingConfig(config.pricing) || !validMarketConfig(config.market)) {
+  const configured = Array.isArray(config?.policies) ? config.policies.map(withPhotoCatalog) : [];
+  if (!id(config?.pricingVersion) || configured.length === 0 || !configured.every(validatePolicy) || !validPricingConfig(config.pricing) || !validMarketConfig(config.market)) {
     throw new TypeError('Invalid customer valuation policy.');
   }
   const key = (templateKey, revision) => JSON.stringify([templateKey, revision]);
-  const indexed = new Map(config.policies.map(policy => [key(policy.templateKey, policy.revision), policy]));
-  if (indexed.size !== config.policies.length) throw new TypeError('Duplicate customer valuation policy.');
+  const indexed = new Map(configured.map(policy => [key(policy.templateKey, policy.revision), policy]));
+  if (indexed.size !== configured.length) throw new TypeError('Duplicate customer valuation policy.');
 
   function adapt(revision) {
     const policy = revision && indexed.get(key(revision.templateKey, revision.revision));

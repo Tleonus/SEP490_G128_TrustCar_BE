@@ -74,10 +74,29 @@ const suggestionOf = ({ valuationSnapshot: saved }) => saved && {
   range: rangeOf(saved.range), asOf: saved.asOf, policyVersion: saved.policyVersion, priceType: saved.priceType ?? null,
 };
 
-/** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-005 */
+/**
+ * Photos in the order of the form, and the optional ones the customer left out.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-040
+ */
+function photosOf({ fields = [], evidence = [] }) {
+  const items = fields.filter(({ type }) => type === 'IMAGE');
+  const position = new Map(items.map(({ id }, index) => [id, index]));
+  const labels = new Map(items.map(({ id, label }) => [id, label]));
+  const sent = new Set(evidence.map(({ fieldId }) => fieldId));
+  const placeOf = ({ fieldId }) => position.get(fieldId) ?? items.length;
+  return {
+    evidence: evidence.toSorted((a, b) => placeOf(a) - placeOf(b))
+      .map(({ id, fieldId }) => ({ id, fieldId, label: labels.get(fieldId) ?? fieldId })),
+    photosNotSent: items.filter(({ id, required }) => !required && !sent.has(id)).map(({ id, label }) => ({ id, label })),
+  };
+}
+
+/**
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-005
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-041
+ */
 export function staffDetail(record, customerName = null) {
   const snapshot = record.assessmentSnapshot;
-  const labels = new Map((snapshot.fields ?? []).map(({ id, label }) => [id, label]));
   return {
     ...staffSummary(record, customerName),
     contactPhone: record.input.contactPhone,
@@ -86,7 +105,7 @@ export function staffDetail(record, customerName = null) {
       templateKey: snapshot.templateKey, submittedAt: snapshot.submittedAt,
       status: snapshot.submission.assessment.status, score: snapshot.submission.assessment.score ?? null,
       answers: answersOf(snapshot),
-      evidence: (snapshot.evidence ?? []).map(({ id, fieldId }) => ({ id, fieldId, label: labels.get(fieldId) ?? fieldId })),
+      ...photosOf(snapshot),
     },
     suggestion: suggestionOf(record),
     draft: record.draft,

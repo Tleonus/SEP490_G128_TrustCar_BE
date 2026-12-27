@@ -7,8 +7,9 @@ import { createCustomerSellRequestApplication } from '../../src/app/customer_sel
 import { createStaffSellRequestRouter } from '../../src/app/staff_sell_requests/router.js';
 import { createStaffSellRequestActions } from '../../src/helpers/sell_requests/usecases/staffActions.js';
 import { createSellRequestRepository } from '../../src/repositories/sell_requests/sellRequestRepository.js';
+import { PHOTO_CATALOG } from '../../src/helpers/customer_cpo/domain/photoCatalog.js';
 import { getDefaultBaseSettings } from '../../src/config/baseSettings.js';
-import { fakeSellRequestCollection } from './fakeSellRequests.js';
+import { fakeSellRequestCollection, requiredPhotoAnswers, requiredPhotos } from './fakeSellRequests.js';
 
 export const now = Date.parse('2026-12-28T03:00:00.000Z');
 export const visitAt = '2026-12-29T03:00:00.000Z';
@@ -45,12 +46,14 @@ export function sellRequestApi({ valuation = estimate } = {}) {
   const drafts = { findByOwner: async (id, ownerId) => (ownerId !== 'customer-1' || !id.startsWith('assessment-') ? null : {
     id, ownerId, status: id === 'assessment-draft' ? 'DRAFT' : 'SUBMITTED', templateKey: 'GASOLINE', revision: 1,
     submittedAt: '2026-12-26T03:00:00.000Z',
-    evidence: [{ id: 'photo-1', fieldId: 'front', phase: 'assessment', publicId: 'private/photo-1', format: 'png' }],
-    submission: { answers: { make: 'Mazda', model: 'CX-5' }, evidenceIds: ['photo-1'], assessment: { status: 'NEEDS_INFORMATION' } },
+    // `assessment-old` was submitted before photos became mandatory.
+    evidence: id === 'assessment-old' ? [] : requiredPhotos,
+    submission: { answers: { make: 'Mazda', model: 'CX-5', ...(id === 'assessment-old' ? {} : requiredPhotoAnswers) },
+      evidenceIds: id === 'assessment-old' ? [] : requiredPhotos.map(photo => photo.id), assessment: { status: 'NEEDS_INFORMATION' } },
   }) };
   const customerApplication = createCustomerSellRequestApplication({
     sellRequests: repository, drafts, valuations: { findLatestEstimated: async () => valuation },
-    templates: { describe: async () => ({ fields: [], criteria: [{ id: 'ENGINE', label: 'Động cơ' }] }) },
+    templates: { describe: async () => ({ fields: [...PHOTO_CATALOG], criteria: [{ id: 'ENGINE', label: 'Động cơ' }] }) },
     businessHours: async () => getDefaultBaseSettings().businessHours, now: () => now,
   });
   const staffApplication = createStaffSellRequestActions({

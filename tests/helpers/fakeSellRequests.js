@@ -1,3 +1,11 @@
+import { PHOTO_CATALOG } from '../../src/helpers/customer_cpo/domain/photoCatalog.js';
+
+/** One stored photo for each required item, as a submitted assessment holds them. */
+export const requiredPhotos = PHOTO_CATALOG.filter(({ required }) => required).map(({ id: fieldId }) => ({
+  id: `file-${fieldId}`, fieldId, phase: 'assessment', publicId: `private/${fieldId}`, format: 'png',
+}));
+export const requiredPhotoAnswers = Object.fromEntries(requiredPhotos.map(({ id, fieldId }) => [fieldId, [id]]));
+
 /**
  * In-memory stand-in for the native `customer_sell_requests` collection, including its two
  * unique indexes. Only the operators the repository uses are supported.

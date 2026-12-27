@@ -35,6 +35,15 @@ describe('POST /customer/sell-requests', () => {
     expect(requests.rows()).toHaveLength(0);
   });
 
+  test('an assessment from before the photo rule names what is missing and creates nothing', async () => {
+    const { as, requests } = sellRequestApi();
+    const refused = await as('customer').post(CUSTOMER, { ...body, assessmentId: 'assessment-old' });
+    expect([refused.status, refused.body.code]).toEqual([422, 'ASSESSMENT_PHOTOS_REQUIRED']);
+    expect(refused.body.errors).toHaveLength(10);
+    expect(refused.body.errors[0]).toEqual({ field: 'photo_front', message: 'Thiếu ảnh: Đầu xe' });
+    expect(requests.rows()).toHaveLength(0);
+  });
+
   test('another customer cannot send a request for this assessment', async () => {
     const { as } = sellRequestApi();
     expect((await as('otherCustomer').post(CUSTOMER, body)).status).toBe(404);

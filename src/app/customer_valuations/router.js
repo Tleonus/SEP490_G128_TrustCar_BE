@@ -58,6 +58,7 @@ export function createCustomerValuationRouter({ auth, getApplication, upload }) 
   router.patch('/:id', controller.updateAssessment);
   router.post('/:id/evidence', controller.requireOwner, upload, controller.uploadEvidence);
   router.get('/:id/evidence/:evidenceId', controller.readEvidence);
+  router.delete('/:id/evidence/:evidenceId', controller.removeEvidence);
   router.post('/:id/submit', controller.submitAssessment);
   router.get('/:id/valuation-form', controller.getValuationForm);
   router.get('/:id/valuations/latest', controller.getLatestValuation);

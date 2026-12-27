@@ -35,7 +35,7 @@ export function respondError(error, _req, res, next) {
   if (res.headersSent) return next(error);
   if (isSellRequestErrorCode(error?.code)) {
     const { statusCode, message, code } = sellRequestError(error.code);
-    return sendError(res, statusCode, message, code);
+    return sendError(res, statusCode, message, code, code === 'ASSESSMENT_PHOTOS_REQUIRED' ? error.errors : null);
   }
   if (error?.statusCode === 401 || error?.statusCode === 403) return next(error);
   console.error(`Sell request failed: ${error?.name ?? 'Error'} ${error?.code ?? ''}`.trim());

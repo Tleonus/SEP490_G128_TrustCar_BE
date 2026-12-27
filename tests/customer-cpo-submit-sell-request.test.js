@@ -1,5 +1,6 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { createSubmitSellRequest } from '../src/helpers/customer_cpo/usecases/submitSellRequest.js';
+import { requiredPhotoAnswers, requiredPhotos } from './helpers/fakeSellRequests.js';
 
 const actor = { id: 'user-1', customerId: 'customer-1' };
 const command = {
@@ -11,8 +12,9 @@ const receivedAt = new Date(asOf).toISOString();
 const assessment = {
   id: command.assessmentId, ownerId: actor.customerId, status: 'SUBMITTED', templateKey: 'GASOLINE', revision: 2,
   submittedAt: '2026-11-29T03:00:00.000Z',
+  evidence: requiredPhotos,
   submission: {
-    answers: { mileage: 70000, photos: ['private-photo'] }, evidenceIds: ['private-photo'],
+    answers: { mileage: 70000, ...requiredPhotoAnswers }, evidenceIds: requiredPhotos.map(({ id }) => id),
     policyVersion: 'policy-1', assessment: { status: 'INELIGIBLE', reasons: ['CRITERION_NOT_MET'] }, missingFieldIds: [],
   },
 };
@@ -57,7 +59,7 @@ describe('Customer CPO sell request submission', () => {
       input: { assessmentId: command.assessmentId, contactPhone: '0900000001', desiredPriceVnd: null },
       assessmentSnapshot: {
         templateKey: assessment.templateKey, revision: assessment.revision, submittedAt: assessment.submittedAt,
-        submission: assessment.submission, evidence: [], ...form,
+        submission: assessment.submission, evidence: requiredPhotos, ...form,
       },
       valuationSnapshot: null,
       receivedBy: actor.id,
@@ -67,6 +69,26 @@ describe('Customer CPO sell request submission', () => {
       history: [expect.objectContaining({ at: receivedAt, action: 'SUBMIT', actorId: actor.id, to: 'SUBMITTED' })],
     });
     expect(record).toEqual(assessment);
+  });
+
+  test('refuses an assessment submitted without the required photos, but still replays an earlier request', async () => {
+    const { submit, record, sellRequests, records } = fixture();
+    const receipt = await submit(actor, command);
+    delete record.submission.answers.photo_front;
+    record.submission.answers.photo_rear = requiredPhotoAnswers.photo_left;
+    await expect(submit(actor, command)).resolves.toEqual(receipt);
+    await expect(submit(actor, { ...command, requestRef: 'ref-2' })).rejects.toMatchObject({
+      code: 'ASSESSMENT_PHOTOS_REQUIRED', statusCode: 422, errors: [{ field: 'photo_front' }, { field: 'photo_rear' }],
+    });
+    expect(sellRequests.createIfAbsent).toHaveBeenCalledTimes(1);
+    expect(records.size).toBe(1);
+  });
+
+  test('keeps only the photos that were part of the submission', async () => {
+    const extra = { id: 'unused', fieldId: 'photo_tires', phase: 'assessment' };
+    const { submit, sellRequests } = fixture({ record: { ...structuredClone(assessment), evidence: [...requiredPhotos, extra] } });
+    await submit(actor, command);
+    expect((await sellRequests.find(scope)).assessmentSnapshot.evidence).toEqual(requiredPhotos);
   });
 
   test('captures the original assessment and scoped reference price while keeping negotiation price separate', async () => {
@@ -80,7 +102,7 @@ describe('Customer CPO sell request submission', () => {
     record.submission.evidenceIds.push('later-photo');
     const saved = await sellRequests.find(scope);
     expect(saved.input).toEqual({ assessmentId: command.assessmentId, contactPhone: '0900000001', desiredPriceVnd: 500000000 });
-    expect(saved.assessmentSnapshot.submission.evidenceIds).toEqual(['private-photo']);
+    expect(saved.assessmentSnapshot.submission.evidenceIds).toEqual(assessment.submission.evidenceIds);
     expect(saved.valuationSnapshot).toEqual({
       attemptId: 'attempt-1', range: { minVnd: 430000000, maxVnd: 470000000 },
       asOf: asOf - 1000, method: 'COMPARABLE_VEHICLES', policyVersion: 'price-policy-2',

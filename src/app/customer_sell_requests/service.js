@@ -42,12 +42,7 @@ const runtimeTemplates = {
       revisions: createFormTemplateRepository(), config: JSON.parse(process.env.TRUSTCAR_CPO_VALUATION_POLICY_JSON),
     });
     const template = await policy.templates.findRevision(templateKey, revision);
-    if (!template) return null;
-    const view = policy.templateView(template);
-    // Photos added at the valuation step belong to fields that are not on the assessment form.
-    const known = new Set(view.fields.map(({ id }) => id));
-    const pricing = await policy.policies.findApprovedForRevision(templateKey, revision);
-    return { ...view, fields: [...view.fields, ...(pricing?.fields ?? []).filter(({ id }) => !known.has(id))] };
+    return template && policy.templateView(template);
   },
 };
 

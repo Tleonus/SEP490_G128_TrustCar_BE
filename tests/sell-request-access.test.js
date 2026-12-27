@@ -32,7 +32,7 @@ describe('staff permissions', () => {
     '%s reading gets %i', async (user, status) => {
       const api = sellRequestApi();
       const { id } = await api.submit();
-      for (const path of ['', `/${id}`, `/${id}/evidence/photo-1`]) {
+      for (const path of ['', `/${id}`, `/${id}/evidence/file-photo_front`]) {
         expect((await api.as(user).get(`${STAFF}${path}`)).status).toBe(status);
       }
     },

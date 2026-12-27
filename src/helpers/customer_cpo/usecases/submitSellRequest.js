@@ -1,5 +1,6 @@
 import { isValidVietnamesePhone, normalizePhone } from '../../../utils/validators.js';
 import { SellRequestAction, SellRequestStatus } from '../../sell_requests/domain/status.js';
+import { missingPhotoIds, photosRequiredError } from '../domain/photoCatalog.js';
 
 export const MAX_REQUESTS_PER_DAY = 10;
 const dayMs = 86400000;
@@ -65,8 +66,9 @@ async function snapshotAssessment(templates, draft) {
   const { templateKey, revision, submittedAt, submission, evidence = [] } = draft;
   if (!isId(templateKey) || !Number.isSafeInteger(revision) || revision < 1 ||
       !isId(submittedAt) || !submission?.assessment || !Array.isArray(submission.evidenceIds)) throw unavailable();
+  const submitted = new Set(submission.evidenceIds);
   return structuredClone({
-    templateKey, revision, submittedAt, submission, evidence, ...await describeForm(templates, draft),
+    templateKey, revision, submittedAt, submission, evidence: evidence.filter(({ id }) => submitted.has(id)), ...await describeForm(templates, draft),
   });
 }
 
@@ -86,6 +88,7 @@ async function snapshotAssessment(templates, draft) {
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-004
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-005
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-006
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-038
  */
 export function createSubmitSellRequest({ drafts, valuations, templates, sellRequests, now = Date.now }) {
   return async function submitSellRequest(actor, command) {
@@ -111,6 +114,8 @@ export function createSubmitSellRequest({ drafts, valuations, templates, sellReq
     const prior = await fromStore(() => sellRequests.find(scope));
     if (prior) return receiptFor(prior, scope, input);
 
+    const missingPhotos = missingPhotoIds(draft.submission?.answers, draft.evidence);
+    if (missingPhotos.length > 0) throw photosRequiredError(missingPhotos);
     const assessmentSnapshot = await snapshotAssessment(templates, draft);
     const asOf = now();
     const since = new Date(asOf - dayMs).toISOString();

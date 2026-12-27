@@ -5,6 +5,7 @@ import { createCustomerValuationRouter, createValuationUploadMiddleware } from '
 import { createCustomerValuationApplication } from '../src/app/customer_valuations/service.js';
 import { PreliminaryAssessmentResult } from '../src/helpers/customer_cpo/domain/assessmentScore.js';
 import { InspectionResult } from '../src/helpers/inspections/domain/criteria.js';
+import { PHOTO_CATALOG } from '../src/helpers/customer_cpo/domain/photoCatalog.js';
 import { ValuationPriceKind } from '../src/helpers/customer_cpo/domain/valuationPricing.js';
 import { CONDITION_FACTOR } from '../src/helpers/customer_cpo/domain/conditionPricing.js';
 import { publicEstimate } from '../src/helpers/customer_cpo/usecases/valuationResultView.js';
@@ -109,13 +110,9 @@ function applicationFixture({
     fields.push(field);
     valuationFields.push({ ...field, reuseFrom: field.id });
   }
-  if (evidence) fields.push(
-    { id: 'enginePhoto', label: 'Ảnh động cơ', type: 'IMAGE', required: false, config: { minCount: 0, maxCount: 1 } },
-    { id: 'bodyPhoto', label: 'Ảnh thân vỏ', type: 'IMAGE', required: false, config: { minCount: 0, maxCount: 1 } },
-  );
   const criteria = {
     ENGINE: { verification: evidence ? 'EVIDENCE' : 'DECLARATION', required: !evidence, excludesOnFail: false,
-      maxPoints: 1, answerField: 'condition', ...(evidence ? { evidenceField: 'enginePhoto' } : {}) },
+      maxPoints: 1, answerField: 'condition', ...(evidence ? { evidenceField: 'photo_damage' } : {}) },
   };
   const groups = [{ key: 'ENGINE', label: 'Động cơ', required: !evidence }];
   if (secondCriterion) {
@@ -150,18 +147,33 @@ function applicationFixture({
   const sales = { aggregate: () => aggregate };
   const assessments = memoryCollection();
   const valuationAttempts = memoryCollection();
+  const application = createCustomerValuationApplication({
+    assessments, valuationAttempts, revisions, cars, sales,
+    media: { put: async () => ({}), read: async () => ({}), remove: async () => {} },
+    policyConfig, marketPrices, analysis,
+    now: () => asOf, makeId,
+  });
   return {
-    application: createCustomerValuationApplication({
-      assessments, valuationAttempts, revisions, cars, sales,
-      media: { put: async () => ({}), read: async () => ({}), remove: async () => {} },
-      policyConfig, marketPrices, analysis,
-      now: () => asOf, makeId,
-    }), answers, analysis, assessments, valuationAttempts,
+    application: { ...application, submit: async (caller, command) => {
+      await attachRequiredPhotos(assessments, command.draftId);
+      return application.submit(caller, command);
+    } }, answers, analysis, assessments, valuationAttempts,
     stored: async id => {
       const { result, snapshot } = await valuationAttempts.findOne({ id });
       return publicEstimate(result, snapshot.priceType);
     },
   };
+}
+
+/** These tests are about pricing; the photo rules have their own file. */
+async function attachRequiredPhotos(assessments, id) {
+  const { version, answers, evidence = [] } = await assessments.findOne({ _id: id });
+  const photos = PHOTO_CATALOG.filter(({ required }) => required)
+    .map(({ id: fieldId }) => ({ id: `file-${fieldId}`, fieldId, phase: 'assessment' }));
+  await assessments.findOneAndUpdate({ _id: id, version }, { $set: {
+    evidence: [...evidence, ...photos],
+    answers: { ...answers, ...Object.fromEntries(photos.map(photo => [photo.fieldId, [photo.id]])) },
+  } });
 }
 
 const purchaseQuoteConfig = {
@@ -401,16 +413,16 @@ describe('Customer vehicle assessment API', () => {
     const path = `${root}/${created.body.data.id}`;
 
     const uploaded = await request(app).post(`${path}/evidence`)
-      .field('fieldId', 'enginePhoto')
+      .field('fieldId', 'photo_damage')
       .attach('file', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), 'engine.png');
     expect(uploaded.status).toBe(201);
     const photoId = uploaded.body.data.id;
 
-    const updated = await request(app).patch(path).send({ revision: 4, answers: { enginePhoto: [photoId] } });
+    const updated = await request(app).patch(path).send({ revision: 4, answers: { photo_damage: [photoId] } });
     expect(updated.status).toBe(200);
-    expect(updated.body.data).toMatchObject({ templateKey: 'GASOLINE', answers: { ...answers, enginePhoto: [photoId] } });
+    expect(updated.body.data).toMatchObject({ templateKey: 'GASOLINE', answers: { ...answers, photo_damage: [photoId] } });
     const saved = await request(app).get(path);
-    expect(saved.body.data.answers.enginePhoto).toEqual([photoId]);
+    expect(saved.body.data.answers.photo_damage).toEqual([photoId]);
   });
 
   test('uploads evidence after owner check and streams only the authorized image', async () => {
@@ -635,7 +647,7 @@ describe('Customer vehicle assessment API', () => {
     expect(analysis.explain).toHaveBeenCalledTimes(1);
   });
 
-  test.each([['enginePhoto', true], ['bodyPhoto', false], [null, false]])(
+  test.each([['photo_damage', true], ['photo_tires', false], [null, false]])(
     'evidence-backed failure affects price only when a photo for the criterion was submitted (%s)',
     async (photoField, qualifies) => {
       const { application, answers, analysis, stored } = applicationFixture({
@@ -646,8 +658,10 @@ describe('Customer vehicle assessment API', () => {
         answers: { ...answers, condition: 'fail', bodyCondition: 'pass' } });
       if (photoField) {
         const photo = await application.uploadEvidence(actor, draft.id, photoField, { buffer: Buffer.from([1]) });
-        await application.save(actor, { draftId: draft.id, templateKey: 'GASOLINE', revision: 4,
-          answers: { ...answers, condition: 'fail', bodyCondition: 'pass', enginePhoto: [photo.id] } });
+        const attach = application.save(actor, { draftId: draft.id, templateKey: 'GASOLINE', revision: 4,
+          answers: { photo_damage: [photo.id] } });
+        if (qualifies) await attach;
+        else await expect(attach).rejects.toMatchObject({ code: 'ASSESSMENT_EVIDENCE_NOT_FOUND' });
       }
       await application.submit(actor, { draftId: draft.id, revision: 4 });
       await application.estimate(actor, { assessmentId: draft.id, attemptId: 'attempt-photo', answers: {} });

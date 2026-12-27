@@ -2,11 +2,10 @@ import { describe, expect, jest, test } from '@jest/globals';
 import { createSubmitSellRequest } from '../src/helpers/customer_cpo/usecases/submitSellRequest.js';
 import { createValuationPersistence } from '../src/repositories/customer_cpo/valuationPersistence.js';
 import { createSellRequestRepository } from '../src/repositories/sell_requests/sellRequestRepository.js';
-import { fakeSellRequestCollection } from './helpers/fakeSellRequests.js';
+import { fakeSellRequestCollection, requiredPhotoAnswers, requiredPhotos as evidence } from './helpers/fakeSellRequests.js';
 
 const actor = { id: 'user-1', customerId: 'customer-1' };
 const start = Date.parse('2026-12-27T03:00:00.000Z');
-const evidence = [{ id: 'photo-1', fieldId: 'front', phase: 'assessment', publicId: 'private/photo-1', format: 'png' }];
 
 function fixture({ valuation = null, describeForm } = {}) {
   let now = start;
@@ -14,7 +13,7 @@ function fixture({ valuation = null, describeForm } = {}) {
   const sellRequests = createSellRequestRepository({ requests });
   const drafts = { findByOwner: async (id, ownerId) => ({
     id, ownerId, status: 'SUBMITTED', templateKey: 'GASOLINE', revision: 1, submittedAt: '2026-12-26T03:00:00.000Z', evidence,
-    submission: { answers: { make: 'Mazda' }, evidenceIds: ['photo-1'], assessment: { status: 'NEEDS_INFORMATION' } },
+    submission: { answers: { make: 'Mazda', ...requiredPhotoAnswers }, evidenceIds: evidence.map(({ id: photo }) => photo), assessment: { status: 'NEEDS_INFORMATION' } },
   }) };
   const submit = createSubmitSellRequest({
     drafts, sellRequests, valuations: { findLatestEstimated: async () => valuation },

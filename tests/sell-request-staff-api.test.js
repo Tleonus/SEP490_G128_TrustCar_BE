@@ -48,10 +48,21 @@ describe('staff sell-request API', () => {
     expect(rejected.body.data).toMatchObject({ status: 'REJECTED', closedReason: 'Xe ngập nước' });
   });
 
+  test('staff get photos by item in form order and the optional items not sent, without a verdict', async () => {
+    const api = sellRequestApi();
+    const { id } = await api.submit();
+    const { assessment } = (await api.as('inspector').get(`${STAFF}/${id}`)).body.data;
+    expect(assessment.evidence).toHaveLength(10);
+    expect(assessment.evidence[0]).toEqual({ id: 'file-photo_front', fieldId: 'photo_front', label: 'Đầu xe' });
+    expect(assessment.photosNotSent).toHaveLength(8);
+    expect(assessment.photosNotSent[0]).toEqual({ id: 'photo_damage', label: 'Chỗ trầy, móp hoặc hư hỏng' });
+    expect(JSON.stringify(assessment)).not.toMatch(/tai nạn|ngập|private/i);
+  });
+
   test('streams a private photo and hides unknown ones', async () => {
     const api = sellRequestApi();
     const { id } = await api.submit();
-    const photo = await api.as('sales').get(`${STAFF}/${id}/evidence/photo-1`);
+    const photo = await api.as('sales').get(`${STAFF}/${id}/evidence/file-photo_front`);
     expect([photo.status, photo.headers['content-type'], photo.headers['x-content-type-options']]).toEqual([200, 'image/png', 'nosniff']);
     expect((await api.as('sales').get(`${STAFF}/${id}/evidence/photo-2`)).status).toBe(404);
   });

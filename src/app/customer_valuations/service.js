@@ -14,6 +14,7 @@ import { createConfiguredGeminiValuationAnalysis } from '../../helpers/customer_
 import { createReefApiMarketPriceRepository } from '../../helpers/customer_cpo/reefApiMarketPriceRepository.js';
 import { createValuationPersistence } from '../../repositories/customer_cpo/valuationPersistence.js';
 import { createValuationPolicy } from '../../helpers/customer_cpo/valuationPolicy.js';
+import { photoConfigProblems } from '../../helpers/customer_cpo/domain/photoCatalog.js';
 import { CustomerPriceType } from '../../helpers/customer_cpo/domain/purchaseQuote.js';
 import { createCheckValuationEligibility } from '../../helpers/customer_cpo/usecases/checkValuationEligibility.js';
 import { createAssessmentHistory } from '../../helpers/customer_cpo/usecases/assessmentHistory.js';
@@ -143,6 +144,9 @@ export function createCustomerValuationApplication({
     async uploadEvidence(actor, id, fieldId, file) {
       return evidence.upload({ assessmentId: id, ownerId: actor.customerId, fieldId, file });
     },
+    async removeEvidence(actor, id, evidenceId) {
+      return evidence.remove({ assessmentId: id, ownerId: actor.customerId, evidenceId });
+    },
     async readEvidence(actor, id, evidenceId) {
       return evidence.read({ assessmentId: id, ownerId: actor.customerId, evidenceId });
     },
@@ -169,6 +173,14 @@ export function createCustomerValuationApplication({
 }
 
 let runtimeApplication = null;
+let photoConfigReported = false;
+
+/** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-043 */
+function reportPhotoConfig(config) {
+  if (photoConfigReported) return;
+  photoConfigReported = true;
+  for (const problem of photoConfigProblems(config)) console.error(`Cấu hình ảnh định giá sai. ${problem}`);
+}
 
 function getRuntimeAnalysis(env) {
   const provider = env.TRUSTCAR_CPO_AI_PROVIDER?.trim().toLowerCase() || 'ollama';
@@ -197,6 +209,7 @@ export function getRuntimeApplication() {
     media: createCloudinaryValuationMedia({ cloudinary, timeoutMs: 15000 }),
     policyConfig: config, analysis,
   });
+  if (!application) reportPhotoConfig(config);
   runtimeApplication = application;
   return runtimeApplication;
 }

@@ -49,6 +49,7 @@ const errors = Object.freeze({
   SELL_REQUEST_NOT_FOUND: [404, 'Không tìm thấy hồ sơ bán xe.'],
   ASSESSMENT_NOT_FOUND: [404, 'Không tìm thấy phiếu tự đánh giá.'],
   ASSESSMENT_NOT_SUBMITTED: [409, 'Vui lòng nộp phiếu tự đánh giá trước khi gửi hồ sơ.'],
+  ASSESSMENT_PHOTOS_REQUIRED: [422, 'Phiếu này còn thiếu ảnh bắt buộc.'],
   SELL_REQUEST_ALREADY_OPEN: [409, 'Phiếu này đang có một hồ sơ bán xe chưa kết thúc.'],
   SELL_REQUEST_REFERENCE_CONFLICT: [409, 'Mã gửi đã được dùng cho hồ sơ khác.'],
   SELL_REQUEST_STATE_CONFLICT: [409, 'Hồ sơ đã thay đổi. Vui lòng tải lại.'],
