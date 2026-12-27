@@ -28,6 +28,8 @@ Không đặt file hỗ trợ trong `src/app/<tính_năng>/`.
 Vài tính năng chỉ có router (và validator) riêng, còn controller lấy từ tính năng gốc:
 `audit_logs` từ `activity_logs`, `public_leads` từ `leads`, `public_settings` từ `base_settings`, `public_wishlist` từ `wishlist`, `manage_chat` từ `live_chat`.
 
+`customer_valuations` và `customer_purchases` dùng chung file hỗ trợ trong `src/helpers/customer_cpo/` và query trong `src/repositories/customer_cpo/`.
+
 ## Thêm tính năng mới
 
 1. Tạo `src/app/<tính_năng>/` với các file chính cần dùng.

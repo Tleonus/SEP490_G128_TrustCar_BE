@@ -102,7 +102,6 @@ const CustomerSchema = new mongoose.Schema(
 );
 
 // ── Indexes ────────────────────────────────────────────────────────────────
-CustomerSchema.index({ phone: 1 });
 CustomerSchema.index({ email: 1 });
 CustomerSchema.index({ fullName: 'text' }); // Text search
 CustomerSchema.index({ isActive: 1 });

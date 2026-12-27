@@ -223,9 +223,6 @@ const LeadSchema = new mongoose.Schema(
 );
 
 // ── Indexes ────────────────────────────────────────────────────────────────
-LeadSchema.index({ leadCode: 1 });
-LeadSchema.index({ customer: 1 });
-LeadSchema.index({ car: 1 });
 LeadSchema.index({ assignedTo: 1, stage: 1 });
 LeadSchema.index({ stage: 1, isActive: 1 });
 LeadSchema.index({ createdAt: -1 });

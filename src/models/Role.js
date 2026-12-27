@@ -51,7 +51,6 @@ const RoleSchema = new mongoose.Schema(
 );
 
 // Index for fast role lookup by name
-RoleSchema.index({ name: 1 });
 
 // ── Static Seed Helper ─────────────────────────────────────────────────────
 /**
