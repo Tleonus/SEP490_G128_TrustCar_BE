@@ -5,7 +5,7 @@
  *
  * Routes handled:
  * - GET /api/v1/settings/loan → getLoanSettings (public)
- * - PUT /api/v1/settings/loan → updateLoanSettings (ADMIN only)
+ * - PUT /api/v1/settings/loan → updateLoanSettings (MANAGER only)
  */
 
 import * as loanSettingsService from './service.js';
@@ -26,7 +26,7 @@ export const getLoanSettings = async (_req, res, next) => {
 
 /**
  * @route   PUT /api/v1/settings/loan
- * @access  ADMIN only
+ * @access  MANAGER only
  */
 export const updateLoanSettings = async (req, res, next) => {
   try {

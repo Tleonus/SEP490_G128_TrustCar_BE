@@ -46,7 +46,7 @@ export const listMyDeposits = handle(async (req, res) => {
   return sendPaginated(res, 'Deposit history retrieved.', items, pagination);
 });
 
-/** @route GET /api/v1/deposits  (ADMIN, SALES_STAFF) */
+/** @route GET /api/v1/deposits  (MANAGER, SALES_STAFF) */
 export const listDeposits = handle(async (req, res) => {
   const { items, pagination } = await depositService.listDepositsForStaff({ query: req.query });
   return sendPaginated(res, 'Deposits retrieved.', items, pagination);
@@ -69,7 +69,7 @@ export const cancelDeposit = handle(async (req, res) => {
   return sendSuccess(res, 200, 'Đã hủy lượt giữ xe.', data);
 });
 
-/** @route PATCH /api/v1/deposits/:id/confirm-payment  (ADMIN, SALES_STAFF) – deposit received */
+/** @route PATCH /api/v1/deposits/:id/confirm-payment  (MANAGER, SALES_STAFF) – deposit received */
 export const confirmDepositPayment = handle(async (req, res) => {
   const data = await depositService.confirmDepositPayment({
     user: req.user,
@@ -81,7 +81,7 @@ export const confirmDepositPayment = handle(async (req, res) => {
   return sendSuccess(res, 200, 'Đã xác nhận nhận tiền cọc.', data);
 });
 
-/** @route PATCH /api/v1/deposits/:id/complete  (ADMIN, SALES_STAFF) – full payment received, car SOLD */
+/** @route PATCH /api/v1/deposits/:id/complete  (MANAGER, SALES_STAFF) – full payment received, car SOLD */
 export const completeDeposit = handle(async (req, res) => {
   const data = await depositService.completeDeposit({
     user: req.user,
@@ -93,7 +93,7 @@ export const completeDeposit = handle(async (req, res) => {
   return sendSuccess(res, 200, 'Đã xác nhận thanh toán đủ. Xe chuyển sang Đã bán.', data);
 });
 
-/** @route PATCH /api/v1/deposits/:id/refund  (ADMIN) – record a refund of a paid deposit */
+/** @route PATCH /api/v1/deposits/:id/refund  (MANAGER) – record a refund of a paid deposit */
 export const refundDeposit = handle(async (req, res) => {
   const data = await depositService.refundDeposit({
     user: req.user,

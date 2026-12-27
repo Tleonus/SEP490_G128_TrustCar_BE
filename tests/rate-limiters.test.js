@@ -41,7 +41,7 @@ const tokenFor = (roleName) => {
 };
 const forgedToken = () => {
   nextId += 1;
-  return jwt.sign({ userId: String(nextId), roleName: 'ADMIN', type: 'access', tv: 0 }, 'not-the-server-secret');
+  return jwt.sign({ userId: String(nextId), roleName: 'MANAGER', type: 'access', tv: 0 }, 'not-the-server-secret');
 };
 
 let app;
@@ -89,7 +89,7 @@ describe('quota per account', () => {
     expect(await statuses(() => get(CARS, { token }), LIMITS.customer + 1)).toEqual([200, 200, 429]);
   });
 
-  test.each(['SALES_STAFF', 'ADMIN'])('%s stops exactly at the staff limit', async (role) => {
+  test.each(['SALES_STAFF', 'MANAGER'])('%s stops exactly at the staff limit', async (role) => {
     const token = tokenFor(role);
     expect(await statuses(() => get(CARS, { token }), LIMITS.staff + 1)).toEqual([200, 200, 200, 200, 429]);
   });
@@ -120,7 +120,7 @@ describe('quota per IP', () => {
 
   test('an expired token counts as anonymous', async () => {
     process.env.JWT_ACCESS_EXPIRES_IN = '-1s';
-    const expired = tokenFor('ADMIN');
+    const expired = tokenFor('MANAGER');
     delete process.env.JWT_ACCESS_EXPIRES_IN;
     expect(await statuses(() => get(CARS, { token: expired }), LIMITS.ip + 1)).toEqual([200, 200, 200, 429]);
   });
@@ -176,7 +176,7 @@ describe('routes that keep working at the limit', () => {
   });
 
   test('a valid token does not widen the auth limit on other auth routes', async () => {
-    const codes = await statuses(() => post(LOGIN, { token: tokenFor('ADMIN') }), AUTH_MAX + 1);
+    const codes = await statuses(() => post(LOGIN, { token: tokenFor('MANAGER') }), AUTH_MAX + 1);
     expect(codes).toEqual([200, 200, 429]);
   });
 
@@ -245,7 +245,7 @@ describe('wired into the real app', () => {
   });
 
   test('after the auth limit, login is blocked but profile and logout still work', async () => {
-    const token = await signIn('ADMIN');
+    const token = await signIn('MANAGER');
     const login = () => request(realApp).post(LOGIN).send({});
     let last;
     for (let i = 0; i < 31; i += 1) last = await login();

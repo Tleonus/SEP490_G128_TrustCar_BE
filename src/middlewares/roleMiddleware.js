@@ -10,7 +10,7 @@
  *   holds AT LEAST ONE of the specified permissions.
  * - requireRole(...roles): Returns middleware checking that req.user's role
  *   matches one of the specified role names.
- * - requireAdmin: Shorthand for requireRole(Roles.ADMIN).
+ * - requireAdmin: Shorthand for requireRole(Roles.MANAGER).
  *
  * Ref: GBR-02, GBR-03
  */
@@ -70,7 +70,7 @@ export const requirePermission = (...permissions) => {
  * just the primary one.
  *
  * Usage:
- *   router.get('/users', verifyToken, requireRole('ADMIN'), userController.list);
+ *   router.get('/users', verifyToken, requireRole('MANAGER'), userController.list);
  *
  * @param {...string} roles - One or more role names from appConstants.Roles.
  * @returns {import('express').RequestHandler}
@@ -102,10 +102,10 @@ export const requireRole = (...roles) => {
 };
 
 /**
- * Shorthand: Requires the ADMIN role.
+ * Shorthand: Requires the MANAGER role.
  * Ref: GBR-03
  */
-export const requireAdmin = requireRole(Roles.ADMIN);
+export const requireAdmin = requireRole(Roles.MANAGER);
 
 /**
  * Middleware that allows the request if the user is the resource owner
@@ -123,7 +123,7 @@ export const requireOwnerOrAdmin = (paramName = 'id') => {
     const userRoleNames = Array.isArray(req.userRoleNames) && req.userRoleNames.length
       ? req.userRoleNames
       : (req.user.roleName ? [req.user.roleName] : []);
-    const isAdmin    = userRoleNames.includes(Roles.ADMIN);
+    const isAdmin    = userRoleNames.includes(Roles.MANAGER);
     const isOwner    = req.userId === req.params[paramName];
 
     if (!isAdmin && !isOwner) {

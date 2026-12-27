@@ -1,7 +1,12 @@
-# Tách bạch vai trò: INSPECTOR · SALES_STAFF · ADMIN
+# Tách bạch vai trò: INSPECTOR_STAFF · SALES_STAFF · MANAGER
 
 Tài liệu chốt lại ranh giới nghiệp vụ giữa ba vai trò nội bộ của TrustCar, các bất biến
 bảo vệ tài khoản quản trị, và danh sách thay đổi trong mã nguồn.
+
+> **Đổi tên vai trò (`role-restructure`):** ADMIN nay là `MANAGER`, INSPECTOR nay là
+> `INSPECTOR_STAFF`, và có thêm `DELIVERY_STAFF`. Khách chưa đăng nhập (GUEST) không có tài
+> khoản nên không phải một giá trị vai trò. Quyền của các vai trò cũ giữ nguyên. Mục 4 và 5
+> là lịch sử của lần tách vai trò trước, giữ tên tại thời điểm đó.
 
 Trước đây repo đi qua hai hướng ngược nhau: KAN-54 gộp `INSPECTOR` vào `SALES_STAFF`,
 rồi KAN-94 tách `INSPECTOR` ra nhưng chỉ thêm permission mà không bỏ quyền tương ứng
@@ -12,7 +17,7 @@ permission nhưng route chặn bằng role).
 
 ## 1. Ranh giới nghiệp vụ
 
-| Nghiệp vụ | ADMIN | SALES_STAFF | INSPECTOR |
+| Nghiệp vụ | MANAGER | SALES_STAFF | INSPECTOR_STAFF |
 |---|---|---|---|
 | Tạo/sửa xe, ảnh xe, đổi trạng thái xe | ✅ | ✅ | ❌ |
 | Inventory aging + chạy markdown giảm giá | ✅ | ✅ | ❌ |
@@ -26,9 +31,12 @@ permission nhưng route chặn bằng role).
 | **Đưa xe APPROVED_CPO lên sàn bán** | ✅ | ✅ | ❌ |
 | Quản lý người dùng, cấu hình, nhật ký | ✅ | ❌ | ❌ |
 
+`DELIVERY_STAFF` hiện chỉ đăng nhập, đổi mật khẩu và dùng hồ sơ của mình; mọi nghiệp vụ trong
+bảng đều bị chặn. Quyền giao nhận xe sẽ thêm cùng luồng giao nhận.
+
 Quy tắc một dòng: **người kiểm định ký biên bản, người bán hàng bán xe, quản trị viên
 duyệt chứng nhận và quản trị hệ thống.** Ai kiêm nhiệm cả hai thì được gán cả hai role
-(`SALES_STAFF` + `INSPECTOR`) — quyền hiệu lực là hợp của hai role (KAN-93).
+(`SALES_STAFF` + `INSPECTOR_STAFF`) — quyền hiệu lực là hợp của hai role (KAN-93).
 
 ### Vòng đời xe và người chịu trách nhiệm
 
@@ -48,27 +56,28 @@ Trách nhiệm của kiểm định viên **kết thúc ở bước submit**; b�
 ## 2. Ma trận permission (nguồn chân lý: `src/constants/appConstants.js`)
 
 ```
-ADMIN        = toàn bộ Permissions (gồm inspection:admin)
-SALES_STAFF  = car:* + customer:* + lead:* + appointment:* + report:view
-               + inspection:read (chỉ đọc) + service:read
-INSPECTOR    = car:read + inspection:read + inspection:write + inspection:submit
-CUSTOMER     = []
+MANAGER         = toàn bộ Permissions (gồm inspection:admin)
+SALES_STAFF     = car:* + customer:* + lead:* + appointment:* + report:view
+                  + inspection:read (chỉ đọc) + service:read
+INSPECTOR_STAFF = car:read + inspection:read + inspection:write + inspection:submit
+DELIVERY_STAFF  = []
+CUSTOMER        = []
 ```
 
 Những điểm đã sửa so với trước:
 
 - `SALES_STAFF` **bỏ** `inspection:submit`. Quyền này trước đây là quyền chết: route
-  submit chặn bằng `requireRole(INSPECTOR)` nên không bao giờ dùng được, nhưng nó làm
+  submit chặn bằng `requireRole(INSPECTOR_STAFF)` nên không bao giờ dùng được, nhưng nó làm
   ma trận quyền mâu thuẫn với hành vi thật.
 - `SALES_STAFF` **giữ** `inspection:read` có chủ đích: nhân viên bán hàng cần biết xe đã
   đạt CPO hay chưa trước khi tư vấn/bán.
-- Route `PUT /inspections/cars/:id/approve-sale` chuyển từ `INSPECTOR + inspection:submit`
-  sang `SALES_STAFF/ADMIN + car:status_change`.
-- Route đọc chi tiết biên bản (`GET /inspections/:id`) giới hạn ở `INSPECTOR`/`ADMIN`;
+- Route `PUT /inspections/cars/:id/approve-sale` chuyển từ `INSPECTOR_STAFF + inspection:submit`
+  sang `SALES_STAFF/MANAGER + car:status_change`.
+- Route đọc chi tiết biên bản (`GET /inspections/:id`) giới hạn ở `INSPECTOR_STAFF`/`MANAGER`;
   `SALES_STAFF` chỉ đọc được mức chứng nhận (`/certificates`, `/cars/:id/current-certificate`).
 - `GET/POST /inventory/aging*` trước đây chỉ có `verifyToken` — **bất kỳ tài khoản đăng
   nhập nào, kể cả CUSTOMER, đều gọi được markdown giảm giá hàng loạt**. Nay yêu cầu
-  `ADMIN/SALES_STAFF + car:update`.
+  `MANAGER/SALES_STAFF + car:update`.
 
 ---
 
@@ -76,19 +85,19 @@ Những điểm đã sửa so với trước:
 
 Ba quy tắc, áp dụng cho mọi đường thao tác (role, khoá, vô hiệu hoá):
 
-1. **Luôn còn ít nhất một ADMIN sử dụng được.** "Sử dụng được" = `isActive: true` và
+1. **Luôn còn ít nhất một MANAGER sử dụng được.** "Sử dụng được" = `isActive: true` và
    không bị khoá. Kiểm tra theo `roleNames` (đa role), không chỉ `roleName`.
-2. **Thu hồi ADMIN phải có lý do.** Lý do vào `ActivityLog` (event `USER_ROLE_CHANGED`,
+2. **Thu hồi MANAGER phải có lý do.** Lý do vào `ActivityLog` (event `USER_ROLE_CHANGED`,
    `metadata.reason`) để tra cứu sau.
 3. **Thu hồi có hiệu lực ngay.** `tokenVersion` tăng → mọi JWT cũ của tài khoản đó mất
    hiệu lực; người bị thu hồi phải đăng nhập lại.
 
-Được phép: admin A thu hồi ADMIN của admin B (còn admin khác); admin tự bỏ quyền mình
-nếu còn admin khác. Bị chặn: gỡ ADMIN của admin cuối; deactivate hoặc khoá admin cuối.
+Được phép: admin A thu hồi MANAGER của admin B (còn admin khác); admin tự bỏ quyền mình
+nếu còn admin khác. Bị chặn: gỡ MANAGER của admin cuối; deactivate hoặc khoá admin cuối.
 
 Đường cũ `PUT /api/v1/users/:id` (đổi role bằng một giá trị `roleName`) bị siết lại:
 từ chối tài khoản đa role (`409 MULTI_ROLE_USE_ROLES_ENDPOINT`) thay vì âm thầm ghi đè
-cả tập role — trước đây một `ADMIN + INSPECTOR` có thể bị thu về đúng một role mà người
+cả tập role — trước đây một `MANAGER + INSPECTOR_STAFF` có thể bị thu về đúng một role mà người
 gọi không hay.
 
 ---
@@ -153,14 +162,33 @@ curl -X POST http://localhost:3000/api/v1/inspections/cars/<carId>/draft \
 curl -X PUT http://localhost:3000/api/v1/inspections/cars/<carId>/approve-sale \
   -H "Authorization: Bearer <SALES_TOKEN>"        # 200, xe → AVAILABLE
 
-# 3) Thu hồi ADMIN của tài khoản khác (còn admin khác)
+# 3) Thu hồi MANAGER của tài khoản khác (còn admin khác)
 curl -X PUT http://localhost:3000/api/v1/users/<userId>/roles \
   -H "Authorization: Bearer <ADMIN_TOKEN>" \
   -H "Content-Type: application/json" \
   -d '{"roleIds":["<SALES_ROLE_ID>"],"reason":"Chuyển sang phụ trách kinh doanh"}'
 
-# 4) Gỡ ADMIN của admin cuối
+# 4) Gỡ MANAGER của admin cuối
 #    → 400 { "code": "LAST_ADMIN" }
-# 5) Gỡ ADMIN mà không nhập lý do
+# 5) Gỡ MANAGER mà không nhập lý do
 #    → 400 { "code": "REASON_REQUIRED" }
 ```
+
+---
+
+## 7. Chuyển tên vai trò trong database
+
+Code mới không khởi động khi database còn tài khoản ADMIN mà chưa có MANAGER. Phải chuyển dữ
+liệu trước:
+
+```bash
+npm run migrate:roles                                        # chạy thử, chỉ đọc
+npm run migrate:roles -- --apply --confirm-db=<tên database>
+npm run migrate:roles -- --rollback --confirm-db=<tên database> --backup-file=<file trong logs/>
+```
+
+- Database dùng chung: tắt mọi backend chạy code cũ và tạo snapshot trước khi `--apply`. Backend cũ
+  khởi động lại sẽ tạo lại vai trò ADMIN và INSPECTOR; code mới không cấp quyền cho hai vai trò
+  này và chỉ cảnh báo.
+- Tài khoản được đổi tên vai trò phải đăng nhập lại.
+- `--rollback` cần file khôi phục mà `--apply` đã in ra. Giữ file này cho đến khi chắc chắn không cần quay lại.

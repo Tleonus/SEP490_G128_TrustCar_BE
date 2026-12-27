@@ -84,7 +84,7 @@ describe('authentication and authorization (REQ-002, 003, 004)', () => {
     expect(findCalls).toHaveLength(0);
   });
 
-  test.each(['ADMIN', 'SALES_STAFF'])('KAN-57: %s may compare → 200', async (roleName) => {
+  test.each(['MANAGER', 'SALES_STAFF'])('KAN-57: %s may compare → 200', async (roleName) => {
     const [first, second] = [oid(), oid()];
     Car.find.mockImplementationOnce((filter, projection) => {
       findCalls.push(filter);

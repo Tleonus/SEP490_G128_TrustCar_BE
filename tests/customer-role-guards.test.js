@@ -51,7 +51,7 @@ describe('AC-18 / REQ-026: customers cannot reach internal APIs', () => {
 
 describe('AC-18 / REQ-027: user management cannot create or convert customers', () => {
   test('Admin creating a CUSTOMER account → 422', async () => {
-    const { token } = await tokenFor({ roleName: 'ADMIN' });
+    const { token } = await tokenFor({ roleName: 'MANAGER' });
     const res = await request(h.app).post('/api/v1/users').set(as(token)).send({
       fullName: 'Khach Hang', email: 'kh@trustcar.vn', password: 'TrustCar2026', roleName: 'CUSTOMER',
     });
@@ -60,7 +60,7 @@ describe('AC-18 / REQ-027: user management cannot create or convert customers', 
   });
 
   test('Admin creating a SALES_STAFF account → 201 (staff is an internal role)', async () => {
-    const { token } = await tokenFor({ roleName: 'ADMIN' });
+    const { token } = await tokenFor({ roleName: 'MANAGER' });
     const res = await request(h.app).post('/api/v1/users').set(as(token)).send({
       fullName: 'Nhan Vien Ban Hang', email: 'nvbh@trustcar.vn', password: 'TrustCar2026', roleName: 'SALES_STAFF',
     });
@@ -69,7 +69,7 @@ describe('AC-18 / REQ-027: user management cannot create or convert customers', 
   });
 
   test('Admin changing a staff member to CUSTOMER → 422', async () => {
-    const { token } = await tokenFor({ roleName: 'ADMIN' });
+    const { token } = await tokenFor({ roleName: 'MANAGER' });
     const { id } = await h.createUser({ roleName: 'SALES_STAFF' });
     const res = await request(h.app).put(`/api/v1/users/${id}`).set(as(token)).send({ roleName: 'CUSTOMER' });
     expect(res.status).toBe(422);
@@ -77,7 +77,7 @@ describe('AC-18 / REQ-027: user management cannot create or convert customers', 
   });
 
   test('Admin changing a CUSTOMER into staff → 422', async () => {
-    const { token } = await tokenFor({ roleName: 'ADMIN' });
+    const { token } = await tokenFor({ roleName: 'MANAGER' });
     const { id } = await h.createUser({ roleName: 'CUSTOMER' });
     const res = await request(h.app).put(`/api/v1/users/${id}`).set(as(token)).send({ roleName: 'SALES_STAFF' });
     expect(res.status).toBe(422);
@@ -101,16 +101,16 @@ describe('Role.seedDefaultRoles (idempotent, fills missing roles)', () => {
   };
 
   test('adds only the missing roles to a partially seeded database', async () => {
-    const stub = stubRoles(['ADMIN', 'SALES_STAFF']);
+    const stub = stubRoles(['MANAGER', 'SALES_STAFF']);
     try {
       await Role.seedDefaultRoles();
-      expect(stub.inserted.map((r) => r.name).sort()).toEqual(['CUSTOMER', 'INSPECTOR']);
+      expect(stub.inserted.map((r) => r.name).sort()).toEqual(['CUSTOMER', 'DELIVERY_STAFF', 'INSPECTOR_STAFF']);
       expect(stub.inserted.find((r) => r.name === 'CUSTOMER').permissions).toEqual([]);
     } finally { stub.restore(); }
   });
 
   test('inserts nothing when every default role exists', async () => {
-    const stub = stubRoles(['ADMIN', 'SALES_STAFF', 'CUSTOMER', 'INSPECTOR']);
+    const stub = stubRoles(['MANAGER', 'SALES_STAFF', 'CUSTOMER', 'INSPECTOR_STAFF', 'DELIVERY_STAFF']);
     try {
       await Role.seedDefaultRoles();
       expect(stub.inserted).toHaveLength(0);
@@ -121,7 +121,7 @@ describe('Role.seedDefaultRoles (idempotent, fills missing roles)', () => {
     const stub = stubRoles([]);
     try {
       await Role.seedDefaultRoles();
-      expect(stub.inserted.map((r) => r.name).sort()).toEqual(['ADMIN', 'CUSTOMER', 'INSPECTOR', 'SALES_STAFF']);
+      expect(stub.inserted.map((r) => r.name).sort()).toEqual(['CUSTOMER', 'DELIVERY_STAFF', 'INSPECTOR_STAFF', 'MANAGER', 'SALES_STAFF']);
       expect(stub.inserted.every((r) => typeof r.description === 'string' && r.description.length > 0)).toBe(true);
     } finally { stub.restore(); }
   });

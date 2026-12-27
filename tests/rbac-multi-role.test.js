@@ -7,7 +7,7 @@
  *   session revocation, audit trail.
  * - requirePermission / requireRole / authorizeRoles: union of permissions
  *   across every role a user holds.
- * - INSPECTOR: inspection routes reachable through inspection:*
+ * - INSPECTOR_STAFF: inspection routes reachable through inspection:*
  *   permissions instead of a hard-coded role list.
  */
 
@@ -49,7 +49,7 @@ const sessionStillValid = async (accessToken, userId) => {
 describe('updateUserRoles', () => {
   let admin;
   beforeEach(async () => {
-    admin = await h.createUser({ roleName: 'ADMIN', email: 'admin@trustcar.vn' });
+    admin = await h.createUser({ roleName: 'MANAGER', email: 'admin@trustcar.vn' });
   });
 
   // Role.find / Role.findOne are stubbed by the harness for the default roles.
@@ -74,21 +74,21 @@ describe('updateUserRoles', () => {
     try {
       const updated = await updateUserRoles({
         userId: staff.id,
-        roleIds: [String(h.roleIds.INSPECTOR), String(h.roleIds.SALES_STAFF)],
+        roleIds: [String(h.roleIds.INSPECTOR_STAFF), String(h.roleIds.SALES_STAFF)],
         updatedByUserId: admin.id,
         ipAddress: '127.0.0.1',
       });
 
-      expect(updated.roleNames).toEqual([Roles.INSPECTOR, Roles.SALES_STAFF]);
-      expect(updated.roleName).toBe(Roles.INSPECTOR);          // primary = first
-      expect(String(updated.role)).toBe(String(h.roleIds.INSPECTOR));
+      expect(updated.roleNames).toEqual([Roles.INSPECTOR_STAFF, Roles.SALES_STAFF]);
+      expect(updated.roleName).toBe(Roles.INSPECTOR_STAFF);          // primary = first
+      expect(String(updated.role)).toBe(String(h.roleIds.INSPECTOR_STAFF));
       expect(updated.roles.map(String)).toEqual([
-        String(h.roleIds.INSPECTOR), String(h.roleIds.SALES_STAFF),
+        String(h.roleIds.INSPECTOR_STAFF), String(h.roleIds.SALES_STAFF),
       ]);
 
       const stored = h.stored(staff.id);
-      expect(stored.roleNames).toEqual([Roles.INSPECTOR, Roles.SALES_STAFF]);
-      expect(String(stored.role)).toBe(String(h.roleIds.INSPECTOR));
+      expect(stored.roleNames).toEqual([Roles.INSPECTOR_STAFF, Roles.SALES_STAFF]);
+      expect(String(stored.role)).toBe(String(h.roleIds.INSPECTOR_STAFF));
     } finally { restore(); }
   });
 
@@ -105,7 +105,7 @@ describe('updateUserRoles', () => {
     try {
       await expect(updateUserRoles({
         userId: staff.id,
-        roleIds: [String(h.roleIds.INSPECTOR), '507f1f77bcf86cd799439011'],
+        roleIds: [String(h.roleIds.INSPECTOR_STAFF), '507f1f77bcf86cd799439011'],
         updatedByUserId: admin.id,
       })).rejects.toMatchObject({ statusCode: 400 });
     } finally { restore(); }
@@ -142,7 +142,7 @@ describe('updateUserRoles', () => {
     try {
       await updateUserRoles({
         userId: staff.id,
-        roleIds: [String(h.roleIds.SALES_STAFF), String(h.roleIds.INSPECTOR)],
+        roleIds: [String(h.roleIds.SALES_STAFF), String(h.roleIds.INSPECTOR_STAFF)],
         updatedByUserId: admin.id,
       });
       expect(await sessionStillValid(accessToken, staff.id)).toBe(false);
@@ -155,13 +155,13 @@ describe('updateUserRoles', () => {
     try {
       await updateUserRoles({
         userId: staff.id,
-        roleIds: [String(h.roleIds.SALES_STAFF), String(h.roleIds.INSPECTOR)],
+        roleIds: [String(h.roleIds.SALES_STAFF), String(h.roleIds.INSPECTOR_STAFF)],
         updatedByUserId: admin.id,
       });
 
       const audit = h.logs.find((e) => e.targetId && String(e.targetId) === staff.id);
       expect(audit.changes.before.roleNames).toEqual([Roles.SALES_STAFF]);
-      expect(audit.changes.after.roleNames).toEqual([Roles.SALES_STAFF, Roles.INSPECTOR]);
+      expect(audit.changes.after.roleNames).toEqual([Roles.SALES_STAFF, Roles.INSPECTOR_STAFF]);
     } finally { restore(); }
   });
 
@@ -194,7 +194,7 @@ describe('PUT /api/v1/users/:id/roles', () => {
   };
 
   test('admin replaces the role set → 200 and the response echoes roleNames', async () => {
-    const { token: adminToken } = await tokenFor({ roleName: 'ADMIN' });
+    const { token: adminToken } = await tokenFor({ roleName: 'MANAGER' });
     const staff = await h.createUser({ roleName: 'SALES_STAFF' });
     const restore = stubRoleFind();
 
@@ -202,17 +202,17 @@ describe('PUT /api/v1/users/:id/roles', () => {
       const res = await api()
         .put(`/api/v1/users/${staff.id}/roles`)
         .set(as(adminToken))
-        .send({ roleIds: [String(h.roleIds.SALES_STAFF), String(h.roleIds.INSPECTOR)] });
+        .send({ roleIds: [String(h.roleIds.SALES_STAFF), String(h.roleIds.INSPECTOR_STAFF)] });
 
       expect(res.status).toBe(200);
-      expect(res.body.data.roleNames).toEqual([Roles.SALES_STAFF, Roles.INSPECTOR]);
+      expect(res.body.data.roleNames).toEqual([Roles.SALES_STAFF, Roles.INSPECTOR_STAFF]);
       expect(res.body.data.roleName).toBe(Roles.SALES_STAFF);
-      expect(h.stored(staff.id).roleNames).toEqual([Roles.SALES_STAFF, Roles.INSPECTOR]);
+      expect(h.stored(staff.id).roleNames).toEqual([Roles.SALES_STAFF, Roles.INSPECTOR_STAFF]);
     } finally { restore(); }
   });
 
   test('an empty roleIds array → 422 (validation)', async () => {
-    const { token: adminToken } = await tokenFor({ roleName: 'ADMIN' });
+    const { token: adminToken } = await tokenFor({ roleName: 'MANAGER' });
     const staff = await h.createUser({ roleName: 'SALES_STAFF' });
 
     const res = await api()
@@ -231,13 +231,13 @@ describe('PUT /api/v1/users/:id/roles', () => {
     const res = await api()
       .put(`/api/v1/users/${target.id}/roles`)
       .set(as(staffToken))
-      .send({ roleIds: [String(h.roleIds.INSPECTOR)] });
+      .send({ roleIds: [String(h.roleIds.INSPECTOR_STAFF)] });
 
     expect(res.status).toBe(403);
   });
 
   test('a malformed role id → 422 without touching the user', async () => {
-    const { token: adminToken } = await tokenFor({ roleName: 'ADMIN' });
+    const { token: adminToken } = await tokenFor({ roleName: 'MANAGER' });
     const staff = await h.createUser({ roleName: 'SALES_STAFF' });
 
     const res = await api()
@@ -249,11 +249,11 @@ describe('PUT /api/v1/users/:id/roles', () => {
     expect(h.stored(staff.id).roleNames).toEqual([Roles.SALES_STAFF]);
   });
 
-  test('GET /users?roles=INSPECTOR filters by any held role', async () => {
-    const { token: adminToken } = await tokenFor({ roleName: 'ADMIN' });
+  test('GET /users?roles=INSPECTOR_STAFF filters by any held role', async () => {
+    const { token: adminToken } = await tokenFor({ roleName: 'MANAGER' });
     await h.createUser({ roleName: 'SALES_STAFF', email: 'plain-sales@trustcar.vn' });
     const inspector = await h.createUser({
-      roleName: 'SALES_STAFF', roleNames: [Roles.SALES_STAFF, Roles.INSPECTOR],
+      roleName: 'SALES_STAFF', roleNames: [Roles.SALES_STAFF, Roles.INSPECTOR_STAFF],
       email: 'inspector@trustcar.vn',
     });
 
@@ -275,12 +275,12 @@ describe('PUT /api/v1/users/:id/roles', () => {
 
     try {
       const res = await api()
-        .get('/api/v1/users?roles=INSPECTOR')
+        .get('/api/v1/users?roles=INSPECTOR_STAFF')
         .set(as(adminToken));
 
       expect(res.status).toBe(200);
       expect(res.body.data.map((u) => u._id)).toContain(inspector.id);
-      expect(res.body.data.every((u) => u.roleNames.includes(Roles.INSPECTOR))).toBe(true);
+      expect(res.body.data.every((u) => u.roleNames.includes(Roles.INSPECTOR_STAFF))).toBe(true);
     } finally {
       User.find = originalFind;
       User.countDocuments = originalCount;
@@ -294,14 +294,14 @@ describe('PUT /api/v1/users/:id/roles', () => {
 
 describe('permission union across roles', () => {
   test('SALES_STAFF is read-only on inspections (no write, no submit)', () => {
-    // Role separation: authoring a CPO record is INSPECTOR-only. Sales keeps
+    // Role separation: authoring a CPO record is INSPECTOR_STAFF-only. Sales keeps
     // inspection:read so it can check a car's CPO status before selling it.
     const inspection = ROLE_PERMISSIONS[Roles.SALES_STAFF].filter((permission) => permission.startsWith('inspection:'));
     expect(inspection).toEqual([Permissions.INSPECTION_READ]);
   });
 
-  test('INSPECTOR holds inspection permissions but not sales ones', () => {
-    const perms = ROLE_PERMISSIONS[Roles.INSPECTOR];
+  test('INSPECTOR_STAFF holds inspection permissions but not sales ones', () => {
+    const perms = ROLE_PERMISSIONS[Roles.INSPECTOR_STAFF];
     expect(perms).toEqual(expect.arrayContaining([
       Permissions.INSPECTION_READ, Permissions.INSPECTION_WRITE, Permissions.INSPECTION_SUBMIT, Permissions.CAR_READ,
     ]));
@@ -310,24 +310,24 @@ describe('permission union across roles', () => {
     expect(perms).not.toContain(Permissions.USER_CREATE);
   });
 
-  test('ADMIN holds inspection administration and submit permissions', () => {
-    expect(ROLE_PERMISSIONS[Roles.ADMIN]).toEqual(expect.arrayContaining([
+  test('MANAGER holds inspection administration and submit permissions', () => {
+    expect(ROLE_PERMISSIONS[Roles.MANAGER]).toEqual(expect.arrayContaining([
       Permissions.INSPECTION_ADMIN, Permissions.INSPECTION_SUBMIT,
     ]));
   });
 
-  test('a user with both SALES_STAFF and INSPECTOR gets the union', async () => {
+  test('a user with both SALES_STAFF and INSPECTOR_STAFF gets the union', async () => {
     const { requirePermission, requireRole, authorizeRoles } =
       await import('../src/middlewares/roleMiddleware.js');
 
     const union = Array.from(new Set([
       ...ROLE_PERMISSIONS[Roles.SALES_STAFF],
-      ...ROLE_PERMISSIONS[Roles.INSPECTOR],
+      ...ROLE_PERMISSIONS[Roles.INSPECTOR_STAFF],
     ]));
 
     const req = {
       user: { roleName: Roles.SALES_STAFF },
-      userRoleNames: [Roles.SALES_STAFF, Roles.INSPECTOR],
+      userRoleNames: [Roles.SALES_STAFF, Roles.INSPECTOR_STAFF],
       userPermissions: union,
       params: {},
     };
@@ -339,10 +339,10 @@ describe('permission union across roles', () => {
     }
 
     // requireRole matches the secondary role too.
-    const roleErr = await new Promise((resolve) => requireRole(Roles.INSPECTOR)(req, {}, resolve));
+    const roleErr = await new Promise((resolve) => requireRole(Roles.INSPECTOR_STAFF)(req, {}, resolve));
     expect(roleErr).toBeUndefined();
 
-    const authErr = await new Promise((resolve) => authorizeRoles(Roles.INSPECTOR)(req, {}, resolve));
+    const authErr = await new Promise((resolve) => authorizeRoles(Roles.INSPECTOR_STAFF)(req, {}, resolve));
     expect(authErr).toBeUndefined();
   });
 
@@ -361,7 +361,7 @@ describe('permission union across roles', () => {
     expect(permErr).toMatchObject({ statusCode: 403 });
 
     const roleErr = await new Promise((resolve) =>
-      requireRole(Roles.ADMIN)(req, {}, resolve));
+      requireRole(Roles.MANAGER)(req, {}, resolve));
     expect(roleErr).toMatchObject({ statusCode: 403 });
   });
 });

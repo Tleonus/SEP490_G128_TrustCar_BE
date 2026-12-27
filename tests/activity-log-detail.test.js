@@ -13,7 +13,7 @@ const t = await setupActivityLogHttp();
 let token;
 beforeEach(async () => {
   t.reset();
-  token = await t.tokenFor('ADMIN');
+  token = await t.tokenFor('MANAGER');
 });
 
 const detail = (id) => t.send('get', `${API}/${id}`, token);

@@ -4,7 +4,7 @@
  *
  * Mounted in src/app/router.js:
  *   /api/v1/public/blog   → publicRouter (no auth)
- *   /api/v1/manage/blog   → manageRouter (verifyToken + ADMIN | SALES_STAFF)
+ *   /api/v1/manage/blog   → manageRouter (verifyToken + MANAGER | SALES_STAFF)
  */
 
 import { Router } from 'express';
@@ -31,7 +31,7 @@ publicRouter.get('/:slug', controller.getPublicDetail);
 
 // ── Admin / Staff Management Router ─────────────────────────────────────────
 export const manageRouter = Router();
-manageRouter.use(verifyToken, authorizeRoles(Roles.ADMIN, Roles.SALES_STAFF));
+manageRouter.use(verifyToken, authorizeRoles(Roles.MANAGER, Roles.SALES_STAFF));
 
 const byId = validateParams(objectIdParamSchema);
 

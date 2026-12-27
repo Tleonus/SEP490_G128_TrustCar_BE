@@ -3,7 +3,7 @@
  * @description Staff test-drive appointment routes (/api/v1/appointments).
  * Needs `appointment:read` (list/read/slots), `appointment:update` (status change, reschedule)
  * or `appointment:create` (search customers, book on behalf):
- * granted to ADMIN and SALES_STAFF only.
+ * granted to MANAGER and SALES_STAFF only.
  *
  * Ref: .sdd/features/test-drive-booking/SPEC.md (REQ-002, 018…021)
  */

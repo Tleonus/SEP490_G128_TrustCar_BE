@@ -82,7 +82,7 @@ describe('your own phone (AC-08)', () => {
 
   test('a staff account using the same phone as a customer is not a clash', async () => {
     const { token } = await makeCustomer(h, { phone: '0901111111' });
-    await h.createUser({ roleName: 'ADMIN', phone: '0907777777' });
+    await h.createUser({ roleName: 'MANAGER', phone: '0907777777' });
     expect((await patch(token, { phone: '0907777777' })).status).toBe(200);
   });
 });

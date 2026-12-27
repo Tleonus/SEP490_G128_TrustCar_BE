@@ -51,7 +51,7 @@ describe('POST /api/v1/marketing/caption', () => {
     expect(generate).not.toHaveBeenCalled();
   });
 
-  test.each(['ADMIN', 'SALES_STAFF'])('%s may generate captions', async (role) => {
+  test.each(['MANAGER', 'SALES_STAFF'])('%s may generate captions', async (role) => {
     const user = await tokenFor(role);
 
     const res = await post({ carId, tone: 'friendly' }, user.auth);

@@ -4,7 +4,7 @@
  *   1. Load environment variables (dotenv)
  *   2. Connect to MongoDB (singleton)
  *   3. Configure Cloudinary (singleton)
- *   4. Seed default Roles and Admin account
+ *   4. Check the stored role names, then seed default Roles and the MANAGER account
  *   5. Start background jobs (deposit holds expiry)
  *   6. Start the HTTP server
  *   7. Graceful shutdown on SIGTERM / SIGINT
@@ -19,6 +19,7 @@ import { connectDB, disconnectDB } from './config/db.js';
 import { configureCloudinary } from './config/cloudinary.js';
 import Role from './models/Role.js';
 import { getSlotCapacity } from './helpers/appointments/appointmentCapacity.js';
+import { assertRoleDataReady } from './helpers/roles/roleDataGuard.js';
 import { seedAdminAccount } from './seeders/adminSeeder.js';
 import { startDepositExpiryJob, stopDepositExpiryJob } from './jobs/depositExpiryJob.js';
 import { seedShowroomServices } from './seeders/showroomServiceSeeder.js';
@@ -45,7 +46,10 @@ const startServer = async () => {
     // 2. Configure Cloudinary SDK
     configureCloudinary();
 
-    // 3. Seed default roles (ADMIN, SALES_STAFF) if not present
+    // 3. Stop here, before any write, when the stored role names were not migrated yet
+    await assertRoleDataReady();
+
+    // Seed the default roles that are missing
     await Role.seedDefaultRoles();
 
     // 4. Seed initial admin account if no admin exists

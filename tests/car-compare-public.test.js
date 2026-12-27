@@ -69,7 +69,7 @@ describe('open to everyone, no login needed', () => {
   test.each([
     ['CUSTOMER', { roleName: 'CUSTOMER', phone: '0901234567' }],
     ['SALES_STAFF', { roleName: 'SALES_STAFF' }],
-    ['ADMIN', { roleName: 'ADMIN' }],
+    ['MANAGER', { roleName: 'MANAGER' }],
   ])('%s may compare too → 200', async (_name, overrides) => {
     const res = await call(`?ids=${oid()},${oid()}`, await tokenFor(overrides));
 

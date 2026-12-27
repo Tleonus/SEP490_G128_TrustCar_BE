@@ -61,7 +61,7 @@ describe('authentication (AC-01, AC-02)', () => {
 });
 
 describe('roles (AC-21)', () => {
-  test.each(['SALES_STAFF', 'ADMIN'])('%s on /profile/settings → 403 ROLE_INSUFFICIENT (GET and PATCH)', async (role) => {
+  test.each(['SALES_STAFF', 'MANAGER'])('%s on /profile/settings → 403 ROLE_INSUFFICIENT (GET and PATCH)', async (role) => {
     const { token } = await makeStaff(h, role);
     for (const [method, body] of [['get', undefined], ['patch', { marketingConsent: true }]]) {
       const res = await call(method, '/api/v1/profile/settings', token).send(body);
@@ -71,7 +71,7 @@ describe('roles (AC-21)', () => {
   });
 
   test('staff may read and edit the profile itself', async () => {
-    const { token } = await makeStaff(h, 'ADMIN');
+    const { token } = await makeStaff(h, 'MANAGER');
     expect((await call('get', '/api/v1/profile', token)).status).toBe(200);
     expect((await call('patch', '/api/v1/profile', token).send({ fullName: 'Quản Trị Viên' })).status).toBe(200);
   });

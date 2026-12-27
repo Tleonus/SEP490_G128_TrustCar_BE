@@ -4,7 +4,7 @@
  * Verifies:
  * 1. Customer starts a live conversation (persisted in ChatConversation + ChatMessage).
  * 2. Customer sends messages and can reload full message history.
- * 3. Staff (SALES_STAFF / ADMIN) lists conversations, reads detail (resets unreadByStaff), replies, and updates status.
+ * 3. Staff (SALES_STAFF / MANAGER) lists conversations, reads detail (resets unreadByStaff), replies, and updates status.
  * 4. Unauthorized / CUSTOMER accounts cannot access /api/v1/manage/chat/*.
  * 5. Real-time Socket.IO delivery: staff reply arrives immediately on customer socket, and customer message arrives on staff socket.
  */

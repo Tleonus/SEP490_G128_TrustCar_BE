@@ -3,7 +3,7 @@
  * @description Daily attendance of the sales staff who go on test drives ("điểm danh").
  *
  *   default   every active SALES_STAFF user is at work every day
- *   marking   an ADMIN, or a staff account an ADMIN allowed (`canTakeAttendance`), ticks people
+ *   marking   a MANAGER, or a staff account a MANAGER allowed (`canTakeAttendance`), ticks people
  *             in or out for today or a later day (planned leave included); past days are closed
  *   effect    the test-drive slots of that day hold min(Admin ceiling, people at work) visits,
  *             and the day is re-staffed at once: an upcoming visit whose person is off goes to a
@@ -39,7 +39,7 @@ const dayBounds = (date) => {
   return { start, end: new Date(start.getTime() + DAY_MS) };
 };
 
-/** ADMIN, or a staff account an ADMIN allowed. */
+/** MANAGER, or a staff account a MANAGER allowed. */
 export const canTakeAttendance = ({ isAdmin, user }) => isAdmin || user?.canTakeAttendance === true;
 
 /**
@@ -152,7 +152,7 @@ export const setPresence = async ({ date, staffId, present, userId, ipAddress = 
   return { date, staffId: idOf(staffId), present, ...result };
 };
 
-/** ADMIN lets a sales staff account take attendance (or takes it away). */
+/** MANAGER lets a sales staff account take attendance (or takes it away). */
 export const setAttendanceKeeper = async ({ staffId, enabled, userId, ipAddress = null }) => {
   const person = await findSalesStaff(staffId);
   await User.updateOne({ _id: staffId }, { $set: { canTakeAttendance: enabled, updatedBy: userId } });

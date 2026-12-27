@@ -40,7 +40,7 @@ export const submitEnquiry = async (req, res, next) => {
 
 /**
  * @route   GET /api/v1/leads
- * @access  ADMIN, SALES_STAFF
+ * @access  MANAGER, SALES_STAFF
  * @query   { page, limit, stage, assignedTo, search, hasVehicle }
  * @desc    Paginated lead pipeline for the sales team.
  */
@@ -55,7 +55,7 @@ export const listLeads = async (req, res, next) => {
 
 /**
  * @route   GET /api/v1/leads/:id
- * @access  ADMIN, SALES_STAFF
+ * @access  MANAGER, SALES_STAFF
  * @param   id - Lead ObjectId or leadCode (LD-NNNN)
  */
 export const getLead = async (req, res, next) => {
@@ -69,7 +69,7 @@ export const getLead = async (req, res, next) => {
 
 /**
  * @route   POST /api/v1/leads/:id/notes
- * @access  ADMIN, SALES_STAFF
+ * @access  MANAGER, SALES_STAFF
  * @body    { note }
  * @desc    Appends a note to the lead timeline (append-only, GBR-18).
  */
@@ -90,7 +90,7 @@ export const addNote = async (req, res, next) => {
 
 /**
  * @route   GET /api/v1/leads/hot (KAN-97)
- * @access  ADMIN, SALES_STAFF
+ * @access  MANAGER, SALES_STAFF
  * @query   { limit }
  */
 export const listHotLeads = async (req, res, next) => {

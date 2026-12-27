@@ -6,7 +6,7 @@ import { createQuickInspection } from '../src/helpers/inspections/usecases/quick
 const carId = 'abcdef000000000000000001';
 const recordId = 'abcdef000000000000000002';
 const staffId = 'abcdef000000000000000003';
-const actor = { id: staffId, roleNames: [Roles.INSPECTOR], permissions: [Permissions.INSPECTION_WRITE] };
+const actor = { id: staffId, roleNames: [Roles.INSPECTOR_STAFF], permissions: [Permissions.INSPECTION_WRITE] };
 const when = new Date('2026-11-23T15:00:00Z');
 const criteria = Object.fromEntries(CPO_CRITERIA.map(({ criteriaKey }) => [criteriaKey, true]));
 const photo = `https://res.cloudinary.com/example/image/upload/trustcar/inspections/quick/${carId}/front.jpg`;

@@ -1,7 +1,7 @@
 /**
  * @file models/Role.js
  * @description Dynamic Role model storing named roles and their permission sets.
- * Seeded with ADMIN and SALES_STAFF roles on first startup.
+ * Seeded with every role in `Roles` on first startup.
  *
  * Ref: FE-12, FE-13, GBR-02, GBR-03
  */
@@ -66,10 +66,11 @@ const RoleSchema = new mongoose.Schema(
 RoleSchema.statics.seedDefaultRoles = async function () {
   const { ROLE_PERMISSIONS } = await import('../constants/appConstants.js');
   const descriptions = {
-    [Roles.ADMIN]:       'Full system access – can manage all resources and users.',
-    [Roles.SALES_STAFF]: 'Operational access – inventory, customers, leads, appointments, and vehicle inspections.',
-    [Roles.CUSTOMER]:    'Self-registered website customer – no internal permissions.',
-    [Roles.INSPECTOR]:   'CPO vehicle inspector – performs inspection checklists; no sales access.', // KAN-94
+    [Roles.MANAGER]:         'Full system access – can manage all resources and users.',
+    [Roles.SALES_STAFF]:     'Operational access – inventory, customers, leads, appointments, and vehicle inspections.',
+    [Roles.CUSTOMER]:        'Self-registered website customer – no internal permissions.',
+    [Roles.INSPECTOR_STAFF]: 'CPO vehicle inspector – performs inspection checklists; no sales access.', // KAN-94
+    [Roles.DELIVERY_STAFF]:  'Vehicle handover staff – own profile only until the handover flow is available.',
   };
 
   // Idempotent: only inserts default roles that are missing, so databases seeded

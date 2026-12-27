@@ -95,7 +95,7 @@ const UserSchema = new mongoose.Schema(
     },
 
     // ── Role & Status ────────────────────────────────────────────────────
-    // KAN-93: a user may hold multiple roles (e.g. SALES_STAFF + INSPECTOR).
+    // KAN-93: a user may hold multiple roles (e.g. SALES_STAFF + INSPECTOR_STAFF).
     // `roles`/`roleNames` are the source of truth; `role`/`roleName` below are
     // kept in sync with the primary role (roles[0]) for backward compatibility.
     roles: {
@@ -126,8 +126,8 @@ const UserSchema = new mongoose.Schema(
       index:   true,
     },
 
-    // Staff attendance: an ADMIN lets this staff account tick who is at work each day
-    // (staff_attendance/service.js). ADMIN accounts can always do it.
+    // Staff attendance: a MANAGER lets this staff account tick who is at work each day
+    // (staff_attendance/service.js). MANAGER accounts can always do it.
     canTakeAttendance: {
       type:    Boolean,
       default: false,

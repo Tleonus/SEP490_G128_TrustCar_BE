@@ -67,7 +67,7 @@ describe('a customer (AC-03)', () => {
 });
 
 describe('staff (AC-04)', () => {
-  test.each(['SALES_STAFF', 'ADMIN'])('%s: extras are null and only name and phone are editable', async (role) => {
+  test.each(['SALES_STAFF', 'MANAGER'])('%s: extras are null and only name and phone are editable', async (role) => {
     const { token } = await makeStaff(h, role);
     const res = await call('get', '/api/v1/profile', token);
     expect(res.status).toBe(200);

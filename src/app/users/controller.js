@@ -67,7 +67,7 @@ export const getUserById = async (req, res, next) => {
  */
 export const updateUser = async (req, res, next) => {
   try {
-    // `reason` is audit metadata for ADMIN revocation — never a profile field.
+    // `reason` is audit metadata for MANAGER revocation — never a profile field.
     const { roleName, reason, ...updates } = req.body;
     const user = await userService.updateUser({
       userId: req.params.id,

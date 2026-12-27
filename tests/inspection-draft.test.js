@@ -18,7 +18,7 @@ const photo = (inspectionId, name = 'p') =>
 let staff;
 beforeEach(async () => {
   h.reset();
-  staff = await h.loginAs('INSPECTOR');
+  staff = await h.loginAs('INSPECTOR_STAFF');
 });
 
 const createDraft = (carId, who = staff) =>
@@ -234,8 +234,8 @@ describe('authorization', () => {
     }
   });
 
-  test('ADMIN can create drafts too', async () => {
-    expect((await createDraft(h.createCar(), await h.loginAs('ADMIN', ['ADMIN', 'INSPECTOR']))).status).toBe(201);
+  test('MANAGER can create drafts too', async () => {
+    expect((await createDraft(h.createCar(), await h.loginAs('MANAGER', ['MANAGER', 'INSPECTOR_STAFF']))).status).toBe(201);
   });
 
   test('SALES_STAFF can read drafts and receives 403 for create, edit and sign', async () => {
