@@ -1,12 +1,12 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import mongoose from 'mongoose';
-import { CPO_CRITERIA } from '../src/domain/inspection/criteria.js';
-import ActivityLog from '../src/models/ActivityLog.js';
+import { CPO_CRITERIA } from '../src/helpers/inspections/domain/criteria.js';
+import ActivityLog from '../src/app/activity_logs/model.js';
 import {
   FormTemplateAudit, FormTemplateHead, FormTemplateProposal, FormTemplateRevision, templatePublishedEvent,
-} from '../src/infra/inspection/formTemplateModel.js';
-import { createFormTemplateRepository } from '../src/infra/inspection/formTemplateRepository.js';
-import { createInspectionUnitOfWork } from '../src/infra/inspection/inspectionUnitOfWork.js';
+} from '../src/models/formTemplateModel.js';
+import { createFormTemplateRepository } from '../src/repositories/inspections/formTemplateRepository.js';
+import { createInspectionUnitOfWork } from '../src/helpers/inspections/inspectionUnitOfWork.js';
 
 const actorId = '000000000000000000000001';
 const otherInspectorId = '000000000000000000000002';

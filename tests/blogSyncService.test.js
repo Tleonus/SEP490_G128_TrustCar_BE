@@ -1,10 +1,10 @@
-import { publicRouter, manageRouter } from '../src/routes/blogRoutes.js';
+import { publicRouter, manageRouter } from '../src/app/blog/router.js';
 import {
   assertSafeExternalUrl,
   parseJsonFeed,
   parseRssFeed,
   slugifyVietnamese,
-} from '../src/services/blogSyncService.js';
+} from '../src/helpers/blog/blogSyncService.js';
 
 describe('Blog Sync Service & Router', () => {
   test('defines public and admin blog routers without errors', () => {

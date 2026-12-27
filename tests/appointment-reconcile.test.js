@@ -10,10 +10,10 @@
 import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
 import { setupAppointmentFakes } from './helpers/fakeAppointmentModels.js';
-import { reconcileOpenAppointments, reconcileCars } from '../src/services/appointmentReconcileService.js';
-import { listVisits, changeVisitStatus } from '../src/services/appointmentStaffService.js';
-import { default as ActivityLog } from '../src/models/ActivityLog.js';
-import { default as Appointment } from '../src/models/Appointment.js';
+import { reconcileOpenAppointments, reconcileCars } from '../src/helpers/appointments/appointmentReconcileService.js';
+import { listVisits, changeVisitStatus } from '../src/app/appointments/service.js';
+import { default as ActivityLog } from '../src/app/activity_logs/model.js';
+import { default as Appointment } from '../src/app/appointments/model.js';
 
 const fakes = await setupAppointmentFakes();
 const logSpy = jest.spyOn(ActivityLog, 'log').mockResolvedValue(undefined);

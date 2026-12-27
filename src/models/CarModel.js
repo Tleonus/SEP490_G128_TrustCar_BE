@@ -1,10 +1,10 @@
 /**
- * @file CarModel.js
+ * @file models/CarModel.js
  * @description Vehicle brand, model line, and body type catalogue.
  * Decoupled from the Car entity so multiple Car records can reference the same make/model
  * without data duplication.
  *
- * This is not to be confused with the Car mongoose model (Car.js).
+ * This is not to be confused with the Car mongoose model (cars/model.js).
  * This collection stores the *catalogue* of make/model combinations available for intake.
  */
 

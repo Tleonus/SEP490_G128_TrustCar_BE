@@ -16,7 +16,7 @@ const h = await setupAuthHarness();
 const { jest } = await import('@jest/globals');
 const { setupAppointmentFakes } = await import('./helpers/fakeAppointmentModels.js');
 const { signAccessToken } = await import('../src/utils/authTokens.js');
-const { vnDateKey } = await import('../src/services/appointmentSlotRules.js');
+const { vnDateKey } = await import('../src/helpers/appointments/appointmentSlotRules.js');
 const fakes = await setupAppointmentFakes();
 
 const API = '/api/v1';
@@ -218,7 +218,7 @@ describe('1.1.0 end-to-end: reschedule, staff grid, book on behalf', () => {
 describe('error safety (REQ-026)', () => {
   test('an unexpected database error → 500 INTERNAL_ERROR without stack or internal detail', async () => {
     const token = await customerToken();
-    const { default: Appointment } = await import('../src/models/Appointment.js');
+    const { default: Appointment } = await import('../src/app/appointments/model.js');
     Appointment.find.mockImplementationOnce(() => { throw new Error('boom internal detail'); });
     const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     const previousEnv = process.env.NODE_ENV;

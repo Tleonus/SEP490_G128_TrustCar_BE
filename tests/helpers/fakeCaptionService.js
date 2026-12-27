@@ -1,6 +1,6 @@
 /**
  * @file fakeCaptionService.js
- * @description Registers an in-memory stand-in for services/captionService so route
+ * @description Registers an in-memory stand-in for marketing/service so route
  * tests can run without a model call or a database.
  *
  * Kept in helpers/ on purpose: jest resolves a mocked specifier relative to the
@@ -27,6 +27,6 @@ export const captionServiceMock = {
   OPTION_COUNT: 3,
 };
 
-jest.unstable_mockModule('../../src/services/captionService.js', () => captionServiceMock);
+jest.unstable_mockModule('../../src/app/marketing_captions/service.js', () => captionServiceMock);
 
 export default captionServiceMock;

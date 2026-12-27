@@ -1,6 +1,6 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { ActivityEventType, InspectionStatus } from '../src/constants/appConstants.js';
-import { createRejectInspection } from '../src/usecase/inspection/rejectInspection.js';
+import { createRejectInspection } from '../src/helpers/inspections/usecases/rejectInspection.js';
 
 const inspectionId = '000000000000000000000002';
 const carId = '000000000000000000000001';

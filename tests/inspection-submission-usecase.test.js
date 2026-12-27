@@ -1,8 +1,8 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { ActivityEventType, CarStatus, FuelType, InspectionStatus } from '../src/constants/appConstants.js';
-import { CPO_CRITERIA, InspectionResult } from '../src/domain/inspection/criteria.js';
-import { QuestionType } from '../src/domain/inspection/formDefinition.js';
-import { createSubmitInspection } from '../src/usecase/inspection/submitInspection.js';
+import { CPO_CRITERIA, InspectionResult } from '../src/helpers/inspections/domain/criteria.js';
+import { QuestionType } from '../src/helpers/inspections/domain/formDefinition.js';
+import { createSubmitInspection } from '../src/helpers/inspections/usecases/submitInspection.js';
 
 const inspectionId = '000000000000000000000002';
 const carId = '000000000000000000000001';

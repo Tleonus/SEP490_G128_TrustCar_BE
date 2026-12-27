@@ -8,9 +8,9 @@
 import mongoose from 'mongoose';
 import { setupAppointmentFakes } from './helpers/fakeAppointmentModels.js';
 import { withTransaction } from '../src/utils/withTransaction.js';
-import { getSlotCapacity } from '../src/services/appointmentCapacity.js';
+import { getSlotCapacity } from '../src/helpers/appointments/appointmentCapacity.js';
 
-const { default: Appointment } = await import('../src/models/Appointment.js');
+const { default: Appointment } = await import('../src/app/appointments/model.js');
 const { default: Customer } = await import('../src/models/Customer.js');
 const fakes = await setupAppointmentFakes();
 beforeEach(() => fakes.reset());

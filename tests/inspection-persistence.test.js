@@ -1,10 +1,10 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import mongoose from 'mongoose';
 import { CarStatus, FuelType, InspectionStatus } from '../src/constants/appConstants.js';
-import InspectionRecord, { openInspectionIndex, openInspectionStatuses } from '../src/models/InspectionRecord.js';
-import { createInspectionCarRepository } from '../src/infra/inspection/inspectionCarRepository.js';
-import { createInspectionRecordRepository } from '../src/infra/inspection/inspectionRecordRepository.js';
-import { createInspectionUnitOfWork } from '../src/infra/inspection/inspectionUnitOfWork.js';
+import InspectionRecord, { openInspectionIndex, openInspectionStatuses } from '../src/app/inspections/model.js';
+import { createInspectionCarRepository } from '../src/repositories/inspections/inspectionCarRepository.js';
+import { createInspectionRecordRepository } from '../src/repositories/inspections/inspectionRecordRepository.js';
+import { createInspectionUnitOfWork } from '../src/helpers/inspections/inspectionUnitOfWork.js';
 
 const carId = '000000000000000000000001';
 const inspectionId = '000000000000000000000002';

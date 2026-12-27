@@ -10,7 +10,7 @@
 
 import {
   editableFieldsFor, assertEditable, isRealDateKey, dobToStored, dobFromStored, todayInVietnam, diffProfile,
-} from '../src/services/profileRules.js';
+} from '../src/helpers/profile/profileRules.js';
 
 describe('editableFieldsFor', () => {
   it('customers edit contact and extended fields, everyone else only name and phone', () => {

@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { setupInspectionHarness } from './helpers/fakeInspectionModels.js';
 import { getChecklist } from '../src/config/inspectionChecklist.js';
 import { makeQrMatrix } from '../src/utils/qrMatrix.js';
-import { renderCertificatePdf, certificateQrTarget } from '../src/services/cpoCertificatePdf.js';
+import { renderCertificatePdf, certificateQrTarget } from '../src/helpers/inspection_reports/cpoCertificatePdf.js';
 import { pdfText } from './helpers/pdfText.js';
 
 const h = await setupInspectionHarness();

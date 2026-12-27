@@ -5,7 +5,7 @@
  */
 
 import mongoose from 'mongoose';
-import { bandOf, contributionOf, eventsForLead, scoreLead } from '../src/services/leadScoringRules.js';
+import { bandOf, contributionOf, eventsForLead, scoreLead } from '../src/helpers/leads/leadScoringRules.js';
 
 const NOW = new Date('2026-12-05T00:00:00Z');
 const daysAgo = (days) => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000);

@@ -11,7 +11,7 @@
  */
 
 import mongoose from 'mongoose';
-import User from '../src/models/User.js';
+import User from '../src/app/users/model.js';
 
 async function run() {
   const uri = process.env.MONGODB_URI || process.env.MONGO_URI;

@@ -24,12 +24,12 @@ const mockCar = {};
 const mockVisitorSession = { countDocuments: jest.fn() };
 
 jest.unstable_mockModule('../src/models/sale-record.model.js', () => ({ default: mockSaleRecord }));
-jest.unstable_mockModule('../src/models/Lead.js', () => ({ default: mockLead }));
-jest.unstable_mockModule('../src/models/Appointment.js', () => ({ default: mockAppointment }));
-jest.unstable_mockModule('../src/models/Car.js', () => ({ default: mockCar }));
+jest.unstable_mockModule('../src/app/leads/model.js', () => ({ default: mockLead }));
+jest.unstable_mockModule('../src/app/appointments/model.js', () => ({ default: mockAppointment }));
+jest.unstable_mockModule('../src/app/cars/model.js', () => ({ default: mockCar }));
 jest.unstable_mockModule('../src/models/visitor-session.model.js', () => ({ default: mockVisitorSession }));
 
-const svc = await import('../src/services/analyticsService.js');
+const svc = await import('../src/app/analytics/service.js');
 
 const FROM = new Date('2026-05-01T00:00:00Z');
 const TO = new Date('2026-11-01T00:00:00Z');

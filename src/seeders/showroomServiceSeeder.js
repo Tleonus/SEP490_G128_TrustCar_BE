@@ -6,8 +6,8 @@
  * description. Only packages that are missing by code get created.
  */
 
-import ShowroomService from '../models/showroom-service.model.js';
-import { RecordStatus } from '../models/extendedEnums.js';
+import ShowroomService from '../app/showroom_services/model.js';
+import { RecordStatus } from '../constants/extendedEnums.js';
 
 const SEED = [
   {

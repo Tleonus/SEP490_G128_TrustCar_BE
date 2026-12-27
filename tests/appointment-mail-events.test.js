@@ -11,10 +11,10 @@
 import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
 import { setupAppointmentFakes } from './helpers/fakeAppointmentModels.js';
-import { createVisit } from '../src/services/appointmentBookingService.js';
-import { cancelMyVisit } from '../src/services/appointmentCustomerService.js';
-import { changeVisitStatus } from '../src/services/appointmentStaffService.js';
-import { default as ActivityLog } from '../src/models/ActivityLog.js';
+import { createVisit } from '../src/helpers/appointments/appointmentBookingService.js';
+import { cancelMyVisit } from '../src/app/customer_appointments/service.js';
+import { changeVisitStatus } from '../src/app/appointments/service.js';
+import { default as ActivityLog } from '../src/app/activity_logs/model.js';
 
 const fakes = await setupAppointmentFakes();
 jest.spyOn(ActivityLog, 'log').mockResolvedValue(undefined);
@@ -120,7 +120,7 @@ describe('staff confirm / cancel / complete / no-show', () => {
   it('an invalid change sends nothing and a lost compare-and-set sends nothing', async () => {
     visit(1);
     expect(await reject(staffChange({ status: 'COMPLETED' }))).not.toBeNull();
-    const { default: Appointment } = await import('../src/models/Appointment.js');
+    const { default: Appointment } = await import('../src/app/appointments/model.js');
     Appointment.updateMany.mockImplementationOnce(async () => ({ modifiedCount: 0 }));
     expect(await reject(staffChange())).not.toBeNull();
     expect(await fakes.flushMail()).toHaveLength(0);

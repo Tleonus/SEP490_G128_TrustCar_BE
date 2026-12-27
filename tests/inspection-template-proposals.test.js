@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { CPO_CRITERIA } from '../src/domain/inspection/criteria.js';
+import { CPO_CRITERIA } from '../src/helpers/inspections/domain/criteria.js';
 import { setupInspectionHarness } from './helpers/fakeInspectionModels.js';
 
 const h = await setupInspectionHarness();

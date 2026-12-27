@@ -5,9 +5,9 @@
  */
 
 import mongoose from 'mongoose';
-import ActivityLog from '../src/models/ActivityLog.js';
+import ActivityLog from '../src/app/activity_logs/model.js';
 import { setupActivityLogFake } from './helpers/fakeActivityLogModel.js';
-import { buildFilter } from '../src/services/activityLogFilter.js';
+import { buildFilter } from '../src/helpers/activity_logs/activityLogFilter.js';
 
 const fake = await setupActivityLogFake(ActivityLog);
 beforeEach(() => fake.reset());

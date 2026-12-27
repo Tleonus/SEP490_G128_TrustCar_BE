@@ -1,5 +1,5 @@
 import { expect, test } from '@jest/globals';
-import Car from '../src/models/Car.js';
+import Car from '../src/app/cars/model.js';
 
 test.each([
   ['cpoCertificateId', 'uniq_car_cpo_certificate_string'],

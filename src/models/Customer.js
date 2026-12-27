@@ -1,5 +1,5 @@
 /**
- * @file Customer.js
+ * @file models/Customer.js
  * @description External customer (contact) model – individuals who inquire about or
  * purchase vehicles at the showroom. Not to be confused with internal User accounts.
  *

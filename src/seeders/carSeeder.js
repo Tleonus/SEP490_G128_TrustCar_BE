@@ -19,10 +19,10 @@
 
 import 'dotenv/config';
 import mongoose from 'mongoose';
-import Car from '../models/Car.js';
+import Car from '../app/cars/model.js';
 import PriceHistory from '../models/PriceHistory.js';
 import Role from '../models/Role.js';
-import User from '../models/User.js';
+import User from '../app/users/model.js';
 import { seedAdminAccount } from './adminSeeder.js';
 import { Roles, CarStatus } from '../constants/appConstants.js';
 import { generateVehicleCode } from '../utils/codeGenerator.js';

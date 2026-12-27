@@ -1,4 +1,4 @@
-﻿import { updateBaseSettingsSchema } from '../src/routes/baseSettingsSchemas.js';
+﻿import { updateBaseSettingsSchema } from '../src/app/base_settings/validator.js';
 import { getDefaultBaseSettings } from '../src/config/baseSettings.js';
 
 describe('base settings validation', () => {

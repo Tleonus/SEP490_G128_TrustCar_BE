@@ -5,8 +5,8 @@
  */
 
 import { getChecklist, PUBLIC_REPORT_SCOPE_NOTE } from '../src/config/inspectionChecklist.js';
-import { buildPublicReport, toInitials } from '../src/services/inspectionReportMapper.js';
-import { isPublicImageUrl } from '../src/services/inspectionMediaService.js';
+import { buildPublicReport, toInitials } from '../src/helpers/inspection_reports/inspectionReportMapper.js';
+import { isPublicImageUrl } from '../src/helpers/inspections/inspectionMediaService.js';
 
 const CLOUD = 'trustcar-test';
 process.env.CLOUDINARY_CLOUD_NAME = CLOUD;

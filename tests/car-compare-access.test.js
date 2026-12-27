@@ -18,7 +18,7 @@ const h = await setupAuthHarness();
 // jest.unstable_mockModule paths to this file instead of tests/helpers.
 const { jest } = await import('@jest/globals');
 const { signAccessToken } = await import('../src/utils/authTokens.js');
-const { default: Car } = await import('../src/models/Car.js');
+const { default: Car } = await import('../src/app/cars/model.js');
 
 const URL = '/api/v1/customer/cars/compare';
 const oid = () => new mongoose.Types.ObjectId().toString();

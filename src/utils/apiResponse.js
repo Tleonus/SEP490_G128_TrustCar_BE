@@ -17,7 +17,7 @@ import { SystemMessages as MSG } from '../constants/systemMessages.js';
  * Wishlist errors opt in to the ENG-02 metadata fields through `res.locals`.
  *
  * Usage:
- *   import { sendSuccess, sendError, sendPaginated } from '../utils/apiResponse.js';
+ *   import { sendSuccess, sendError, sendPaginated } from './apiResponse.js';
  *   return sendSuccess(res, 201, 'Vehicle created.', carData);
  */
 
