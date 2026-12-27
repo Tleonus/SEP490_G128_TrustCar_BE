@@ -5,14 +5,14 @@
  * Routes (/api/v1/staff-attendance):
  * - GET   /?date=YYYY-MM-DD        → getDay
  * - PUT   /:date/:staffId          → mark   { present }
- * - PATCH /keepers/:staffId        → keeper { enabled }   (ADMIN)
+ * - PATCH /keepers/:staffId        → keeper { enabled }   (MANAGER)
  */
 
 import { getAttendance, setPresence, setAttendanceKeeper } from './service.js';
 import { sendSuccess } from '../../utils/apiResponse.js';
 import { Roles } from '../../constants/appConstants.js';
 
-const isAdmin = (req) => (req.userRoleNames ?? []).includes(Roles.ADMIN);
+const isAdmin = (req) => (req.userRoleNames ?? []).includes(Roles.MANAGER);
 
 export const getDay = async (req, res, next) => {
   try {

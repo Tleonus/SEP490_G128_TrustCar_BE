@@ -10,7 +10,7 @@
  * - VIN and licensePlate are NOT in the price list; they are fake, deterministic values
  *   (VIN prefix "TCSEED", plate "30K-...") so seeded cars are easy to recognise and clean up.
  * - Idempotent: cars whose VIN already exists are skipped.
- * - Needs an active ADMIN user for createdBy: with --apply it creates the default roles and admin
+ * - Needs an active MANAGER user for createdBy: with --apply it creates the default roles and admin
  *   (same as server startup) if none exists. Dry run never writes.
  * - Also fills floorPrice, listedDate/daysInStock/agingCategory, Car.priceHistory and, for older
  *   or high-mileage cars, one markdown record in the pricehistories collection (mock data).
@@ -23,6 +23,7 @@ import Car from '../app/cars/model.js';
 import PriceHistory from '../models/PriceHistory.js';
 import Role from '../models/Role.js';
 import User from '../app/users/model.js';
+import { assertRoleDataReady } from '../helpers/roles/roleDataGuard.js';
 import { seedAdminAccount } from './adminSeeder.js';
 import { Roles, CarStatus } from '../constants/appConstants.js';
 import { generateVehicleCode } from '../utils/codeGenerator.js';
@@ -139,13 +140,14 @@ const buildCarData = (row, index, adminId, now) => {
 };
 
 const ensureAdmin = async (apply) => {
-  let admin = await User.findOne({ roleName: Roles.ADMIN, isActive: true }).select('_id').lean();
+  let admin = await User.findOne({ roleName: Roles.MANAGER, isActive: true }).select('_id').lean();
   if (admin || !apply) {
     return admin;
   }
+  await assertRoleDataReady();
   await Role.seedDefaultRoles();
   await seedAdminAccount();
-  admin = await User.findOne({ roleName: Roles.ADMIN, isActive: true }).select('_id').lean();
+  admin = await User.findOne({ roleName: Roles.MANAGER, isActive: true }).select('_id').lean();
   return admin;
 };
 
@@ -164,12 +166,12 @@ const run = async () => {
   try {
     const admin = await ensureAdmin(apply);
     if (!admin && apply) {
-      console.error('Could not create or find an ADMIN user. Nothing written.');
+      console.error('Could not create or find a MANAGER user. Nothing written.');
       process.exitCode = 1;
       return;
     }
     if (!admin) {
-      console.log('No ADMIN user yet: --apply will create one (ADMIN_EMAIL / ADMIN_PASSWORD or defaults).');
+      console.log('No MANAGER user yet: --apply will create one (ADMIN_EMAIL / ADMIN_PASSWORD or defaults).');
     }
 
     const adminId = admin ? admin._id : null;

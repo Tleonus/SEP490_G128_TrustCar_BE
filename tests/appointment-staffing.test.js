@@ -55,7 +55,7 @@ beforeEach(() => {
   an = fakes.addStaff({ fullName: 'An Sales' });
   binh = fakes.addStaff({ fullName: 'Bình Sales' });
   chi = fakes.addStaff({ fullName: 'Chi Sales', isActive: false }); // left the company: never counted
-  admin = fakes.addUser({ fullName: 'Admin', roleName: 'ADMIN', roleNames: ['ADMIN'], isActive: true });
+  admin = fakes.addUser({ fullName: 'Admin', roleName: 'MANAGER', roleNames: ['MANAGER'], isActive: true });
 });
 
 describe('pure rules', () => {
@@ -136,7 +136,7 @@ describe('booking takes a free staff member; no free staff → slot full', () =>
 });
 
 describe('staff booking, moving and confirming', () => {
-  it('the booking sales staff member goes with the customer when free; an ADMIN booking picks a free salesperson', async () => {
+  it('the booking sales staff member goes with the customer when free; a MANAGER booking picks a free salesperson', async () => {
     fakes.addStaff({ fullName: 'Dũng Sales' }); // 3 at work, one stays at the showroom → 2 per slot
     const mine = await createVisitForCustomer({ userId: binh._id, customerId: customer()._id, carIds: [String(fakes.addCar()._id)], scheduledAt: SLOT, now: NOW });
     expect(mine.assignedTo).toEqual({ _id: idOf(binh._id), fullName: 'Bình Sales' });
@@ -219,7 +219,7 @@ describe('attendance (điểm danh)', () => {
     expect((await getAttendance({ date: '2026-11-07', now: NOW })).editable).toBe(false);
   });
 
-  it('an ADMIN lets a salesperson take attendance', async () => {
+  it('a MANAGER lets a salesperson take attendance', async () => {
     expect(canTakeAttendance({ isAdmin: false, user: an })).toBe(false);
     await setAttendanceKeeper({ staffId: an._id, enabled: true, userId: admin._id });
     expect(canTakeAttendance({ isAdmin: false, user: fakes.state.users.find((u) => u === an) })).toBe(true);

@@ -22,32 +22,32 @@ import {
 
 const router = Router();
 
-const LEAD_READERS = [Roles.ADMIN, Roles.SALES_STAFF];
+const LEAD_READERS = [Roles.MANAGER, Roles.SALES_STAFF];
 
 router.use(verifyToken, requireRole(...LEAD_READERS));
 
 /**
  * @route   GET /api/v1/leads/hot (KAN-97) — MUST be declared before `/:id`
- * @access  ADMIN, SALES_STAFF
+ * @access  MANAGER, SALES_STAFF
  */
 router.get('/hot', validateQuery(hotLeadsQuerySchema), leadController.listHotLeads);
 
 /**
  * @route   GET /api/v1/leads
- * @access  ADMIN, SALES_STAFF
+ * @access  MANAGER, SALES_STAFF
  */
 router.get('/', validateQuery(listLeadsQuerySchema), leadController.listLeads);
 
 /**
  * @route   GET /api/v1/leads/:id
- * @access  ADMIN, SALES_STAFF
+ * @access  MANAGER, SALES_STAFF
  * @param   id - Lead ObjectId or leadCode (LD-NNNN)
  */
 router.get('/:id', leadController.getLead);
 
 /**
  * @route   POST /api/v1/leads/:id/notes
- * @access  ADMIN, SALES_STAFF
+ * @access  MANAGER, SALES_STAFF
  */
 router.post('/:id/notes', validate(addNoteSchema), leadController.addNote);
 

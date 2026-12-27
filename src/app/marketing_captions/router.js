@@ -23,12 +23,12 @@ const router = Router();
  * @route   POST /api/v1/marketing/caption
  * @access  Admin, Sales staff
  * @desc    Suggests captions for a Facebook/Zalo post about one vehicle.
- *          Only ADMIN and SALES_STAFF: inspectors have no marketing duties.
+ *          Only MANAGER and SALES_STAFF: inspectors have no marketing duties.
  */
 router.post(
   '/caption',
   verifyToken,
-  requireRole(Roles.ADMIN, Roles.SALES_STAFF),
+  requireRole(Roles.MANAGER, Roles.SALES_STAFF),
   createDailyCaptionLimiter(),
   validate(captionSchema),
   captionController.suggestCaption,

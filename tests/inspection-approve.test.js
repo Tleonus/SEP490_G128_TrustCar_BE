@@ -11,7 +11,7 @@ const carId = '000000000000000000000002';
 const staffId = 'abcdef000000000000000003';
 const admin = {
   id: '000000000000000000000004',
-  roleNames: [Roles.SALES_STAFF, Roles.ADMIN],
+  roleNames: [Roles.SALES_STAFF, Roles.MANAGER],
   permissions: [Permissions.INSPECTION_READ, Permissions.INSPECTION_ADMIN],
 };
 const approvedAt = new Date('2026-11-23T15:00:00Z');
@@ -155,15 +155,15 @@ test('finalizes NOT_CHECKABLE as failed and preserves a higher current car milea
 });
 
 test.each([
-  { ...admin, roleNames: [Roles.SALES_STAFF, Roles.INSPECTOR] },
+  { ...admin, roleNames: [Roles.SALES_STAFF, Roles.INSPECTOR_STAFF] },
   { ...admin, permissions: [Permissions.INSPECTION_READ] },
-])('requires both the ADMIN role and its effective inspection permission', async (actor) => {
+])('requires both the MANAGER role and its effective inspection permission', async (actor) => {
   const h = harness();
   await expect(h.approve(inspectionId, actor)).rejects.toMatchObject({ code: 'FORBIDDEN' });
   expect(h.run).not.toHaveBeenCalled();
 });
 
-test('blocks the original submitter even after obtaining ADMIN and changing ID casing', async () => {
+test('blocks the original submitter even after obtaining MANAGER and changing ID casing', async () => {
   const h = harness();
   await expect(h.approve(inspectionId, { ...admin, id: staffId.toUpperCase() }))
     .rejects.toMatchObject({ code: 'INSPECTION_SELF_APPROVAL' });

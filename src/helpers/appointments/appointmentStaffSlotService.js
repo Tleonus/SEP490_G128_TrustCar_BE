@@ -69,7 +69,7 @@ const reasonFor = (start, { visits, wanted, now, capacity }) => {
  * @param {string} p.to    `YYYY-MM-DD`, inclusive (at most 14 days, within 60 days).
  * @param {string[]} [p.carIds]  Cars to check for conflicts; none → only capacity is judged.
  * @param {string|null} [p.viewerId] Sales staff viewing: the slot lists only their own and unassigned visits
- *   (others become `othersCount`); places left are still counted for the whole showroom. null = ADMIN.
+ *   (others become `othersCount`); places left are still counted for the whole showroom. null = MANAGER.
  * @param {string} [p.excludeVisitId] A visit (any appointment id of it) to ignore, e.g. the one being moved.
  * @returns {Promise<{ days: Array<{ date: string, slots: object[] }> }>}
  */

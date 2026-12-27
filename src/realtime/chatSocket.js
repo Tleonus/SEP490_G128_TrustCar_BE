@@ -4,7 +4,7 @@
  *
  * Rooms:
  * - `conv:<conversationCode>`: joined by the customer owning that code and any staff viewing it.
- * - `staff:inbox`: joined ONLY by authenticated ADMIN / SALES_STAFF sockets.
+ * - `staff:inbox`: joined ONLY by authenticated MANAGER / SALES_STAFF sockets.
  *
  * Events emitted by server:
  * - `chat:message`              -> { conversationCode, message, conversation }
@@ -17,7 +17,7 @@ import User from '../app/users/model.js';
 import { TokenType, verifyTokenOfType, isTokenCurrent } from '../utils/authTokens.js';
 import { Roles } from '../constants/appConstants.js';
 
-const STAFF_ROLES = new Set([Roles.ADMIN, Roles.SALES_STAFF]);
+const STAFF_ROLES = new Set([Roles.MANAGER, Roles.SALES_STAFF]);
 
 let ioInstance = null;
 

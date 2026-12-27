@@ -18,7 +18,7 @@ const oid = () => new mongoose.Types.ObjectId();
 let token;
 beforeEach(async () => {
   t.reset();
-  token = await t.tokenFor('ADMIN');
+  token = await t.tokenFor('MANAGER');
 });
 
 const get = (query = '') => t.send('get', `${API}${query}`, token);

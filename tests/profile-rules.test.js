@@ -15,7 +15,7 @@ import {
 describe('editableFieldsFor', () => {
   it('customers edit contact and extended fields, everyone else only name and phone', () => {
     expect(editableFieldsFor('CUSTOMER')).toEqual(['fullName', 'phone', 'address', 'dateOfBirth', 'gender']);
-    for (const role of ['ADMIN', 'SALES_STAFF', 'INSPECTOR', undefined]) expect(editableFieldsFor(role)).toEqual(['fullName', 'phone']);
+    for (const role of ['MANAGER', 'SALES_STAFF', 'INSPECTOR_STAFF', undefined]) expect(editableFieldsFor(role)).toEqual(['fullName', 'phone']);
   });
 
   it('returns a copy: changing it cannot widen what a role may edit', () => {
@@ -37,7 +37,7 @@ describe('assertEditable (REQ-006)', () => {
   });
 
   it('accepts a staff PATCH that only has name and phone', () => {
-    expect(() => assertEditable('ADMIN', { fullName: 'Lan', phone: '0901234567' })).not.toThrow();
+    expect(() => assertEditable('MANAGER', { fullName: 'Lan', phone: '0901234567' })).not.toThrow();
   });
 });
 

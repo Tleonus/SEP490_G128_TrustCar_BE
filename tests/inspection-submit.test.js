@@ -18,8 +18,8 @@ const submit = (who = writer, body = { baseRevision: 1 }, recordId = id) =>
 beforeEach(async () => {
   h.reset();
   staff = await h.loginAs('SALES_STAFF');
-  writer = await h.loginAs('INSPECTOR');
-  admin = await h.loginAs('ADMIN');
+  writer = await h.loginAs('INSPECTOR_STAFF');
+  admin = await h.loginAs('MANAGER');
   carId = h.createCar({ status: 'INCOMING', mileage: 48000 });
   const created = await api().post(`${BASE}/cars/${carId}/draft`).set('Authorization', writer.auth).expect(201);
   id = created.body.data._id;

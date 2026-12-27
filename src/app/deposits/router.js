@@ -5,16 +5,16 @@
  *   GET    /cars/:carKey/hold-status  public (optionalAuth)  – car state + countdown data (serverTime)
  *   POST   /                          CUSTOMER               – place a deposit / hold
  *   GET    /me                        CUSTOMER               – my deposit history
- *   GET    /                          ADMIN, SALES_STAFF     – list deposits (filter by car/user/status…)
+ *   GET    /                          MANAGER, SALES_STAFF     – list deposits (filter by car/user/status…)
  *   GET    /vnpay-ipn                 public (VNPay server)  – IPN webhook from VNPay (KAN-99)
  *   GET    /vnpay-return              public (browser)       – browser redirect back from VNPay (KAN-99)
  *   GET    /vnpay-policy              public                 – FE-safe VNPay policy summary (KAN-99)
  *   GET    /:id                       owner or staff         – deposit detail
  *   POST   /:id/vnpay-url             owner or staff         – build signed VNPay payment URL (KAN-99)
  *   PATCH  /:id/cancel                owner (unpaid) / staff – cancel the hold, car → AVAILABLE
- *   PATCH  /:id/confirm-payment       ADMIN, SALES_STAFF     – deposit money received
- *   PATCH  /:id/complete              ADMIN, SALES_STAFF     – full payment received, car → SOLD
- *   PATCH  /:id/refund                ADMIN                  – record refund of a paid deposit
+ *   PATCH  /:id/confirm-payment       MANAGER, SALES_STAFF     – deposit money received
+ *   PATCH  /:id/complete              MANAGER, SALES_STAFF     – full payment received, car → SOLD
+ *   PATCH  /:id/refund                MANAGER                  – record refund of a paid deposit
  *
  * Registration (one line in src/app/router.js – see docs/KAN-22-deposit-integration.md):
  *   router.use('/deposits', depositRoutes);
@@ -40,7 +40,7 @@ import {
 
 const router = Router();
 
-const STAFF = [Roles.ADMIN, Roles.SALES_STAFF];
+const STAFF = [Roles.MANAGER, Roles.SALES_STAFF];
 // Extra throttle on the create endpoint (runs after verifyToken, so req.userId is set).
 const createDepositLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
@@ -100,7 +100,7 @@ router.patch(
 router.patch(
   '/:id/refund',
   verifyToken,
-  requireRole(Roles.ADMIN),
+  requireRole(Roles.MANAGER),
   validateParams(idParamSchema),
   validate(refundSchema),
   depositController.refundDeposit,

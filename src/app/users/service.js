@@ -27,7 +27,7 @@ import { SystemMessages as MSG } from '../../constants/systemMessages.js';
 
 /**
  * Resolves a Role document by name.
- * @param {string} roleName - e.g., 'ADMIN' | 'SALES_STAFF'
+ * @param {string} roleName - e.g., 'MANAGER' | 'SALES_STAFF'
  * @returns {Promise<object>} Role document.
  */
 const resolveRole = async (roleName) => {
@@ -43,7 +43,7 @@ const resolveRole = async (roleName) => {
 };
 
 // ════════════════════════════════════════════════════════════════════════════
-// ADMIN SAFETY NET
+// MANAGER SAFETY NET
 // ════════════════════════════════════════════════════════════════════════════
 // KAN-93 lets one account hold several roles, so "is this person an admin?"
 // can never be answered from `roleName` (the primary role) alone.
@@ -52,12 +52,12 @@ const resolveRole = async (roleName) => {
 const rolesHeldBy = (user) =>
   (user.roleNames?.length ? user.roleNames : (user.roleName ? [user.roleName] : []));
 
-/** True when the user holds ADMIN as any of their roles. */
-const holdsAdmin = (user) => rolesHeldBy(user).includes(Roles.ADMIN);
+/** True when the user holds MANAGER as any of their roles. */
+const holdsAdmin = (user) => rolesHeldBy(user).includes(Roles.MANAGER);
 
 /**
  * Number of usable administrators other than `excludeUserId`: active, not
- * locked, and holding ADMIN as any of their roles.
+ * locked, and holding MANAGER as any of their roles.
  *
  * "Usable" matters — an admin who is locked (or deactivated) cannot sign in, so
  * counting them would let the last reachable administrator be removed by
@@ -67,14 +67,14 @@ const countOtherActiveAdmins = (excludeUserId) => User.countDocuments({
   _id: { $ne: excludeUserId },
   isActive: true,
   $and: [
-    { $or: [{ roleNames: Roles.ADMIN }, { roleName: Roles.ADMIN }] },
+    { $or: [{ roleNames: Roles.MANAGER }, { roleName: Roles.MANAGER }] },
     { $or: [{ lockedUntil: null }, { lockedUntil: { $lte: new Date() } }] },
   ],
 });
 
 /**
  * Invariant for every operation that strips administrative power (revoking the
- * ADMIN role, deactivating or locking an admin): at least one active
+ * MANAGER role, deactivating or locking an admin): at least one active
  * administrator must remain, otherwise nobody could manage users, settings or
  * approve CPO certificates again.
  *
@@ -94,14 +94,14 @@ const assertAnotherAdminRemains = async (user) => {
 };
 
 /**
- * A role revocation that removes ADMIN must be explained — the reason is stored
+ * A role revocation that removes MANAGER must be explained — the reason is stored
  * in the ActivityLog so the decision can be traced later.
  */
 const requireAdminRevocationReason = (reason) => {
   const trimmed = typeof reason === 'string' ? reason.trim() : '';
   if (!trimmed) {
     throw new AppError(
-      'A reason is required to revoke the ADMIN role.',
+      'A reason is required to revoke the MANAGER role.',
       400,
       'REASON_REQUIRED'
     );
@@ -121,7 +121,7 @@ const requireAdminRevocationReason = (reason) => {
  * @param {string} params.fullName
  * @param {string} params.email
  * @param {string} params.password
- * @param {string} params.roleName - 'ADMIN' | 'SALES_STAFF'
+ * @param {string} params.roleName - 'MANAGER' | 'SALES_STAFF'
  * @param {string} [params.phone]
  * @param {string} params.createdByUserId - The Admin's userId.
  * @param {string} [params.ipAddress]
@@ -243,7 +243,7 @@ export const getAssignableRoles = async () => {
  * - Every role id must exist and be active.
  * - CUSTOMER cannot be mixed with staff roles, and cannot be assigned to a
  *   staff account (customers are self-registered, never managed here).
- * - Revoking the ADMIN role requires a reason and must leave at least one
+ * - Revoking the MANAGER role requires a reason and must leave at least one
  *   active administrator behind (LAST_ADMIN / REASON_REQUIRED).
  *
  * The first role of the input array becomes the primary role
@@ -255,7 +255,7 @@ export const getAssignableRoles = async () => {
  * @param {string} params.userId           - Target user.
  * @param {string[]} params.roleIds        - Array of Role ObjectId strings.
  * @param {string} params.updatedByUserId  - Admin performing the change.
- * @param {string} [params.reason]         - Required when the ADMIN role is removed.
+ * @param {string} [params.reason]         - Required when the MANAGER role is removed.
  * @param {string} [params.ipAddress]
  * @returns {Promise<object>} Updated user (safe, no password).
  */
@@ -294,9 +294,9 @@ export const updateUserRoles = async ({ userId, roleIds, updatedByUserId, reason
 
   const beforeRoles = rolesHeldBy(user);
 
-  // ADMIN guards — a privilege can always be handed back, but never silently
+  // MANAGER guards — a privilege can always be handed back, but never silently
   // and never in a way that leaves the system without an administrator.
-  const revokingAdmin = beforeRoles.includes(Roles.ADMIN) && !roleNames.includes(Roles.ADMIN);
+  const revokingAdmin = beforeRoles.includes(Roles.MANAGER) && !roleNames.includes(Roles.MANAGER);
   let revocationReason = null;
   if (revokingAdmin) {
     revocationReason = requireAdminRevocationReason(reason);
@@ -332,13 +332,13 @@ export const updateUserRoles = async ({ userId, roleIds, updatedByUserId, reason
  *
  * The legacy single-role path (`newRoleName`) is kept for old clients, but:
  * - it refuses to touch an account that holds several roles (use updateUserRoles);
- * - removing ADMIN requires a reason and must leave an active administrator.
+ * - removing MANAGER requires a reason and must leave an active administrator.
  *
  * @param {object} params
  * @param {string} params.userId         - Target user to update.
  * @param {object} params.updates        - Fields to update (fullName, phone, avatar).
  * @param {string} [params.newRoleName]  - If provided and caller is Admin, changes role.
- * @param {string} [params.reason]       - Required when the change removes ADMIN.
+ * @param {string} [params.reason]       - Required when the change removes MANAGER.
  * @param {string} params.updatedByUserId
  * @param {string} [params.ipAddress]
  * @returns {Promise<object>} Updated user (safe).
@@ -366,7 +366,7 @@ export const updateUser = async ({ userId, updates, newRoleName, reason, updated
   // Role change (Admin only – enforced at route level, GBR-03)
   if (newRoleName && newRoleName !== user.roleName) {
     // KAN-93: this single-role path must not silently collapse a multi-role
-    // account (e.g. SALES_STAFF + INSPECTOR → SALES_STAFF would drop a role the
+    // account (e.g. SALES_STAFF + INSPECTOR_STAFF → SALES_STAFF would drop a role the
     // caller never asked to remove). Multi-role accounts go through PUT /:id/roles.
     const heldRoles = rolesHeldBy(user);
     if (heldRoles.length > 1) {
@@ -377,7 +377,7 @@ export const updateUser = async ({ userId, updates, newRoleName, reason, updated
       );
     }
 
-    if (heldRoles.includes(Roles.ADMIN) && newRoleName !== Roles.ADMIN) {
+    if (heldRoles.includes(Roles.MANAGER) && newRoleName !== Roles.MANAGER) {
       requireAdminRevocationReason(reason);
       await assertAnotherAdminRemains(user);
     }
@@ -602,7 +602,7 @@ export const lockUser = async ({
   }
 
   // Refuse to lock the only active admin — the system would become unreachable.
-  // Counts ADMIN anywhere in roleNames, so a multi-role admin counts too.
+  // Counts MANAGER anywhere in roleNames, so a multi-role admin counts too.
   await assertAnotherAdminRemains(user);
 
   user.lockedUntil  = ADMIN_LOCK_SENTINEL;

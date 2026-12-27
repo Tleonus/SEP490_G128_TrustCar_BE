@@ -15,8 +15,8 @@ let admin;
 
 beforeEach(async () => {
   h.reset();
-  inspector = await h.loginAs('INSPECTOR');
-  admin = await h.loginAs('ADMIN');
+  inspector = await h.loginAs('INSPECTOR_STAFF');
+  admin = await h.loginAs('MANAGER');
 });
 
 async function create(body = draft, author = inspector) {
@@ -114,7 +114,7 @@ test('one publication wins per base revision and the author can rebase the other
 });
 
 test('only the Inspector who owns a draft can publish it with both permissions', async () => {
-  const other = await h.loginAs('INSPECTOR');
+  const other = await h.loginAs('INSPECTOR_STAFF');
   const sales = await h.loginAs('SALES_STAFF');
   const id = await create();
   await api().get(proposals).expect(401);
@@ -130,9 +130,9 @@ test('only the Inspector who owns a draft can publish it with both permissions',
   await edit(id, inspector).send({ baseRevision: 1, groups }).expect(409);
   expect((await list(other).expect(200)).body.data.items).toEqual([]);
   await submitTemplate(id, other).expect(404);
-  h.setPopulatedRoles(inspector.id, { INSPECTOR: ['inspection:write'] });
+  h.setPopulatedRoles(inspector.id, { INSPECTOR_STAFF: ['inspection:write'] });
   await submitTemplate(id).expect(403);
-  const multiRole = await h.loginAs('ADMIN', ['ADMIN', 'INSPECTOR']);
+  const multiRole = await h.loginAs('MANAGER', ['MANAGER', 'INSPECTOR_STAFF']);
   const own = await create({ ...draft, baseRevision: 2 }, multiRole);
   const submitted = await Promise.all([submitTemplate(own, multiRole), submitTemplate(own, multiRole)]);
   expect(submitted.map(({ status }) => status)).toEqual([200, 200]);
@@ -158,7 +158,7 @@ test('legacy drafts waiting for review stay unpublished until the author submits
 });
 
 test('rejects invalid actions and paginates scoped proposal summaries', async () => {
-  const other = await h.loginAs('INSPECTOR');
+  const other = await h.loginAs('INSPECTOR_STAFF');
   const post = (body) => api().post(proposals).set('Authorization', inspector.auth).send(body);
   await post({ ...draft, groups: [groups[0], groups[0]] }).expect(422);
   await post({ ...draft, submittedBy: admin.id }).expect(422);

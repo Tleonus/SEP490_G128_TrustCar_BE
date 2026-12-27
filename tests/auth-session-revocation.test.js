@@ -54,7 +54,7 @@ describe('verifyToken on a protected route (GET /api/v1/auth/me)', () => {
 
   test('rejects a legacy token without type/tv claims (issued before deploy)', async () => {
     const { id, email } = await h.createUser();
-    const legacy = jwt.sign({ userId: id, email, roleName: 'ADMIN' }, process.env.JWT_SECRET, {
+    const legacy = jwt.sign({ userId: id, email, roleName: 'MANAGER' }, process.env.JWT_SECRET, {
       expiresIn: '15m', issuer: 'TrustCar', audience: 'TrustCar-Client',
     });
 

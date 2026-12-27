@@ -19,13 +19,13 @@ const router = Router();
  * @route   POST /api/v1/marketing/facebook/publish
  * @access  Admin
  * @desc    Đăng ảnh + caption đã chọn lên Facebook Page qua Graph API (KAN-91).
- *          Chỉ ADMIN: đây là bài đăng thật, công khai ngay trên Page của showroom.
+ *          Chỉ MANAGER: đây là bài đăng thật, công khai ngay trên Page của showroom.
  *          Thiếu cấu hình Page token → 503 FACEBOOK_NOT_CONFIGURED, không giả lập thành công.
  */
 router.post(
   '/facebook/publish',
   verifyToken,
-  requireRole(Roles.ADMIN),
+  requireRole(Roles.MANAGER),
   createDailyPublishLimiter(),
   validate(facebookPublishSchema),
   facebookPublishController.publishCarPost,

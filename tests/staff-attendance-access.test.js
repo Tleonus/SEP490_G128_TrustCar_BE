@@ -34,7 +34,7 @@ const send = (method, url, token, body) => {
 beforeEach(() => { h.reset(); fakes.reset(); fakes.enableStaffing(); });
 
 describe('staff attendance access', () => {
-  it('no token → 401; a salesperson without the permission → 403; with it → 200; ADMIN → 200', async () => {
+  it('no token → 401; a salesperson without the permission → 403; with it → 200; MANAGER → 200', async () => {
     expect((await send('get', `/staff-attendance?date=${today()}`)).status).toBe(401);
     const plain = await tokenFor({ roleName: 'SALES_STAFF' });
     const denied = await send('get', `/staff-attendance?date=${today()}`, plain);
@@ -46,16 +46,16 @@ describe('staff attendance access', () => {
     expect(allowed.status).toBe(200);
     expect(allowed.body.data).toMatchObject({ date: today(), editable: true, canManageKeepers: false });
 
-    const admin = await tokenFor({ roleName: 'ADMIN' });
+    const admin = await tokenFor({ roleName: 'MANAGER' });
     const asAdmin = await send('get', `/staff-attendance?date=${today()}`, admin);
     expect(asAdmin.status).toBe(200);
     expect(asAdmin.body.data.canManageKeepers).toBe(true);
   });
 
-  it('only an ADMIN grants the permission', async () => {
+  it('only a MANAGER grants the permission', async () => {
     const keeper = await tokenFor({ roleName: 'SALES_STAFF', canTakeAttendance: true });
     expect((await send('patch', `/staff-attendance/keepers/${oid()}`, keeper, { enabled: true })).status).toBe(403);
-    const admin = await tokenFor({ roleName: 'ADMIN' });
+    const admin = await tokenFor({ roleName: 'MANAGER' });
     const target = fakes.addStaff();
     const res = await send('patch', `/staff-attendance/keepers/${target._id}`, admin, { enabled: true });
     expect(res.status).toBe(200);
@@ -63,7 +63,7 @@ describe('staff attendance access', () => {
   });
 
   it('marks a salesperson off and validates the input', async () => {
-    const admin = await tokenFor({ roleName: 'ADMIN' });
+    const admin = await tokenFor({ roleName: 'MANAGER' });
     const target = fakes.addStaff();
     const ok = await send('put', `/staff-attendance/${today()}/${target._id}`, admin, { present: false });
     expect(ok.status).toBe(200);

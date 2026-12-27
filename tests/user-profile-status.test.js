@@ -17,7 +17,7 @@ const isDuplicate = (error, field) => error?.code === 11000 && Object.keys(error
 
 describe('User.getProfileStatus (REQ-014)', () => {
   test('staff accounts are always complete', () => {
-    expect(User.getProfileStatus({ roleName: 'ADMIN' })).toEqual({ profileCompleted: true, missingFields: [] });
+    expect(User.getProfileStatus({ roleName: 'MANAGER' })).toEqual({ profileCompleted: true, missingFields: [] });
     expect(User.getProfileStatus({ roleName: 'SALES_STAFF' })).toEqual({ profileCompleted: true, missingFields: [] });
   });
 

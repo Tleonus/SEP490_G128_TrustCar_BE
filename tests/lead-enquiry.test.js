@@ -291,7 +291,7 @@ describe('POST /api/v1/leads — bad input is rejected before anything is writte
 // ═══════════════════════════════════════════════════════════════════════════
 describe('GET /api/v1/leads — staff pipeline', () => {
 
-  test.each(['ADMIN', 'SALES_STAFF'])('%s can read the pipeline', async (roleName) => {
+  test.each(['MANAGER', 'SALES_STAFF'])('%s can read the pipeline', async (roleName) => {
     const res = await request(h.app)
       .get(URL)
       .set('X-Forwarded-For', h.nextIp())
@@ -336,7 +336,7 @@ describe('GET /api/v1/leads — staff pipeline', () => {
     const res = await request(h.app)
       .get(`${URL}?limit=500`)
       .set('X-Forwarded-For', h.nextIp())
-      .set('Authorization', `Bearer ${await tokenFor('ADMIN')}`);
+      .set('Authorization', `Bearer ${await tokenFor('MANAGER')}`);
 
     expect(res.status).toBe(422);
   });

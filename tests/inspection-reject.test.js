@@ -26,7 +26,7 @@ let admin;
 let sale;
 beforeEach(async () => {
   h.reset();
-  admin = await h.loginAs('ADMIN');
+  admin = await h.loginAs('MANAGER');
   sale = await h.loginAs('SALES_STAFF');
 });
 
@@ -80,7 +80,7 @@ test('returns 404 for an unknown record and 422 for an invalid ID', async () => 
 test('inspector can read the returned draft and its reason', async () => {
   const { recordId } = seedPending();
   await reject(recordId, { reason: REASON }).expect(200);
-  const inspector = await h.loginAs('INSPECTOR');
+  const inspector = await h.loginAs('INSPECTOR_STAFF');
   const read = await api().get(`${BASE}/${recordId}`).set('Authorization', inspector.auth).expect(200);
   expect(read.body.data).toMatchObject({ status: 'DRAFT', rejectedReason: REASON });
 });

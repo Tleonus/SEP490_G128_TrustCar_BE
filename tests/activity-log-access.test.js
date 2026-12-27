@@ -47,14 +47,14 @@ describe('only an administrator may read', () => {
 
   test('an administrator gets 200 on all three', async () => {
     const entry = t.fake.addLog({ targetModel: 'Car' });
-    const token = await t.tokenFor('ADMIN');
+    const token = await t.tokenFor('MANAGER');
     expect((await t.send('get', API, token)).status).toBe(200);
     expect((await t.send('get', `${API}/meta`, token)).status).toBe(200);
     expect((await t.send('get', `${API}/${entry._id}`, token)).status).toBe(200);
   });
 
   test('"/meta" is the filter list, not an id', async () => {
-    const token = await t.tokenFor('ADMIN');
+    const token = await t.tokenFor('MANAGER');
     const res = await t.send('get', `${API}/meta`, token);
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveProperty('eventTypes');
@@ -75,7 +75,7 @@ describe('invalid input costs zero queries (422)', () => {
     ['empty actor', '?actorEmail='],
     ['unknown parameter', '?foo=1'],
   ])('%s', async (_label, query) => {
-    const token = await t.tokenFor('ADMIN');
+    const token = await t.tokenFor('MANAGER');
     t.fake.reads.count = 0;
     const res = await t.send('get', `${API}${query}`, token);
     expect(res.status).toBe(422);
@@ -85,7 +85,7 @@ describe('invalid input costs zero queries (422)', () => {
   });
 
   test('a detail id in the wrong format is 422 and costs no query', async () => {
-    const token = await t.tokenFor('ADMIN');
+    const token = await t.tokenFor('MANAGER');
     t.fake.reads.count = 0;
     const res = await t.send('get', `${API}/not-an-object-id`, token);
     expect(res.status).toBe(422);
@@ -95,7 +95,7 @@ describe('invalid input costs zero queries (422)', () => {
 
 describe('read-only by construction', () => {
   test.each([['post'], ['put'], ['patch'], ['delete']])('%s on any of the paths is 404 and writes nothing', async (method) => {
-    const token = await t.tokenFor('ADMIN');
+    const token = await t.tokenFor('MANAGER');
     const id = oid();
     for (const url of [API, `${API}/meta`, `${API}/${id}`]) {
       const res = await t.send(method, url, token, {});
@@ -108,7 +108,7 @@ describe('read-only by construction', () => {
     const entry = t.fake.addLog({ targetModel: 'Car' });
     t.fake.addLog();
     const before = JSON.stringify(t.fake.rows);
-    const token = await t.tokenFor('ADMIN');
+    const token = await t.tokenFor('MANAGER');
     t.h.logs.length = 0;
 
     await t.send('get', API, token);
@@ -125,7 +125,7 @@ describe('read-only by construction', () => {
 
 describe('errors leak nothing', () => {
   test('401, 403, 404 and 422 bodies carry no stack trace, connection string or raw document', async () => {
-    const admin = await t.tokenFor('ADMIN');
+    const admin = await t.tokenFor('MANAGER');
     const staff = await t.tokenFor('SALES_STAFF');
     const bodies = [
       (await t.send('get', API)).body,

@@ -44,7 +44,7 @@ import Deposit from './model.js';
 import { buildPaymentUrl, generateTxnRef } from '../../helpers/vnpay/vnpayService.js';
 import { assertVnpayEnabled } from '../../config/vnpay.js';
 
-const STAFF_ROLES = new Set([Roles.ADMIN, Roles.SALES_STAFF]);
+const STAFF_ROLES = new Set([Roles.MANAGER, Roles.SALES_STAFF]);
 export const isStaff = (user) => STAFF_ROLES.has(user?.roleName);
 
 // ═══════════════════════════════════════════════════════════════════════════

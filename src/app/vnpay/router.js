@@ -15,7 +15,7 @@ import { idParamSchema } from '../deposits/validator.js';
 
 const router = Router();
 
-const STAFF = [Roles.ADMIN, Roles.SALES_STAFF];
+const STAFF = [Roles.MANAGER, Roles.SALES_STAFF];
 
 // KAN-99: throttle VNPay URL generation per user (5/min). Sandbox regenerates the
 // URL quickly on each retry, but anything higher than 5/min is abuse.

@@ -44,7 +44,7 @@ export const BusinessRules = Object.freeze({
     id: 'GBR-03',
     title: 'Admin-Only User Provisioning',
     description:
-      'Only accounts with the ADMIN role may create, deactivate, reactivate, ' +
+      'Only accounts with the MANAGER role may create, deactivate, reactivate, ' +
       'or change the role of internal staff accounts. Self-deactivation is prohibited.',
     layer: 'Service – userService.js | Middleware – roleMiddleware.js',
     messages: ['MSG05', 'MSG16'],
@@ -90,7 +90,7 @@ export const BusinessRules = Object.freeze({
     title: 'Self-Profile Read / Own Password Change Only',
     description:
       'A staff member may only read their own profile and change their own ' +
-      'password. Reading or modifying another user\'s account requires ADMIN role.',
+      'password. Reading or modifying another user\'s account requires MANAGER role.',
     layer: 'Controller – authController.js | Service – authService.js',
     messages: ['MSG05'],
   },

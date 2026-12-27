@@ -1,6 +1,6 @@
 /**
  * @file appointments/controller.js
- * @description Staff test-drive appointment controller (ADMIN / SALES_STAFF).
+ * @description Staff test-drive appointment controller (MANAGER / SALES_STAFF).
  * Contains ZERO business logic; delegates to appointmentStaffService.
  *
  * Routes handled (/api/v1/appointments):

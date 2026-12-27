@@ -17,21 +17,21 @@ import {
 import { createInspectionController } from './controller.js';
 import { sendInspectionError } from '../../helpers/inspections/inspectionResponses.js';
 
-const inspector = requireRole(Roles.INSPECTOR);
+const inspector = requireRole(Roles.INSPECTOR_STAFF);
 // All staff may read certificate-level information (a salesperson must know
-// whether the car is CPO before selling it); only INSPECTOR/ADMIN may open the
+// whether the car is CPO before selling it); only INSPECTOR_STAFF/MANAGER may open the
 // raw record with the full checklist answers.
 const read = [requireRole(...StaffRoles), requirePermission(Permissions.INSPECTION_READ)];
-const readInspection = [requireRole(Roles.INSPECTOR, Roles.ADMIN), requirePermission(Permissions.INSPECTION_READ)];
+const readInspection = [requireRole(Roles.INSPECTOR_STAFF, Roles.MANAGER), requirePermission(Permissions.INSPECTION_READ)];
 const write = [inspector, requirePermission(Permissions.INSPECTION_WRITE)];
 const submit = [inspector, requirePermission(Permissions.INSPECTION_SUBMIT)];
 const submitTemplate = [...write, requirePermission(Permissions.INSPECTION_SUBMIT)];
 const admin = [requireAdmin, requirePermission(Permissions.INSPECTION_ADMIN)];
 // Separation of duties: once a car is certified, putting it on the floor is a
-// commercial decision owned by SALES_STAFF (or ADMIN) through car:status_change.
+// commercial decision owned by SALES_STAFF (or MANAGER) through car:status_change.
 // The inspector's responsibility ends when the record is submitted.
 const approveForSale = [
-  requireRole(Roles.SALES_STAFF, Roles.ADMIN),
+  requireRole(Roles.SALES_STAFF, Roles.MANAGER),
   requirePermission(Permissions.CAR_STATUS_CHANGE),
 ];
 

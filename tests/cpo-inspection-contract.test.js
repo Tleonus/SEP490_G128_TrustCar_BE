@@ -29,8 +29,8 @@ h.InspectionRecord.findOne.mockImplementation(({ $or, ...filter }, ...args) => {
 beforeEach(() => h.reset());
 
 test.each(['GASOLINE', 'ELECTRIC'])('publishes only the approved CPO result for a %s form', async (fuelType) => {
-  const inspector = await h.loginAs('INSPECTOR');
-  const admin = await h.loginAs('ADMIN');
+  const inspector = await h.loginAs('INSPECTOR_STAFF');
+  const admin = await h.loginAs('MANAGER');
   h.stored(inspector.id).fullName = 'Nguyễn Văn An';
   const templateUrl = `${inspections}/form-templates/${fuelType}`;
   const { body: { data: initial } } = await api().get(templateUrl).set('Authorization', admin.auth).expect(200);

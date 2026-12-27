@@ -86,7 +86,7 @@ beforeEach(async () => {
   h.reset();
   while (spies.length) spies.pop().mockRestore();
   spy(ActivityLog, 'log').mockResolvedValue(undefined);
-  const { id } = await h.createUser({ roleName: 'ADMIN' });
+  const { id } = await h.createUser({ roleName: 'MANAGER' });
   const user = await h.User.findById(id).select('+tokenVersion');
   adminToken = signAccessToken(user);
 });

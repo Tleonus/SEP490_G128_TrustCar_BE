@@ -14,8 +14,8 @@ const reject = (id, actor) => api().put(`${BASE}/${id}/reject`).set('Authorizati
 
 beforeEach(() => h.reset());
 
-test('INSPECTOR can create, read and submit, and receives 403 on admin routes', async () => {
-  const inspector = await h.loginAs('INSPECTOR');
+test('INSPECTOR_STAFF can create, read and submit, and receives 403 on admin routes', async () => {
+  const inspector = await h.loginAs('INSPECTOR_STAFF');
   const carId = h.createCar({ fuelType: 'ELECTRIC' });
   const { body } = await create(carId, inspector).expect(201);
   const id = body.data._id;
@@ -26,16 +26,16 @@ test('INSPECTOR can create, read and submit, and receives 403 on admin routes', 
   await reject(id, inspector).expect(403);
   await api().post(`${BASE}/${id}/approve`).set('Authorization', inspector.auth).expect(404);
   // Separation of duties: the inspector's job ends at submit — putting the car
-  // on the floor is SALES_STAFF's call, so the route is closed to INSPECTOR.
+  // on the floor is SALES_STAFF's call, so the route is closed to INSPECTOR_STAFF.
   await api().put(`${BASE}/cars/${carId}/approve-sale`).set('Authorization', inspector.auth).expect(403);
 });
 
-test.each(['fallback', 'populated'])('SALES_STAFF plus INSPECTOR inherits write via %s roles', async (source) => {
-  const actor = await h.loginAs('SALES_STAFF', ['SALES_STAFF', 'INSPECTOR']);
+test.each(['fallback', 'populated'])('SALES_STAFF plus INSPECTOR_STAFF inherits write via %s roles', async (source) => {
+  const actor = await h.loginAs('SALES_STAFF', ['SALES_STAFF', 'INSPECTOR_STAFF']);
   if (source === 'populated') {
     h.setPopulatedRoles(actor.id, {
       SALES_STAFF: ROLE_PERMISSIONS[Roles.SALES_STAFF],
-      INSPECTOR: ROLE_PERMISSIONS[Roles.INSPECTOR],
+      INSPECTOR_STAFF: ROLE_PERMISSIONS[Roles.INSPECTOR_STAFF],
     });
   }
   const { body } = await create(h.createCar(), actor).expect(201);
@@ -49,7 +49,7 @@ test.each(['fallback', 'populated'])('SALES_STAFF plus INSPECTOR inherits write 
 
 test('populated permissions govern Sales Staff and do not fall back to the default matrix', async () => {
   const sales = await h.loginAs('SALES_STAFF');
-  const inspector = await h.loginAs('INSPECTOR');
+  const inspector = await h.loginAs('INSPECTOR_STAFF');
   const { body } = await create(h.createCar(), inspector).expect(201);
   const id = body.data._id;
   h.fillDraft(id);
@@ -66,24 +66,24 @@ test('populated permissions govern Sales Staff and do not fall back to the defau
   expect(h.record(id).status).toBe('DRAFT');
 });
 
-test('requires both the ADMIN role and inspection administration permission', async () => {
-  const inspector = await h.loginAs('INSPECTOR');
-  const admin = await h.loginAs('SALES_STAFF', ['SALES_STAFF', 'ADMIN']);
+test('requires both the MANAGER role and inspection administration permission', async () => {
+  const inspector = await h.loginAs('INSPECTOR_STAFF');
+  const admin = await h.loginAs('SALES_STAFF', ['SALES_STAFF', 'MANAGER']);
   const { body } = await create(h.createCar(), inspector).expect(201);
   const id = body.data._id;
   h.fillDraft(id);
   Object.assign(h.record(id), { status: 'PENDING_APPROVAL', submittedBy: inspector.id, submittedAt: new Date() });
-  h.setPopulatedRoles(inspector.id, { INSPECTOR: [read, manage] });
+  h.setPopulatedRoles(inspector.id, { INSPECTOR_STAFF: [read, manage] });
   await reject(id, inspector).expect(403);
-  h.setPopulatedRoles(admin.id, { SALES_STAFF: [read], ADMIN: [] });
+  h.setPopulatedRoles(admin.id, { SALES_STAFF: [read], MANAGER: [] });
   await reject(id, admin).expect(403);
-  h.setPopulatedRoles(admin.id, { SALES_STAFF: [read], ADMIN: [manage] });
+  h.setPopulatedRoles(admin.id, { SALES_STAFF: [read], MANAGER: [manage] });
   await reject(id, admin).expect(200);
   expect(h.record(id).status).toBe('DRAFT');
 });
 
 test('the previous direct template update is no longer available to Admin', async () => {
-  const admin = await h.loginAs('ADMIN');
+  const admin = await h.loginAs('MANAGER');
   const sales = await h.loginAs('SALES_STAFF');
   const url = `${BASE}/form-templates/ELECTRIC`;
   await api().get(url).set('Authorization', sales.auth).expect(403);

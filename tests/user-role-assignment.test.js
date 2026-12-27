@@ -26,7 +26,7 @@ beforeEach(() => h.reset());
 let admin;
 
 beforeEach(async () => {
-  admin = await h.createUser({ roleName: 'ADMIN', email: 'admin@trustcar.vn' });
+  admin = await h.createUser({ roleName: 'MANAGER', email: 'admin@trustcar.vn' });
 });
 
 test('assigns a new role and records who held which role before', async () => {
@@ -35,17 +35,17 @@ test('assigns a new role and records who held which role before', async () => {
   const updated = await updateUser({
     userId: staff.id,
     updates: {},
-    newRoleName: 'ADMIN',
+    newRoleName: 'MANAGER',
     updatedByUserId: admin.id,
     ipAddress: admin.ipAddress,
   });
 
-  expect(updated.roleName).toBe('ADMIN');
-  expect(String(updated.role)).toBe(String(h.roleIds.ADMIN));
+  expect(updated.roleName).toBe('MANAGER');
+  expect(String(updated.role)).toBe(String(h.roleIds.MANAGER));
 
   const audit = h.logs.find((entry) => entry.targetId && String(entry.targetId) === staff.id);
   expect(audit.changes.before.roleName).toBe('SALES_STAFF');
-  expect(audit.changes.after.roleName).toBe('ADMIN');
+  expect(audit.changes.after.roleName).toBe('MANAGER');
 });
 
 test('an unchanged role leaves existing sessions valid', async () => {
@@ -61,7 +61,7 @@ test('assigning a role revokes sessions issued under the old role', async () => 
   const staff = await h.createUser({ roleName: 'SALES_STAFF', email: 'sales2@trustcar.vn' });
   const { accessToken } = await signIn('sales2@trustcar.vn');
 
-  await updateUser({ userId: staff.id, updates: {}, newRoleName: 'ADMIN', updatedByUserId: admin.id });
+  await updateUser({ userId: staff.id, updates: {}, newRoleName: 'MANAGER', updatedByUserId: admin.id });
 
   expect(await sessionStillValid(accessToken, staff.id)).toBe(false);
 });
@@ -76,11 +76,11 @@ test('a customer account cannot be promoted to staff', async () => {
   expect(h.users.get(customer.id).roleName).toBe('CUSTOMER');
 });
 
-test('an unknown role is rejected and changes nothing', async () => {
+test.each(['ADMIN', 'INSPECTOR', 'GUEST'])('role %s, which no longer exists, is rejected and changes nothing', async (newRoleName) => {
   const staff = await h.createUser({ roleName: 'SALES_STAFF' });
 
   await expect(updateUser({
-    userId: staff.id, updates: {}, newRoleName: 'MANAGER', updatedByUserId: admin.id,
+    userId: staff.id, updates: {}, newRoleName, updatedByUserId: admin.id,
   })).rejects.toMatchObject({ code: 'ROLE_NOT_FOUND' });
 
   expect(h.users.get(staff.id).roleName).toBe('SALES_STAFF');

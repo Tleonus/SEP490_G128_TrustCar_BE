@@ -70,7 +70,7 @@ describe('authentication and authorisation (REQ-001, 002; AC-22)', () => {
     expect(fakes.calls).toHaveLength(0);
   });
 
-  test.each(['ADMIN', 'SALES_STAFF'])('%s on the customer API → 403 ROLE_INSUFFICIENT', async (roleName) => {
+  test.each(['MANAGER', 'SALES_STAFF'])('%s on the customer API → 403 ROLE_INSUFFICIENT', async (roleName) => {
     const token = await tokenFor({ roleName });
     for (const [method, url] of CUSTOMER_ENDPOINTS) {
       const res = await send(method, url, token);
@@ -86,7 +86,7 @@ describe('authentication and authorisation (REQ-001, 002; AC-22)', () => {
     expect(fakes.calls).toHaveLength(0);
   });
 
-  // The INSPECTOR role no longer exists on develop (Roles = ADMIN, SALES_STAFF, CUSTOMER).
+  // The INSPECTOR_STAFF role no longer exists on develop (Roles = MANAGER, SALES_STAFF, CUSTOMER).
   test.each(['CUSTOMER'])('%s on the staff API → 403 and no appointment query', async () => {
     const token = await customerToken();
     for (const [method, url] of STAFF_ENDPOINTS) {
@@ -139,12 +139,12 @@ describe('end-to-end flow', () => {
     expect((await send('get', '/customer/appointments', theirs)).body.data).toHaveLength(0);
   });
 
-  test('ADMIN can handle visits too; cancelling needs a reason', async () => {
+  test('MANAGER can handle visits too; cancelling needs a reason', async () => {
     const car = fakes.addCar();
     const owner = await customerToken();
     const created = await send('post', '/customer/appointments', owner, { carIds: [String(car._id)], scheduledAt: slotAt(3) });
     const id = created.body.data.visit.visitId;
-    const admin = await tokenFor({ roleName: 'ADMIN' });
+    const admin = await tokenFor({ roleName: 'MANAGER' });
     expect((await send('patch', `/appointments/${id}/status`, admin, { status: 'CANCELLED' })).status).toBe(422);
     const res = await send('patch', `/appointments/${id}/status`, admin, { status: 'CANCELLED', reasonCode: 'SHOWROOM_BUSY', reason: 'Hết xe' });
     expect(res.body.data.visit).toMatchObject({

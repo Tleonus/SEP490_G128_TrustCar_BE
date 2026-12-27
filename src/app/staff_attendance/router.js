@@ -1,7 +1,7 @@
 /**
  * @file staff_attendance/router.js
- * @description Staff attendance routes (/api/v1/staff-attendance). Reading and marking: ADMIN,
- * or a staff account an ADMIN allowed (`canTakeAttendance`). Granting that permission: ADMIN.
+ * @description Staff attendance routes (/api/v1/staff-attendance). Reading and marking: MANAGER,
+ * or a staff account a MANAGER allowed (`canTakeAttendance`). Granting that permission: MANAGER.
  */
 
 import { Router } from 'express';
@@ -22,9 +22,9 @@ import {
   keeperBody,
 } from './validator.js';
 
-/** ADMIN, or a staff account allowed to take attendance. */
+/** MANAGER, or a staff account allowed to take attendance. */
 const requireAttendanceAccess = (req, _res, next) => {
-  const isAdmin = (req.userRoleNames ?? []).includes(Roles.ADMIN);
+  const isAdmin = (req.userRoleNames ?? []).includes(Roles.MANAGER);
   if (canTakeAttendance({ isAdmin, user: req.user })) return next();
   return next(new AppError(MSG.MSG94.message, MSG.MSG94.httpStatus, MSG.MSG94.code));
 };
@@ -35,8 +35,8 @@ router.use(verifyToken);
 /** @route GET /staff-attendance?date=YYYY-MM-DD */
 router.get('/', requireAttendanceAccess, validateQueryStrict(dayQuery), controller.getDay);
 
-/** @route PATCH /staff-attendance/keepers/:staffId  { enabled } — ADMIN (before /:date/:staffId) */
-router.patch('/keepers/:staffId', requireRole(Roles.ADMIN), validateParams(keeperParams), validateBodyStrict(keeperBody), controller.keeper);
+/** @route PATCH /staff-attendance/keepers/:staffId  { enabled } — MANAGER (before /:date/:staffId) */
+router.patch('/keepers/:staffId', requireRole(Roles.MANAGER), validateParams(keeperParams), validateBodyStrict(keeperBody), controller.keeper);
 
 /** @route PUT /staff-attendance/:date/:staffId  { present } */
 router.put('/:date/:staffId', requireAttendanceAccess, validateParams(markParams), validateBodyStrict(markBody), controller.mark);
