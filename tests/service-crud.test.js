@@ -7,10 +7,10 @@
 
 import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
-import ShowroomService from '../src/models/showroom-service.model.js';
+import ShowroomService from '../src/app/showroom_services/model.js';
 import {
   createService, updateService, deactivateService, listPublicServices, getAdminService,
-} from '../src/services/showroomServiceService.js';
+} from '../src/app/showroom_services/service.js';
 
 const id = () => new mongoose.Types.ObjectId();
 const lean = (value) => ({ lean: async () => value });

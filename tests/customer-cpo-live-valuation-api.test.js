@@ -1,12 +1,12 @@
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, jest, test } from '@jest/globals';
-import { createCustomerValuationRouter, createValuationUploadMiddleware } from '../src/interface/customer-cpo/valuationRouter.js';
-import { createCustomerValuationApplication } from '../src/routes/customerValuationRoutes.js';
-import { PreliminaryAssessmentResult } from '../src/domain/customer-cpo/assessmentScore.js';
-import { InspectionResult } from '../src/domain/inspection/criteria.js';
-import { ValuationPriceKind } from '../src/domain/customer-cpo/valuationPricing.js';
-import { CONDITION_FACTOR } from '../src/domain/customer-cpo/conditionPricing.js';
+import { createCustomerValuationRouter, createValuationUploadMiddleware } from '../src/app/customer_valuations/router.js';
+import { createCustomerValuationApplication } from '../src/app/customer_valuations/service.js';
+import { PreliminaryAssessmentResult } from '../src/helpers/customer_cpo/domain/assessmentScore.js';
+import { InspectionResult } from '../src/helpers/inspections/domain/criteria.js';
+import { ValuationPriceKind } from '../src/helpers/customer_cpo/domain/valuationPricing.js';
+import { CONDITION_FACTOR } from '../src/helpers/customer_cpo/domain/conditionPricing.js';
 
 const actor = { id: 'user-1', customerId: 'customer-1' };
 const assessmentId = 'assessment-1';

@@ -75,7 +75,7 @@ describe('User unique customer phone', () => {
 
 describe('ActivityLog', () => {
   test('ActivityLog.log writes to the in-memory list', async () => {
-    const { default: ActivityLog } = await import('../src/models/ActivityLog.js');
+    const { default: ActivityLog } = await import('../src/app/activity_logs/model.js');
     await ActivityLog.log({ eventType: 'X', summary: 'y' });
     expect(h.logs).toHaveLength(1);
   });
@@ -84,7 +84,7 @@ describe('ActivityLog', () => {
 describe('new activity event types (T004)', () => {
   test('ActivityEventType has PROFILE_UPDATED and SETTINGS_UPDATED, and ActivityLog accepts them', async () => {
     const { ActivityEventType } = await import('../src/constants/appConstants.js');
-    const { default: ActivityLog } = await import('../src/models/ActivityLog.js');
+    const { default: ActivityLog } = await import('../src/app/activity_logs/model.js');
     expect(Object.values(ActivityEventType)).toEqual(expect.arrayContaining(['PROFILE_UPDATED', 'SETTINGS_UPDATED']));
     for (const eventType of ['PROFILE_UPDATED', 'SETTINGS_UPDATED']) {
       const error = new ActivityLog({ eventType, targetModel: 'User', summary: 's' }).validateSync();

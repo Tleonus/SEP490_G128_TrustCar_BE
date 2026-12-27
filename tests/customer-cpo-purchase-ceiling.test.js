@@ -1,5 +1,5 @@
 import { describe, expect, test } from '@jest/globals';
-import { calculatePurchaseCeiling } from '../src/domain/customer-cpo/purchaseCeiling.js';
+import { calculatePurchaseCeiling } from '../src/helpers/customer_cpo/domain/purchaseCeiling.js';
 
 const input = Object.freeze({
   resalePriceVnd: 500000000,

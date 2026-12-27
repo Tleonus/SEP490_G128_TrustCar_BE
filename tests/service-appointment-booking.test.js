@@ -10,7 +10,7 @@ import mongoose from 'mongoose';
 import { setupAppointmentFakes } from './helpers/fakeAppointmentModels.js';
 import {
   createServiceAppointment, cancelMyServiceAppointment, listServiceSlots, listMyServiceAppointments,
-} from '../src/services/serviceAppointmentService.js';
+} from '../src/app/service_appointments/service.js';
 
 const fakes = await setupAppointmentFakes();
 

@@ -1,6 +1,6 @@
 import { describe, expect, jest, test } from '@jest/globals';
-import { QuestionType } from '../src/domain/inspection/formDefinition.js';
-import { createSaveAssessmentDraft } from '../src/usecase/customer-cpo/saveAssessmentDraft.js';
+import { QuestionType } from '../src/helpers/inspections/domain/formDefinition.js';
+import { createSaveAssessmentDraft } from '../src/helpers/customer_cpo/usecases/saveAssessmentDraft.js';
 
 const actor = { id: 'user-1', customerId: 'customer-1' };
 const template = {

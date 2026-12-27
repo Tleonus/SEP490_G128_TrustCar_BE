@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { BlogCategory } from './BlogPost.js';
+import { BlogCategory } from '../app/blog/model.js';
 
 const { Schema } = mongoose;
 

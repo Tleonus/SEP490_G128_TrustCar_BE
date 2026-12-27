@@ -3,7 +3,7 @@
  * @description KAN-98 — vehicle history PDF renderer.
  */
 
-import { renderVehicleHistoryPdf } from '../src/services/vehicleHistoryPdf.js';
+import { renderVehicleHistoryPdf } from '../src/helpers/vehicle_history/vehicleHistoryPdf.js';
 
 const HASH = 'a'.repeat(24);
 

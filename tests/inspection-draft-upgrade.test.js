@@ -1,13 +1,13 @@
 import { expect, test } from '@jest/globals';
 import { FuelType, InspectionStatus } from '../src/constants/appConstants.js';
 import { getChecklist } from '../src/config/inspectionChecklist.js';
-import { CPO_CRITERIA, InspectionResult } from '../src/domain/inspection/criteria.js';
-import { collectDefinitionIssues, QuestionType } from '../src/domain/inspection/formDefinition.js';
+import { CPO_CRITERIA, InspectionResult } from '../src/helpers/inspections/domain/criteria.js';
+import { collectDefinitionIssues, QuestionType } from '../src/helpers/inspections/domain/formDefinition.js';
 import {
   createElectricInitialForm, createGasolineInitialForm, legacyQuestionId,
-} from '../src/infra/inspection/initialFormDefinitions.js';
-import { previewInspectionDraftUpgrade } from '../src/infra/inspection/inspectionDraftUpgrade.js';
-import InspectionRecord from '../src/models/InspectionRecord.js';
+} from '../src/helpers/inspections/initialFormDefinitions.js';
+import { previewInspectionDraftUpgrade } from '../src/helpers/inspections/inspectionDraftUpgrade.js';
+import InspectionRecord from '../src/app/inspections/model.js';
 
 const carId = '000000000000000000000001';
 const inspectionId = '000000000000000000000002';

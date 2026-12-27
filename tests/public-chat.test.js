@@ -51,7 +51,7 @@ const conversationStore = [];
 const messageStore = [];
 const enquiryCalls = [];
 
-jest.unstable_mockModule('../src/models/Car.js', () => ({
+jest.unstable_mockModule('../src/app/cars/model.js', () => ({
   default: {
     findOne: jest.fn((filter) => ({
       lean: async () => {
@@ -84,7 +84,7 @@ jest.unstable_mockModule('../src/models/Car.js', () => ({
   },
 }));
 
-jest.unstable_mockModule('../src/models/chat-conversation.model.js', () => ({
+jest.unstable_mockModule('../src/app/chat/model.js', () => ({
   default: {
     findOneAndUpdate: jest.fn((filter, update) => ({
       lean: async () => {
@@ -110,7 +110,7 @@ jest.unstable_mockModule('../src/models/chat-message.model.js', () => ({
   },
 }));
 
-jest.unstable_mockModule('../src/services/baseSettingsService.js', () => ({
+jest.unstable_mockModule('../src/app/base_settings/service.js', () => ({
   getBaseSettings: jest.fn(async () => ({
     contact: {
       showroomName: 'Showroom TrustCar',
@@ -130,7 +130,7 @@ jest.unstable_mockModule('../src/services/baseSettingsService.js', () => ({
   })),
 }));
 
-jest.unstable_mockModule('../src/services/loanSettingsService.js', () => ({
+jest.unstable_mockModule('../src/app/loan_settings/service.js', () => ({
   getLoanSettings: jest.fn(async () => ({
     preferredRateAnnual: 8.5,
     floatingRateAnnual: 10.5,
@@ -140,7 +140,7 @@ jest.unstable_mockModule('../src/services/loanSettingsService.js', () => ({
   })),
 }));
 
-jest.unstable_mockModule('../src/services/leadService.js', () => ({
+jest.unstable_mockModule('../src/app/leads/service.js', () => ({
   createPublicEnquiry: jest.fn(async (payload) => {
     enquiryCalls.push(payload);
     return {
@@ -157,9 +157,9 @@ const {
   analyzeConversationTurn,
   computeLoanEstimate,
   processPublicChatMessage,
-} = await import('../src/services/chatService.js');
+} = await import('../src/app/chat/service.js');
 
-const { sendChatMessageSchema } = await import('../src/routes/publicChatRoutes.js');
+const { sendChatMessageSchema } = await import('../src/app/chat/validator.js');
 
 beforeEach(() => {
   conversationStore.length = 0;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from '@jest/globals';
-import { calculateCustomerPurchaseRange } from '../src/domain/customer-cpo/purchaseQuote.js';
+import { calculateCustomerPurchaseRange } from '../src/helpers/customer_cpo/domain/purchaseQuote.js';
 
 const pricing = {
   range: { minVnd: 790_000_000, maxVnd: 820_000_000 },

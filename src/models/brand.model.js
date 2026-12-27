@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { RecordStatus } from './extendedEnums.js';
+import { RecordStatus } from '../constants/extendedEnums.js';
 
 const BrandSchema = new mongoose.Schema(
   {

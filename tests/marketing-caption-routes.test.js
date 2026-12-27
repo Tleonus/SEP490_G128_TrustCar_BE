@@ -15,7 +15,7 @@ const h = await setupAuthHarness();
 const carId = '65f000000000000000000042';
 const generate = captionServiceMock.generateCaptions;
 
-const { default: marketingRoutes } = await import('../src/routes/marketingRoutes.js');
+const { default: marketingRoutes } = await import('../src/app/marketing_captions/router.js');
 const { errorHandler, notFoundHandler } = await import('../src/middlewares/errorMiddleware.js');
 const { signAccessToken } = await import('../src/utils/authTokens.js');
 

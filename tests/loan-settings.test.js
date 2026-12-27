@@ -10,11 +10,11 @@
  */
 
 import { jest } from '@jest/globals';
-import SystemSetting from '../src/models/system-setting.model.js';
+import SystemSetting from '../src/app/base_settings/model.js';
 import {
   LOAN_SETTINGS_KEY, LOAN_SETTINGS_GROUP, getDefaultLoanSettings, toPublicLoanSettings,
 } from '../src/config/loanSettings.js';
-import { getLoanSettings, updateLoanSettings } from '../src/services/loanSettingsService.js';
+import { getLoanSettings, updateLoanSettings } from '../src/app/loan_settings/service.js';
 
 const lean = (value) => ({ lean: async () => value });
 const UPDATED_AT = new Date('2026-11-27T03:00:00.000Z');

@@ -18,10 +18,10 @@ const h = await setupAuthHarness();
 const api = () => request(h.app);
 const as = (token) => ({ Authorization: `Bearer ${token}` });
 
-const { updateUserRoles } = await import('../src/services/userService.js');
-const { login } = await import('../src/services/authService.js');
+const { updateUserRoles } = await import('../src/app/users/service.js');
+const { login } = await import('../src/app/auth/service.js');
 const { verifyTokenOfType, isTokenCurrent } = await import('../src/utils/authTokens.js');
-const { default: User } = await import('../src/models/User.js');
+const { default: User } = await import('../src/app/users/model.js');
 const { Roles, ROLE_PERMISSIONS, Permissions } = await import('../src/constants/appConstants.js');
 const { default: Role } = await import('../src/models/Role.js');
 

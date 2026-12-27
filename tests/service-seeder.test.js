@@ -5,7 +5,7 @@
  */
 
 import { jest } from '@jest/globals';
-import ShowroomService from '../src/models/showroom-service.model.js';
+import ShowroomService from '../src/app/showroom_services/model.js';
 import { seedShowroomServices } from '../src/seeders/showroomServiceSeeder.js';
 
 const EXPECTED_CODES = [

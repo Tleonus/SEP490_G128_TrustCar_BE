@@ -9,8 +9,8 @@
 import {
   groupIntoVisits, deriveVisitStatus, visitCodeOf, cancellationOf, isLateCancellation, canTransition,
   rescheduleBlock, canSelfReschedule, needsReminderCall, needsOutcome, customerExtras, visitContaining,
-} from '../src/services/appointmentVisitRules.js';
-import { toCustomerVisit, toStaffVisit } from '../src/services/appointmentVisitMapper.js';
+} from '../src/helpers/appointments/appointmentVisitRules.js';
+import { toCustomerVisit, toStaffVisit } from '../src/helpers/appointments/appointmentVisitMapper.js';
 
 const T = (iso) => new Date(iso);
 const SLOT = T('2026-11-10T03:00:00Z');

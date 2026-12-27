@@ -11,8 +11,8 @@
 
 import { jest } from '@jest/globals';
 import { setupVnpayFakes } from './helpers/fakeVnpayIpnModels.js';
-import { handleVnpayIpn } from '../src/services/vnpayIpnService.js';
-import { signParams } from '../src/services/vnpayService.js';
+import { handleVnpayIpn } from '../src/app/vnpay/service.js';
+import { signParams } from '../src/helpers/vnpay/vnpayService.js';
 import {
   DepositStatus,
   DepositPaymentStatus,

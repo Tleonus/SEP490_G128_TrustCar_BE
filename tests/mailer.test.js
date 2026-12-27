@@ -20,7 +20,7 @@ jest.unstable_mockModule('mailersend', () => ({
 }));
 
 // Recording goes through mongoose; the mailer tests only care about transport errors.
-jest.unstable_mockModule('../src/services/emailLogService.js', () => ({
+jest.unstable_mockModule('../src/app/email_logs/service.js', () => ({
   recordEmailAttempt: jest.fn().mockResolvedValue(undefined),
 }));
 

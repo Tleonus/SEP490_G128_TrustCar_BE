@@ -1,7 +1,7 @@
 import { expect, jest, test } from '@jest/globals';
 import { CarStatus, InspectionSource, InspectionStatus } from '../src/constants/appConstants.js';
-import { CPO_CRITERIA } from '../src/domain/inspection/criteria.js';
-import { createGetInspectionReport } from '../src/usecase/inspection-report/getInspectionReport.js';
+import { CPO_CRITERIA } from '../src/helpers/inspections/domain/criteria.js';
+import { createGetInspectionReport } from '../src/helpers/inspection_reports/getInspectionReport.js';
 
 const carId = 'abcdef000000000000000001';
 const inspectorId = 'abcdef000000000000000002';

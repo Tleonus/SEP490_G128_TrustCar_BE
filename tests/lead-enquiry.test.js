@@ -19,8 +19,8 @@ const h = await setupAuthHarness();
 // jest.unstable_mockModule paths to this file instead of tests/helpers.
 const { jest } = await import('@jest/globals');
 
-const { default: Lead }   = await import('../src/models/Lead.js');
-const { default: Car }    = await import('../src/models/Car.js');
+const { default: Lead }   = await import('../src/app/leads/model.js');
+const { default: Car }    = await import('../src/app/cars/model.js');
 const { signAccessToken } = await import('../src/utils/authTokens.js');
 
 const URL = '/api/v1/leads';

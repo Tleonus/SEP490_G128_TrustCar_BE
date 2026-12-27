@@ -1,7 +1,7 @@
 import { expect, jest, test } from '@jest/globals';
 import { ActivityEventType, CarStatus, InspectionStatus, Permissions, Roles } from '../src/constants/appConstants.js';
-import { CPO_CRITERIA } from '../src/domain/inspection/criteria.js';
-import { createQuickInspection } from '../src/usecase/inspection/quickInspection.js';
+import { CPO_CRITERIA } from '../src/helpers/inspections/domain/criteria.js';
+import { createQuickInspection } from '../src/helpers/inspections/usecases/quickInspection.js';
 
 const carId = 'abcdef000000000000000001';
 const recordId = 'abcdef000000000000000002';

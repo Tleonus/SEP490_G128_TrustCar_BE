@@ -25,7 +25,7 @@
 import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
 import { setupAuthHarness } from './fakeAuthModels.js';
-import { CPO_CRITERIA, InspectionResult } from '../../src/domain/inspection/criteria.js';
+import { CPO_CRITERIA, InspectionResult } from '../../src/helpers/inspections/domain/criteria.js';
 
 process.env.CLOUDINARY_CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME || 'trustcar-test';
 process.env.CLOUDINARY_API_KEY    = process.env.CLOUDINARY_API_KEY || 'test-key';
@@ -94,14 +94,14 @@ const fakeQuery = (Model, resolver) => {
  */
 export const setupInspectionHarness = async () => {
   const auth = await setupAuthHarness();
-  const { default: Car } = await import('../../src/models/Car.js');
-  const { default: InspectionRecord } = await import('../../src/models/InspectionRecord.js');
-  const { default: ActivityLog } = await import('../../src/models/ActivityLog.js');
-  const { default: User } = await import('../../src/models/User.js');
+  const { default: Car } = await import('../../src/app/cars/model.js');
+  const { default: InspectionRecord } = await import('../../src/app/inspections/model.js');
+  const { default: ActivityLog } = await import('../../src/app/activity_logs/model.js');
+  const { default: User } = await import('../../src/app/users/model.js');
   const { signAccessToken } = await import('../../src/utils/authTokens.js');
   const { FormTemplateHead, FormTemplateRevision, FormTemplateAudit, FormTemplateProposal } =
-    await import('../../src/infra/inspection/formTemplateModel.js');
-  const { default: CriterionResult } = await import('../../src/infra/inspection/inspectionResultModel.js');
+    await import('../../src/models/formTemplateModel.js');
+  const { default: CriterionResult } = await import('../../src/models/inspectionResultModel.js');
 
   const cars = new Map();
   const records = new Map();

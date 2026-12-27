@@ -7,8 +7,8 @@
  */
 
 import { setupAppointmentFakes } from './helpers/fakeAppointmentModels.js';
-import { countReschedules, rescheduleCountsOf } from '../src/services/appointmentRescheduleChain.js';
-import { groupIntoVisits } from '../src/services/appointmentVisitRules.js';
+import { countReschedules, rescheduleCountsOf } from '../src/helpers/appointments/appointmentRescheduleChain.js';
+import { groupIntoVisits } from '../src/helpers/appointments/appointmentVisitRules.js';
 
 const fakes = await setupAppointmentFakes();
 beforeEach(() => fakes.reset());

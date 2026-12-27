@@ -1,5 +1,5 @@
 import { describe, expect, jest, test } from '@jest/globals';
-import { createSubmitSellRequest } from '../src/usecase/customer-cpo/submitSellRequest.js';
+import { createSubmitSellRequest } from '../src/helpers/customer_cpo/usecases/submitSellRequest.js';
 
 const actor = { id: 'user-1', customerId: 'customer-1' };
 const command = {

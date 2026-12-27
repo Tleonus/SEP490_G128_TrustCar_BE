@@ -5,7 +5,7 @@
  * [[trustcar-integration-gaps]] để nhớ sai lầm cũ).
  */
 
-import { runLeadScoring } from '../services/leadScoringService.js';
+import { runLeadScoring } from '../helpers/leads/leadScoringService.js';
 import { DEFAULT_SCORING_INTERVAL_MS } from '../constants/leadScoringConstants.js';
 import logger from '../utils/logger.js';
 

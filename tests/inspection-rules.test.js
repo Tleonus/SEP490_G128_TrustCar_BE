@@ -5,7 +5,7 @@
  */
 
 import mongoose from 'mongoose';
-import InspectionRecord, { withLifecycleDefaults } from '../src/models/InspectionRecord.js';
+import InspectionRecord, { withLifecycleDefaults } from '../src/app/inspections/model.js';
 import {
   CHECKLIST_VERSION,
   OVERVIEW_POSITIONS,
@@ -130,11 +130,11 @@ describe('InspectionRecord schema', () => {
 import { v2 as cloudinary } from 'cloudinary';
 import {
   evaluateCPO, generateCpoCertificate, computeGroupResults, deriveCriteria,
-} from '../src/services/inspectionVerdict.js';
-import { collectSubmitViolations, listRecordImages } from '../src/services/inspectionSubmitRules.js';
+} from '../src/helpers/inspections/inspectionVerdict.js';
+import { collectSubmitViolations, listRecordImages } from '../src/helpers/inspections/inspectionSubmitRules.js';
 import {
   buildUploadSignature, inspectionFolder, isImageInFolder, isInspectionImageUrl, quickInspectionFolder,
-} from '../src/services/inspectionMediaService.js';
+} from '../src/helpers/inspections/inspectionMediaService.js';
 
 const CLOUD = 'trustcar-test';
 process.env.CLOUDINARY_CLOUD_NAME = CLOUD;

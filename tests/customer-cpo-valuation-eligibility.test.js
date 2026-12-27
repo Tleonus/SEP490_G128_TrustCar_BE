@@ -1,7 +1,7 @@
 import { describe, expect, jest, test } from '@jest/globals';
-import { PreliminaryAssessmentResult } from '../src/domain/customer-cpo/assessmentScore.js';
-import { QuestionType } from '../src/domain/inspection/formDefinition.js';
-import { createCheckValuationEligibility } from '../src/usecase/customer-cpo/checkValuationEligibility.js';
+import { PreliminaryAssessmentResult } from '../src/helpers/customer_cpo/domain/assessmentScore.js';
+import { QuestionType } from '../src/helpers/inspections/domain/formDefinition.js';
+import { createCheckValuationEligibility } from '../src/helpers/customer_cpo/usecases/checkValuationEligibility.js';
 
 const { ELIGIBLE, INELIGIBLE, NEEDS_INFORMATION } = PreliminaryAssessmentResult;
 const actor = { id: 'user-1', customerId: 'customer-1' };

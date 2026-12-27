@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { ConsentState } from './extendedEnums.js';
+import { ConsentState } from '../constants/extendedEnums.js';
 
 const { Schema } = mongoose;
 

@@ -17,11 +17,11 @@
 import 'dotenv/config';
 import mongoose from 'mongoose';
 import { pathToFileURL } from 'url';
-import Car from '../models/Car.js';
-import InspectionRecord from '../models/InspectionRecord.js';
-import User from '../models/User.js';
+import Car from '../app/cars/model.js';
+import InspectionRecord from '../app/inspections/model.js';
+import User from '../app/users/model.js';
 import { CarStatus, InspectionStatus, Roles } from '../constants/appConstants.js';
-import { generateCpoCertificate } from '../services/inspectionVerdict.js';
+import { generateCpoCertificate } from '../helpers/inspections/inspectionVerdict.js';
 
 const ELIGIBLE_STATUSES = [CarStatus.APPROVED_CPO, CarStatus.AVAILABLE];
 const ALL_CRITERIA_PASSED = {

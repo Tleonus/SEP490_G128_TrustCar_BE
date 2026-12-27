@@ -1,17 +1,17 @@
 /**
- * @file depositRepository.js
+ * @file repositories/depositRepository.js
  * @description KAN-22 – encapsulates every MongoDB query of the deposit module
  * (Deposit collection + the few conditional Car updates the hold flow needs).
  *
- * Car writes here never touch carService.js: they are conditional atomic updates that
+ * Car writes here never touch cars/service.js: they are conditional atomic updates that
  * follow the existing state machine (AVAILABLE → RESERVED → AVAILABLE | SOLD) and only
  * apply while the car is still held by the given deposit (same statusChangedAt stamp).
  */
 
-import Deposit from '../models/Deposit.js';
-import Car from '../models/Car.js';
+import Deposit from '../app/deposits/model.js';
+import Car from '../app/cars/model.js';
 import Customer from '../models/Customer.js';
-import ActivityLog from '../models/ActivityLog.js';
+import ActivityLog from '../app/activity_logs/model.js';
 import { CarStatus } from '../constants/appConstants.js';
 import { DepositStatus, ACTIVE_HOLD_STATUSES } from '../constants/depositConstants.js';
 
@@ -90,6 +90,8 @@ export const deleteUnreservedDeposit = (id) =>
 
 export const findDepositById = (id, session = null) => Deposit.findById(id, null, opts(session)).lean();
 
+export const findDepositByVnpayTxnRef = (txnRef) => Deposit.findOne({ vnpayTxnRef: txnRef }).lean();
+
 export const findActiveHoldByCar = (carId, session = null) =>
   Deposit.findOne({ carId, holdActive: true }, null, opts(session)).lean();
 
@@ -154,7 +156,7 @@ export const writeAuditSafe = (entry) => ActivityLog.log(entry);
 export default {
   PUBLIC_CAR_FIELDS, carKeyFilter, findCarByKey, findCarById, reserveCarIfAvailable, releaseCarIfHeldBy,
   sellCarIfHeldBy, findActiveCustomer, touchCustomer, findCustomersByIds, createDeposit, deleteUnreservedDeposit,
-  findDepositById, findActiveHoldByCar, countActiveHoldsByCustomer, transitionDeposit, revertDeposit,
+  findDepositById, findDepositByVnpayTxnRef, findActiveHoldByCar, countActiveHoldsByCustomer, transitionDeposit, revertDeposit,
   markCarReleased, findDueExpirations, findPendingReleases, findActiveHoldsOlderThan, listDeposits,
   writeAudit, writeAuditSafe,
 };

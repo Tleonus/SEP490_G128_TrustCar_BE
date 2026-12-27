@@ -18,11 +18,11 @@ import { setupAuthHarness } from './helpers/fakeAuthModels.js';
 const h = await setupAuthHarness();
 const { jest } = await import('@jest/globals');
 
-const { default: ChatConversation } = await import('../src/models/chat-conversation.model.js');
+const { default: ChatConversation } = await import('../src/app/chat/model.js');
 const { default: ChatMessage } = await import('../src/models/chat-message.model.js');
 const { default: Customer } = await import('../src/models/Customer.js');
-const { default: Lead } = await import('../src/models/Lead.js');
-const { default: Car } = await import('../src/models/Car.js');
+const { default: Lead } = await import('../src/app/leads/model.js');
+const { default: Car } = await import('../src/app/cars/model.js');
 const { signAccessToken } = await import('../src/utils/authTokens.js');
 const { initChatSocket, closeChatSocket } = await import('../src/realtime/chatSocket.js');
 

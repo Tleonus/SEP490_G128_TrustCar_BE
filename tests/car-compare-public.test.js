@@ -15,7 +15,7 @@ const h = await setupAuthHarness();
 // Loaded after the harness on purpose (see car-compare-access.test.js).
 const { jest } = await import('@jest/globals');
 const { signAccessToken } = await import('../src/utils/authTokens.js');
-const { default: Car } = await import('../src/models/Car.js');
+const { default: Car } = await import('../src/app/cars/model.js');
 
 const URL = '/api/v1/public/cars/compare';
 const oid = () => new mongoose.Types.ObjectId().toString();

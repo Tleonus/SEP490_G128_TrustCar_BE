@@ -6,8 +6,8 @@
 
 import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
-import Lead from '../src/models/Lead.js';
-import { listHotLeads } from '../src/services/leadService.js';
+import Lead from '../src/app/leads/model.js';
+import { listHotLeads } from '../src/app/leads/service.js';
 
 const oid = () => new mongoose.Types.ObjectId();
 

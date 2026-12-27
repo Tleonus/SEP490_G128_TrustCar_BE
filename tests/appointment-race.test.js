@@ -18,8 +18,8 @@
 import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
 import { setupAppointmentFakes } from './helpers/fakeAppointmentModels.js';
-import { createVisit } from '../src/services/appointmentBookingService.js';
-import { default as ActivityLog } from '../src/models/ActivityLog.js';
+import { createVisit } from '../src/helpers/appointments/appointmentBookingService.js';
+import { default as ActivityLog } from '../src/app/activity_logs/model.js';
 
 const fakes = await setupAppointmentFakes();
 const logSpy = jest.spyOn(ActivityLog, 'log').mockResolvedValue(undefined);

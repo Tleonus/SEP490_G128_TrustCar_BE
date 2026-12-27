@@ -1,9 +1,9 @@
 import { describe, expect, jest, test } from '@jest/globals';
-import { AssessmentVerification, PreliminaryAssessmentResult } from '../src/domain/customer-cpo/assessmentScore.js';
-import { InspectionResult } from '../src/domain/inspection/criteria.js';
-import { QuestionType } from '../src/domain/inspection/formDefinition.js';
-import { createSaveAssessmentDraft } from '../src/usecase/customer-cpo/saveAssessmentDraft.js';
-import { createSubmitAssessment } from '../src/usecase/customer-cpo/submitAssessment.js';
+import { AssessmentVerification, PreliminaryAssessmentResult } from '../src/helpers/customer_cpo/domain/assessmentScore.js';
+import { InspectionResult } from '../src/helpers/inspections/domain/criteria.js';
+import { QuestionType } from '../src/helpers/inspections/domain/formDefinition.js';
+import { createSaveAssessmentDraft } from '../src/helpers/customer_cpo/usecases/saveAssessmentDraft.js';
+import { createSubmitAssessment } from '../src/helpers/customer_cpo/usecases/submitAssessment.js';
 
 const actor = { id: 'user-1', customerId: 'customer-1' };
 const revision = { templateKey: 'GASOLINE', revision: 3 };

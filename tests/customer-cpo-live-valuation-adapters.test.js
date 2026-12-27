@@ -1,11 +1,11 @@
 import { describe, expect, jest, test } from '@jest/globals';
-import { ValuationPriceKind } from '../src/domain/customer-cpo/valuationPricing.js';
-import { createCloudinaryValuationMedia } from '../src/infra/customer-cpo/valuationEvidence.js';
-import { createInternalPriceRepository } from '../src/infra/customer-cpo/internalPriceRepository.js';
-import { createOllamaValuationAnalysis } from '../src/infra/customer-cpo/ollamaValuationAnalysis.js';
-import { createConfiguredGeminiValuationAnalysis } from '../src/infra/customer-cpo/geminiValuationAnalysis.js';
-import { createValuationPersistence } from '../src/infra/customer-cpo/valuationPersistence.js';
-import { createEstimateSalePrice } from '../src/usecase/customer-cpo/estimateSalePrice.js';
+import { ValuationPriceKind } from '../src/helpers/customer_cpo/domain/valuationPricing.js';
+import { createCloudinaryValuationMedia } from '../src/helpers/customer_cpo/valuationEvidence.js';
+import { createInternalPriceRepository } from '../src/repositories/customer_cpo/internalPriceRepository.js';
+import { createOllamaValuationAnalysis } from '../src/helpers/customer_cpo/ollamaValuationAnalysis.js';
+import { createConfiguredGeminiValuationAnalysis } from '../src/helpers/customer_cpo/geminiValuationAnalysis.js';
+import { createValuationPersistence } from '../src/repositories/customer_cpo/valuationPersistence.js';
+import { createEstimateSalePrice } from '../src/helpers/customer_cpo/usecases/estimateSalePrice.js';
 
 const { SHOWROOM_LISTING, COMPLETED_SALE, MARKET_ASKING } = ValuationPriceKind;
 const asOf = Date.parse('2026-11-30T08:00:00Z');

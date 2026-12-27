@@ -1,5 +1,5 @@
 import { describe, expect, jest, test } from '@jest/globals';
-import { createReefApiMarketPriceRepository } from '../src/infra/customer-cpo/reefApiMarketPriceRepository.js';
+import { createReefApiMarketPriceRepository } from '../src/helpers/customer_cpo/reefApiMarketPriceRepository.js';
 
 const asOf = Date.parse('2026-11-30T12:00:00Z');
 const vehicle = { make: 'Toyota', model: 'Camry', variant: '2.5Q', year: 2021, mileage: 46000 };

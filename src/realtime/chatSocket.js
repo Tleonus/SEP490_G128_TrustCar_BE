@@ -13,7 +13,7 @@
  */
 
 import { Server } from 'socket.io';
-import User from '../models/User.js';
+import User from '../app/users/model.js';
 import { TokenType, verifyTokenOfType, isTokenCurrent } from '../utils/authTokens.js';
 import { Roles } from '../constants/appConstants.js';
 

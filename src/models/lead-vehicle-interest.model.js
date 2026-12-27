@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { InterestType } from './extendedEnums.js';
+import { InterestType } from '../constants/extendedEnums.js';
 
 const { Schema } = mongoose;
 

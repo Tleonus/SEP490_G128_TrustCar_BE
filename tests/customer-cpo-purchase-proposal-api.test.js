@@ -2,10 +2,10 @@ import express from 'express';
 import request from 'supertest';
 import { describe, expect, jest, test } from '@jest/globals';
 import { Permissions, ROLE_PERMISSIONS, Roles } from '../src/constants/appConstants.js';
-import { PreliminaryAssessmentResult } from '../src/domain/customer-cpo/assessmentScore.js';
-import { createPurchaseProposalRouter } from '../src/interface/customer-cpo/purchaseProposalRouter.js';
-import { createCustomerPurchaseApplication } from '../src/routes/customerPurchaseRoutes.js';
-import apiRouter from '../src/routes/index.js';
+import { PreliminaryAssessmentResult } from '../src/helpers/customer_cpo/domain/assessmentScore.js';
+import { createPurchaseProposalRouter } from '../src/app/customer_purchases/router.js';
+import { createCustomerPurchaseApplication } from '../src/app/customer_purchases/service.js';
+import apiRouter from '../src/app/router.js';
 
 const path = '/api/v1/staff/customer-cpo/purchase-proposals';
 const input = {

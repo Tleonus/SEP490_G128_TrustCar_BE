@@ -12,10 +12,10 @@ import { setupAppointmentFakes } from './helpers/fakeAppointmentModels.js';
 import {
   findOpenAtSlot, findCustomerOpen, findOpenInRange, findVisitRowsByAnyId, loadVisitContext, findBookableCars,
   findOpenFuture, findUnsellableCars, findCustomerContact, findHiddenReschedules, searchCustomers,
-} from '../src/services/appointmentQueries.js';
-import { logAppointmentEvent, logRescheduled } from '../src/services/appointmentAudit.js';
-import { default as Appointment } from '../src/models/Appointment.js';
-import { default as ActivityLog } from '../src/models/ActivityLog.js';
+} from '../src/helpers/appointments/appointmentQueries.js';
+import { logAppointmentEvent, logRescheduled } from '../src/helpers/appointments/appointmentAudit.js';
+import { default as Appointment } from '../src/app/appointments/model.js';
+import { default as ActivityLog } from '../src/app/activity_logs/model.js';
 
 const fakes = await setupAppointmentFakes();
 beforeEach(() => fakes.reset());
