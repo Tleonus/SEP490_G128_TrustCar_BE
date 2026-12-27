@@ -9,8 +9,8 @@
  */
 
 import mongoose from 'mongoose';
-import Appointment from '../src/models/Appointment.js';
-import { HOLD_INDEXES, ensureHoldIndexes, dropHoldIndexes } from '../src/models/appointmentHoldIndexes.js';
+import Appointment from '../src/app/appointments/model.js';
+import { HOLD_INDEXES, ensureHoldIndexes, dropHoldIndexes } from '../src/helpers/appointments/appointmentHoldIndexes.js';
 
 const { ObjectId } = mongoose.Types;
 const validRow = () => ({

@@ -8,8 +8,8 @@
 
 import {
   encodeStaffReason, parseStaffReason, labelOf, isReasonCode, isSystemMarker, isForbiddenForUser,
-} from '../src/services/appointmentCancelReason.js';
-import { normalizeReason, normalizeStaffCancel } from '../src/services/appointmentInput.js';
+} from '../src/helpers/appointments/appointmentCancelReason.js';
+import { normalizeReason, normalizeStaffCancel } from '../src/helpers/appointments/appointmentInput.js';
 import { CANCEL_REASON_LABELS } from '../src/constants/appointmentRules.js';
 
 describe('encode / parse of a staff reason', () => {

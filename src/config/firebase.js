@@ -10,7 +10,7 @@
  * Env: FIREBASE_PROJECT_ID
  *
  * Usage:
- *   import { verifyGoogleIdToken, GoogleTokenError } from '../config/firebase.js';
+ *   import { verifyGoogleIdToken, GoogleTokenError } from './firebase.js';
  *   const identity = await verifyGoogleIdToken(idToken);
  */
 

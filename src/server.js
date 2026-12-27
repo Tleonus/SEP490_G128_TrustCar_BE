@@ -18,7 +18,7 @@ import app, { corsOptions } from './app.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { configureCloudinary } from './config/cloudinary.js';
 import Role from './models/Role.js';
-import { getSlotCapacity } from './services/appointmentCapacity.js';
+import { getSlotCapacity } from './helpers/appointments/appointmentCapacity.js';
 import { seedAdminAccount } from './seeders/adminSeeder.js';
 import { startDepositExpiryJob, stopDepositExpiryJob } from './jobs/depositExpiryJob.js';
 import { seedShowroomServices } from './seeders/showroomServiceSeeder.js';

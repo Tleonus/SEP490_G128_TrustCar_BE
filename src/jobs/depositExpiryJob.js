@@ -14,7 +14,7 @@
  * while it is still RESERVED by the expiring deposit – a SOLD car never goes back to AVAILABLE.
  */
 
-import { expireDeposit, reconcileHolds } from '../services/depositService.js';
+import { expireDeposit, reconcileHolds } from '../app/deposits/service.js';
 import { getDepositSettings } from '../constants/depositConstants.js';
 import { findDueExpirations } from '../repositories/depositRepository.js';
 import logger from '../utils/logger.js';

@@ -156,6 +156,9 @@ export const Permissions = Object.freeze({
   // Putting an APPROVED_CPO car on the floor (APPROVED_CPO → AVAILABLE) is a
   // commercial step guarded by CAR_STATUS_CHANGE, not by inspection:admin.
 
+  // ── Customer CPO purchase proposals ──
+  CUSTOMER_CPO_PURCHASE_PROPOSAL: 'customer-cpo:purchase-proposal',
+
   // ── Showroom Service (KAN-96) ──
   SERVICE_READ:      'service:read',
   SERVICE_WRITE:     'service:write',     // create/update/deactivate service packages

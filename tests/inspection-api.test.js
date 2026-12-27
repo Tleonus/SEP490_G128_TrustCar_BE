@@ -2,10 +2,10 @@ import { expect, jest, test } from '@jest/globals';
 import express from 'express';
 import request from 'supertest';
 import { CarStatus, FuelType, InspectionStatus, Permissions, Roles } from '../src/constants/appConstants.js';
-import { CPO_CRITERIA, InspectionResult } from '../src/domain/inspection/criteria.js';
-import { createInspectionRouter } from '../src/interface/inspection/inspectionRouter.js';
-import { wireInspection } from '../src/infra/inspection/wireInspection.js';
-import { createInspectionListingRepository } from '../src/infra/inspection/inspectionListingRepository.js';
+import { CPO_CRITERIA, InspectionResult } from '../src/helpers/inspections/domain/criteria.js';
+import { createInspectionRouter } from '../src/app/inspections/router.js';
+import { wireInspection } from '../src/helpers/inspections/wireInspection.js';
+import { createInspectionListingRepository } from '../src/repositories/inspections/inspectionListingRepository.js';
 import { AppError } from '../src/utils/apiResponse.js';
 
 const base = '/api/v1/inspections';

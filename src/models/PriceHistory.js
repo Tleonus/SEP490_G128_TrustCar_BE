@@ -1,6 +1,6 @@
 // src/models/PriceHistory.js
 /**
- * @file PriceHistory.js
+ * @file models/PriceHistory.js
  * @description Records each price change (markdown) event for a car.
  */
 

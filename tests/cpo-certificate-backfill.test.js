@@ -7,11 +7,11 @@
 
 import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
-import Car from '../src/models/Car.js';
-import InspectionRecord from '../src/models/InspectionRecord.js';
-import User from '../src/models/User.js';
+import Car from '../src/app/cars/model.js';
+import InspectionRecord from '../src/app/inspections/model.js';
+import User from '../src/app/users/model.js';
 import { backfillCpoCertificates } from '../src/seeders/cpoCertificateBackfill.js';
-import { buildPublicReport } from '../src/services/inspectionReportMapper.js';
+import { buildPublicReport } from '../src/helpers/inspection_reports/inspectionReportMapper.js';
 
 const lean = (value) => ({ select: () => ({ lean: async () => value }), lean: async () => value });
 const INSPECTOR = { _id: new mongoose.Types.ObjectId(), fullName: 'Nguyễn Văn An' };

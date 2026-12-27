@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { LeadTaskStatus } from './extendedEnums.js';
+import { LeadTaskStatus } from '../constants/extendedEnums.js';
 
 const { Schema } = mongoose;
 

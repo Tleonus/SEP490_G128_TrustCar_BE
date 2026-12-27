@@ -8,16 +8,16 @@
 
 import { jest } from '@jest/globals';
 import { setupAppointmentFakes } from './helpers/fakeAppointmentModels.js';
-import { buildStaffing, capacityOn, needsStaff, pickStaff } from '../src/services/appointmentStaffing.js';
-import { createVisit } from '../src/services/appointmentBookingService.js';
-import { createVisitForCustomer } from '../src/services/appointmentStaffBookingService.js';
-import { rescheduleVisitAsStaff } from '../src/services/appointmentRescheduleService.js';
-import { changeVisitStatus, listVisits } from '../src/services/appointmentStaffService.js';
-import { listAssigneeOptions, reassignVisit } from '../src/services/appointmentAssigneeService.js';
-import { getSlots } from '../src/services/appointmentSlotService.js';
-import { getStaffSlots } from '../src/services/appointmentStaffSlotService.js';
-import { getAttendance, setPresence, setAttendanceKeeper, canTakeAttendance } from '../src/services/staffAttendanceService.js';
-import { default as ActivityLog } from '../src/models/ActivityLog.js';
+import { buildStaffing, capacityOn, needsStaff, pickStaff } from '../src/helpers/appointments/appointmentStaffing.js';
+import { createVisit } from '../src/helpers/appointments/appointmentBookingService.js';
+import { createVisitForCustomer } from '../src/helpers/appointments/appointmentStaffBookingService.js';
+import { rescheduleVisitAsStaff } from '../src/helpers/appointments/appointmentRescheduleService.js';
+import { changeVisitStatus, listVisits } from '../src/app/appointments/service.js';
+import { listAssigneeOptions, reassignVisit } from '../src/helpers/appointments/appointmentAssigneeService.js';
+import { getSlots } from '../src/helpers/appointments/appointmentSlotService.js';
+import { getStaffSlots } from '../src/helpers/appointments/appointmentStaffSlotService.js';
+import { getAttendance, setPresence, setAttendanceKeeper, canTakeAttendance } from '../src/app/staff_attendance/service.js';
+import { default as ActivityLog } from '../src/app/activity_logs/model.js';
 
 const fakes = await setupAppointmentFakes();
 const logSpy = jest.spyOn(ActivityLog, 'log').mockResolvedValue(undefined);

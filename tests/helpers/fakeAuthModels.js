@@ -220,10 +220,10 @@ export const setupAuthHarness = async () => {
     default: {},
   }));
 
-  const { default: User }        = await import('../../src/models/User.js');
+  const { default: User }        = await import('../../src/app/users/model.js');
   const { default: Customer }    = await import('../../src/models/Customer.js');
   const { default: Role }        = await import('../../src/models/Role.js');
-  const { default: ActivityLog } = await import('../../src/models/ActivityLog.js');
+  const { default: ActivityLog } = await import('../../src/app/activity_logs/model.js');
   const { default: app }         = await import('../../src/app.js');
 
   const users = new Map(); // id -> raw stored object

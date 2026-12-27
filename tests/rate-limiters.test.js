@@ -13,7 +13,7 @@ import { setupAuthHarness } from './helpers/fakeAuthModels.js';
 const h = await setupAuthHarness();
 const { default: realApp } = await import('../src/app.js');
 const { signAccessToken, signRefreshToken } = await import('../src/utils/authTokens.js');
-const { default: User } = await import('../src/models/User.js');
+const { default: User } = await import('../src/app/users/model.js');
 const {
   createAuthLimiter, createGlobalLimiter, identifyCaller, limitsFromEnv, resolveLimit,
 } = await import('../src/middlewares/rateLimiters.js');

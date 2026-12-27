@@ -21,7 +21,7 @@
 
 import 'dotenv/config';
 import mongoose from 'mongoose';
-import { DEPOSIT_INDEXES } from '../models/Deposit.js';
+import { DEPOSIT_INDEXES } from '../app/deposits/model.js';
 import { DepositStatus, DepositPaymentStatus } from '../constants/depositConstants.js';
 
 const MONGODB_URI = process.env.MONGODB_URI;

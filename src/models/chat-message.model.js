@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { SenderType } from './extendedEnums.js';
+import { SenderType } from '../constants/extendedEnums.js';
 
 const { Schema } = mongoose;
 

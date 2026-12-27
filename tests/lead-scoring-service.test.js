@@ -7,9 +7,9 @@
 
 import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
-import Lead from '../src/models/Lead.js';
-import ActivityLog from '../src/models/ActivityLog.js';
-import { runLeadScoring } from '../src/services/leadScoringService.js';
+import Lead from '../src/app/leads/model.js';
+import ActivityLog from '../src/app/activity_logs/model.js';
+import { runLeadScoring } from '../src/helpers/leads/leadScoringService.js';
 
 const NOW = new Date('2026-12-05T00:00:00Z');
 const daysAgo = (days) => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000);

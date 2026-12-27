@@ -8,8 +8,8 @@
 
 import mongoose from 'mongoose';
 import { setupAppointmentFakes } from './helpers/fakeAppointmentModels.js';
-import { getStaffSlots } from '../src/services/appointmentStaffSlotService.js';
-import { getSlots } from '../src/services/appointmentSlotService.js';
+import { getStaffSlots } from '../src/helpers/appointments/appointmentStaffSlotService.js';
+import { getSlots } from '../src/helpers/appointments/appointmentSlotService.js';
 
 const fakes = await setupAppointmentFakes();
 beforeEach(() => fakes.reset());

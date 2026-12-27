@@ -7,7 +7,7 @@
  */
 
 import { jest } from '@jest/globals';
-import { runWithRetry, classifyError, RetryKind } from '../src/services/appointmentTransaction.js';
+import { runWithRetry, classifyError, RetryKind } from '../src/helpers/appointments/appointmentTransaction.js';
 import { BOOKING_MAX_ATTEMPTS, CODE_COLLISION_MAX } from '../src/constants/appointmentRules.js';
 
 const noSleep = async () => {};

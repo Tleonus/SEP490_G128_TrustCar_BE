@@ -1,13 +1,13 @@
 /**
- * @file wishlistRepository.js
+ * @file repositories/wishlistRepository.js
  * @description Data-access layer for Saved Cars Wishlist & Price Drop Alerts.
  * Encapsulates all Mongoose queries for SavedCar and related projections on
  * Car, User, and PriceHistory.
  */
 
-import SavedCar from '../models/SavedCar.js';
-import Car from '../models/Car.js';
-import User from '../models/User.js';
+import SavedCar from '../app/wishlist/model.js';
+import Car from '../app/cars/model.js';
+import User from '../app/users/model.js';
 import PriceHistory from '../models/PriceHistory.js';
 import { CarStatus, Roles } from '../constants/appConstants.js';
 

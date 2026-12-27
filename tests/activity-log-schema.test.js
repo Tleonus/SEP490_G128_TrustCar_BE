@@ -6,8 +6,8 @@
  * Ref: .sdd/features/system-audit-logs/SPEC.md (REQ-005; AC-08)
  */
 
-import { validateQueryStrict } from '../src/routes/appointmentSchemas.js';
-import { listQuery } from '../src/routes/activityLogSchemas.js';
+import { validateQueryStrict } from '../src/app/appointments/validator.js';
+import { listQuery } from '../src/app/activity_logs/validator.js';
 
 const run = (query) => {
   const res = { statusCode: null, body: null, status(code) { this.statusCode = code; return this; }, json(payload) { this.body = payload; return this; } };

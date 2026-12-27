@@ -1,5 +1,5 @@
 /**
- * @file Role.js
+ * @file models/Role.js
  * @description Dynamic Role model storing named roles and their permission sets.
  * Seeded with ADMIN and SALES_STAFF roles on first startup.
  *

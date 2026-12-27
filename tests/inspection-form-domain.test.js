@@ -1,10 +1,10 @@
 import { describe, expect, test } from '@jest/globals';
 import { getChecklist } from '../src/config/inspectionChecklist.js';
-import { CPO_CRITERIA, evaluateCpo } from '../src/domain/inspection/criteria.js';
-import { collectCriterionDefinitionIssues } from '../src/domain/inspection/criterionDefinition.js';
+import { CPO_CRITERIA, evaluateCpo } from '../src/helpers/inspections/domain/criteria.js';
+import { collectCriterionDefinitionIssues } from '../src/helpers/inspections/domain/criterionDefinition.js';
 import {
   collectDefinitionIssues, deriveDetailedCriteria, validateQuestionAnswer,
-} from '../src/domain/inspection/formDefinition.js';
+} from '../src/helpers/inspections/domain/formDefinition.js';
 
 const scored = (id, required = true) => ({
   id, label: 'Kết quả kiểm tra', required, type: 'SINGLE_CHOICE',

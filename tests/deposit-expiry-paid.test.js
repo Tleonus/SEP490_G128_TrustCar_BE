@@ -18,7 +18,7 @@ import {
 
 // ── In-memory stand-ins for the deposit repository ───────────────────────────
 //
-// `depositService.js` chỉ nói chuyện với MongoDB qua `repositories/depositRepository.js`,
+// `deposits/service.js` chỉ nói chuyện với MongoDB qua `repositories/depositRepository.js`,
 // nên chỉ cần thay nguyên module đó là cả `expireDeposit` chạy được mà không cần DB.
 // `utils/depositTransaction.js` cũng được thay thế để bỏ qua MongoDB transaction
 // (gọi thẳng work(null), giống chế độ standalone thật).
@@ -82,11 +82,11 @@ jest.unstable_mockModule('../src/utils/depositTransaction.js', () => ({
 
 // Deposit model (dùng cho nhánh listDeposits, không gọi ở test này nhưng
 // vẫn import trong service — để một stub rỗng cho yên tâm).
-jest.unstable_mockModule('../src/models/Deposit.js', () => ({
+jest.unstable_mockModule('../src/app/deposits/model.js', () => ({
   default: { find: () => ({ lean: async () => [] }), countDocuments: async () => 0 },
 }));
 
-const { expireDeposit } = await import('../src/services/depositService.js');
+const { expireDeposit } = await import('../src/app/deposits/service.js');
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
 

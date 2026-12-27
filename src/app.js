@@ -27,9 +27,9 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 
 // Route aggregator
-import apiRouter from './routes/index.js';
-import inventoryRoutes from './routes/inventoryRoutes.js';
-import shareCarRoutes from './routes/shareCarRoutes.js';
+import apiRouter from './app/router.js';
+import inventoryRoutes from './app/inventory/router.js';
+import shareCarRoutes from './app/share_cars/router.js';
 
 // Error handlers (MUST be last in the chain)
 import { notFoundHandler, errorHandler } from './middlewares/errorMiddleware.js';
@@ -102,7 +102,7 @@ app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 /**
  * All API routes are mounted under /api/v1 via the master router.
- * See src/routes/index.js for the full route map.
+ * See src/app/router.js for the full route map.
  */
 // KAN-64: crawler share pages return text/html, so they live outside /api/v1
 // and ahead of the JSON 404 handler. Helmet's CSP stays permissive enough for

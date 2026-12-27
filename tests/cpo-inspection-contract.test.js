@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { CPO_CRITERIA } from '../src/domain/inspection/criteria.js';
+import { CPO_CRITERIA } from '../src/helpers/inspections/domain/criteria.js';
 import { PUBLIC_REPORT_SCOPE_NOTE } from '../src/config/inspectionChecklist.js';
 import { setupInspectionHarness } from './helpers/fakeInspectionModels.js';
 

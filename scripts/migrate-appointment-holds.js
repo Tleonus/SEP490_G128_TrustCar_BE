@@ -28,7 +28,7 @@ import mongoose from 'mongoose';
 import { pathToFileURL } from 'url';
 import { OPEN_STATUSES, DEFAULT_SLOT_CAPACITY } from '../src/constants/appointmentRules.js';
 import { BASE_SETTINGS_KEY } from '../src/config/baseSettings.js';
-import { ensureHoldIndexes, dropHoldIndexes } from '../src/models/appointmentHoldIndexes.js';
+import { ensureHoldIndexes, dropHoldIndexes } from '../src/helpers/appointments/appointmentHoldIndexes.js';
 import {
   findDuplicates, planBackfill, buildReport, formatReport,
 } from '../src/migrations/appointmentHolds.js';
@@ -175,8 +175,8 @@ const main = async () => {
   // autoIndex/autoCreate off: this connection must never build the schema's indexes on its own.
   await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000, autoIndex: false, autoCreate: false });
   try {
-    const { default: Appointment } = await import('../src/models/Appointment.js');
-    const { default: SystemSetting } = await import('../src/models/system-setting.model.js');
+    const { default: Appointment } = await import('../src/app/appointments/model.js');
+    const { default: SystemSetting } = await import('../src/app/base_settings/model.js');
     const { exitCode } = await runMigration({
       argv,
       collection: Appointment.collection,

@@ -2,7 +2,7 @@
  * @file vnpay-service.test.js
  * @description KAN-99 — pure-function tests for the VNPay HMAC helpers.
  *
- * These tests exercise only the functions in src/services/vnpayService.js —
+ * These tests exercise only the functions in src/helpers/vnpay/vnpayService.js —
  * no DB, no HTTP, no process.env mutation side-effects visible outside the
  * test (we always restore after).
  */
@@ -16,7 +16,7 @@ import {
   generateTxnRef,
   buildPaymentUrl,
   summariseIpnForLog,
-} from '../src/services/vnpayService.js';
+} from '../src/helpers/vnpay/vnpayService.js';
 
 const SECRET = 'TESTSECRET_4A6D5F8C2B9E1A7D';
 

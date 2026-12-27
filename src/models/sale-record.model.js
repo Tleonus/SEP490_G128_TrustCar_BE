@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { SaleStatus } from './extendedEnums.js';
+import { SaleStatus } from '../constants/extendedEnums.js';
 
 const { Schema } = mongoose;
 
