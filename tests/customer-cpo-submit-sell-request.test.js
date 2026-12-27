@@ -24,7 +24,8 @@ const attempt = {
     sources: [{ id: 'internal-price-record', priceVnd: 460000000 }],
   } },
 };
-const defaultReceipt = { id: 'sell-1', status: 'RECEIVED', receivedAt };
+const defaultReceipt = { id: 'sell-1', code: 'SR-1', status: 'SUBMITTED', receivedAt };
+const form = { fields: [{ id: 'mileage', label: 'Số km đã đi' }], criteria: [{ id: 'ENGINE', label: 'Động cơ' }] };
 
 function fixture({ record = structuredClone(assessment), valuation = null } = {}) {
   const records = new Map();
@@ -35,12 +36,15 @@ function fixture({ record = structuredClone(assessment), valuation = null } = {}
     find: jest.fn(async scope => structuredClone(records.get(key(scope)) ?? null)),
     createIfAbsent: jest.fn(async (scope, data) => {
       const ref = key(scope);
-      if (!records.has(ref)) records.set(ref, structuredClone({ ...scope, ...data, id: `sell-${records.size + 1}` }));
+      if (!records.has(ref)) records.set(ref, structuredClone({ ...scope, ...data, id: `sell-${records.size + 1}`, code: `SR-${records.size + 1}` }));
       return structuredClone(records.get(ref));
     }),
+    countSince: jest.fn(async () => 0),
   };
   return {
-    submit: createSubmitSellRequest({ drafts, valuations, sellRequests, now: () => asOf }),
+    submit: createSubmitSellRequest({
+      drafts, valuations, sellRequests, templates: { describe: async () => form }, now: () => asOf,
+    }),
     record, records, drafts, valuations, sellRequests,
   };
 }
@@ -53,11 +57,14 @@ describe('Customer CPO sell request submission', () => {
       input: { assessmentId: command.assessmentId, contactPhone: '0900000001', desiredPriceVnd: null },
       assessmentSnapshot: {
         templateKey: assessment.templateKey, revision: assessment.revision, submittedAt: assessment.submittedAt,
-        submission: assessment.submission,
+        submission: assessment.submission, evidence: [], ...form,
       },
       valuationSnapshot: null,
       receivedBy: actor.id,
       receivedAt,
+      updatedAt: receivedAt,
+      status: 'SUBMITTED', assignee: null, draft: null, quotes: [], visit: null, closedReason: null,
+      history: [expect.objectContaining({ at: receivedAt, action: 'SUBMIT', actorId: actor.id, to: 'SUBMITTED' })],
     });
     expect(record).toEqual(assessment);
   });
@@ -150,7 +157,7 @@ describe('Customer CPO sell request submission', () => {
     const other = { id: 'user-2', customerId: 'customer-2' };
     const otherCommand = { ...command, assessmentId: 'assessment-2' };
     drafts.findByOwner.mockResolvedValue({ ...assessment, id: otherCommand.assessmentId, ownerId: other.customerId });
-    await expect(submit(other, otherCommand)).resolves.toEqual({ ...defaultReceipt, id: 'sell-2' });
+    await expect(submit(other, otherCommand)).resolves.toEqual({ ...defaultReceipt, id: 'sell-2', code: 'SR-2' });
     expect(records.size).toBe(2);
   });
 

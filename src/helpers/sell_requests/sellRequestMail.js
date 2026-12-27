@@ -1,0 +1,60 @@
+/**
+ * @file helpers/sell_requests/sellRequestMail.js
+ * @description Tells the customer that a result is ready. The e-mail carries only the request
+ * code and a link; prices and phone numbers stay behind sign-in. Sending runs in the background
+ * and can never change what was already saved.
+ */
+
+import { emailButton, frontendUrl } from '../../utils/emailLayout.js';
+
+const messages = Object.freeze({
+  QUOTED: { subject: 'Đã có kết quả thẩm định', text: 'Showroom đã có kết quả thẩm định lần 1 cho hồ sơ' },
+  REJECTED: { subject: 'Hồ sơ bán xe đã có phản hồi', text: 'Showroom đã phản hồi hồ sơ' },
+});
+
+/** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-032 */
+export function buildSellRequestMail(event, { id, code }) {
+  const { subject, text } = messages[event];
+  const link = `${frontendUrl()}/ban-xe?ho-so=${encodeURIComponent(id)}`;
+  return {
+    subject: `${subject} ${code}`,
+    html: `<p>Xin chào,</p><p>${text} <strong>${code}</strong>. Vui lòng đăng nhập để xem chi tiết.</p>${emailButton('Xem hồ sơ', link)}`,
+    text: `${text} ${code}. Xem chi tiết tại ${link}`,
+  };
+}
+
+const sendWithMailer = async message => {
+  const { sendMail } = await import('../../config/mailer.js');
+  return sendMail(message);
+};
+
+/** @param {{ findContact: (customerId: string) => Promise<{ email?: string, fullName?: string }|null>, send?: Function }} ports */
+export function createSellRequestNotifier({ findContact, send = sendWithMailer }) {
+  const pending = new Set();
+
+  async function deliver({ event, request }) {
+    const contact = await findContact(request.ownerId);
+    if (!contact?.email) {
+      console.warn(`Sell request e-mail skipped (${event}, ${request.code}): no e-mail address.`);
+      return;
+    }
+    await send({ to: contact.email, toName: contact.fullName ?? '', ...buildSellRequestMail(event, request) });
+  }
+
+  return {
+    /**
+     * Fire and forget. Provider messages may contain the address, so only the error name is logged.
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-033
+     */
+    notify(job) {
+      const task = deliver(job)
+        .catch(error => console.error(`Sell request e-mail failed (${job.event}, ${job.request.code}): ${error?.name ?? 'Error'}`))
+        .finally(() => pending.delete(task));
+      pending.add(task);
+    },
+    /** For tests. */
+    async settle() {
+      while (pending.size > 0) await Promise.allSettled([...pending]);
+    },
+  };
+}

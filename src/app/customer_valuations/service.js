@@ -19,6 +19,7 @@ import { createCheckValuationEligibility } from '../../helpers/customer_cpo/usec
 import { createAssessmentHistory } from '../../helpers/customer_cpo/usecases/assessmentHistory.js';
 import { createEstimateSalePrice } from '../../helpers/customer_cpo/usecases/estimateSalePrice.js';
 import { createSaveAssessmentDraft } from '../../helpers/customer_cpo/usecases/saveAssessmentDraft.js';
+import { withoutPrice } from '../../helpers/customer_cpo/usecases/valuationResultView.js';
 import { createSubmitAssessment } from '../../helpers/customer_cpo/usecases/submitAssessment.js';
 import { cloudinary } from '../../config/cloudinary.js';
 
@@ -121,7 +122,7 @@ export function createCustomerValuationApplication({
     },
     save,
     listAssessments: history.list,
-    getLatestValuation: history.latestValuation,
+    getLatestValuation: async (actor, assessmentId) => withoutPrice(await history.latestValuation(actor, assessmentId)),
     async getAssessment(actor, id) {
       const record = await persistence.drafts.findByOwner(id, actor.customerId);
       if (!record || record.id !== id || record.ownerId !== actor.customerId) throw assessmentNotFound();
@@ -163,7 +164,7 @@ export function createCustomerValuationApplication({
         missingFieldIds: eligibility.missingFieldIds ?? [],
       };
     },
-    estimate,
+    estimate: async (actor, command) => withoutPrice(await estimate(actor, command)),
   };
 }
 

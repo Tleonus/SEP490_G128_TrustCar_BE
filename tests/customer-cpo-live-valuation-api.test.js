@@ -7,9 +7,12 @@ import { PreliminaryAssessmentResult } from '../src/helpers/customer_cpo/domain/
 import { InspectionResult } from '../src/helpers/inspections/domain/criteria.js';
 import { ValuationPriceKind } from '../src/helpers/customer_cpo/domain/valuationPricing.js';
 import { CONDITION_FACTOR } from '../src/helpers/customer_cpo/domain/conditionPricing.js';
+import { publicEstimate } from '../src/helpers/customer_cpo/usecases/valuationResultView.js';
 
 const actor = { id: 'user-1', customerId: 'customer-1' };
 const assessmentId = 'assessment-1';
+/** All a customer may learn about an estimate; the price itself is read from the saved attempt. */
+const estimated = { status: 'ESTIMATED', asOf: Date.parse('2026-11-30T08:00:00Z') };
 
 function makeApp(application, { customer = actor.customerId, upload } = {}) {
   const app = express();
@@ -154,6 +157,10 @@ function applicationFixture({
       policyConfig, marketPrices, analysis,
       now: () => asOf, makeId,
     }), answers, analysis, assessments, valuationAttempts,
+    stored: async id => {
+      const { result, snapshot } = await valuationAttempts.findOne({ id });
+      return publicEstimate(result, snapshot.priceType);
+    },
   };
 }
 
@@ -247,7 +254,7 @@ describe('Customer vehicle assessment API', () => {
 
   test('returns and reopens the capped purchase estimate when the configured AI has no response', async () => {
     const explain = jest.fn(async () => null);
-    const { application, answers } = applicationFixture({
+    const { application, answers, stored } = applicationFixture({
       analysis: { explain }, purchaseQuote: purchaseQuoteConfig,
       inventoryPrices: [780_000_000, 800_000_000, 820_000_000],
     });
@@ -256,7 +263,9 @@ describe('Customer vehicle assessment API', () => {
     const command = { attemptId: 'purchase-fallback', answers: {}, priceType: 'PURCHASE_REFERENCE' };
     const quote = await client.post(`${path}/valuations`).send(command);
     expect(quote.status).toBe(200);
-    expect(quote.body.data).toMatchObject({
+    expect(quote.body.data).toEqual(estimated);
+    const saved = await stored('purchase-fallback');
+    expect(saved).toMatchObject({
       status: 'ESTIMATED', priceType: 'PURCHASE_REFERENCE', analysisMode: 'SOURCE_BASED',
       range: { minVnd: 735_000_000, maxVnd: 745_000_000 },
       explanation: [
@@ -265,7 +274,7 @@ describe('Customer vehicle assessment API', () => {
       ],
     });
     for (const field of ['ceilingVnd', 'breakdown', 'targetProfitVnd', 'riskReserveVnd', 'outsideCostsVnd', 'negotiationReserveVnd']) {
-      expect(quote.body.data).not.toHaveProperty(field);
+      expect(saved).not.toHaveProperty(field);
     }
     const replay = await client.post(`${path}/valuations`).send(command);
     const history = await client.get(`${path}/valuations/latest`);
@@ -275,7 +284,7 @@ describe('Customer vehicle assessment API', () => {
   });
 
   test('returns only the public purchase quote and preserves a legacy sale attempt', async () => {
-    const { application, answers, analysis } = applicationFixture({
+    const { application, answers, analysis, stored } = applicationFixture({
       purchaseQuote: purchaseQuoteConfig, inventoryPrices: [780_000_000, 800_000_000, 820_000_000],
     });
     const path = await submittedPricingPath(application, answers);
@@ -286,9 +295,11 @@ describe('Customer vehicle assessment API', () => {
 
     const legacyBody = { attemptId: 'legacy', answers: {} };
     const legacy = await client.post(`${path}/valuations`).send(legacyBody);
-    expect(legacy.body.data).toMatchObject({ status: 'ESTIMATED', label: 'Giá bán tham khảo',
+    expect(legacy.body.data).toEqual(estimated);
+    const savedLegacy = await stored('legacy');
+    expect(savedLegacy).toMatchObject({ status: 'ESTIMATED', label: 'Giá bán tham khảo',
       range: { minVnd: 790_000_000, maxVnd: 810_000_000 } });
-    expect(legacy.body.data).not.toHaveProperty('priceType');
+    expect(savedLegacy).not.toHaveProperty('priceType');
 
     const wrongMode = await client.post(`${path}/valuations`).send({ ...legacyBody, priceType: 'PURCHASE_REFERENCE' });
     expect(wrongMode.body.data).toEqual({ status: 'BLOCKED', reason: 'VALUATION_ATTEMPT_RESTART_REQUIRED' });
@@ -296,12 +307,14 @@ describe('Customer vehicle assessment API', () => {
     const command = { attemptId: 'purchase', answers: {}, priceType: 'PURCHASE_REFERENCE' };
     const quote = await client.post(`${path}/valuations`).send(command);
     expect(quote.status).toBe(200);
-    expect(quote.body.data).toMatchObject({ status: 'ESTIMATED', priceType: 'PURCHASE_REFERENCE',
+    expect(quote.body.data).toEqual(estimated);
+    const savedPurchase = await stored('purchase');
+    expect(savedPurchase).toMatchObject({ status: 'ESTIMATED', priceType: 'PURCHASE_REFERENCE',
       label: 'Giá thu mua tham khảo từ TrustCar', range: { minVnd: 735_000_000, maxVnd: 745_000_000 } });
     for (const field of ['ceilingVnd', 'breakdown', 'targetProfitVnd', 'riskReserveVnd', 'outsideCostsVnd', 'negotiationReserveVnd']) {
-      expect(JSON.stringify(quote.body.data)).not.toContain(field);
+      expect(JSON.stringify(savedPurchase)).not.toContain(field);
     }
-    expect(analysis.explain).toHaveBeenLastCalledWith(expect.objectContaining({ range: quote.body.data.range }));
+    expect(analysis.explain).toHaveBeenLastCalledWith(expect.objectContaining({ range: savedPurchase.range }));
     expect(analysis.explain.mock.lastCall[0]).not.toHaveProperty('targetProfitVnd');
 
     const replay = await client.post(`${path}/valuations`).send(command);
@@ -460,7 +473,7 @@ describe('Customer vehicle assessment API', () => {
   });
 
   test('composes KAN-52 revision policy, owner-scoped persistence, internal prices and AI analysis', async () => {
-    const { application, answers } = applicationFixture();
+    const { application, answers, stored } = applicationFixture();
     const template = await application.getTemplate(actor, 'GASOLINE');
     const draft = await application.save(actor, { templateKey: 'GASOLINE', revision: template.revision, answers });
     const submitted = await application.submit(actor, { draftId: draft.id, revision: template.revision });
@@ -470,7 +483,8 @@ describe('Customer vehicle assessment API', () => {
     expect(template.criteria).toEqual([{ id: 'ENGINE', label: 'Động cơ', onsite: false }]);
     expect(submitted.assessment.status).toBe(PreliminaryAssessmentResult.ELIGIBLE);
     expect(form).toMatchObject({ status: 'READY', answers: { make: 'TrustCar', model: 'Model One' } });
-    expect(result).toMatchObject({ status: 'ESTIMATED', label: 'Giá bán tham khảo',
+    expect(result).toEqual(estimated);
+    expect(await stored('attempt-1')).toMatchObject({ status: 'ESTIMATED', label: 'Giá bán tham khảo',
       range: { minVnd: 405000000, maxVnd: 415000000 } });
     await expect(application.getAssessment({ ...actor, customerId: 'other-customer' }, draft.id))
       .rejects.toMatchObject({ code: 'ASSESSMENT_NOT_FOUND' });
@@ -488,7 +502,7 @@ describe('Customer vehicle assessment API', () => {
 
     const cleared = await request(app).post(`${path}/valuations`).send({ attemptId: 'without-variant', answers: { variant: null } });
     expect(cleared.status).toBe(200);
-    expect(cleared.body.data).toMatchObject({ status: 'ESTIMATED', label: 'Giá bán tham khảo' });
+    expect(cleared.body.data).toEqual(estimated);
     const saved = await application.getAssessment(actor, draft.id);
     expect(saved.submission.answers.variant).toBe('1.8V');
   });
@@ -499,14 +513,15 @@ describe('Customer vehicle assessment API', () => {
       priceBasis: 'FULL_PRICE', priceVnd: 430000000, observedAt: Date.parse('2026-11-30T07:00:00Z'),
       make: 'TrustCar', model: 'Model One', variant: undefined, year: 2022, mileage: 30000 };
     const marketPrices = { readComparables: jest.fn(async () => [marketSample]) };
-    const { application, answers } = applicationFixture({
+    const { application, answers, stored } = applicationFixture({
       market: { enabled: true, maxAgeDays: 90, queryLimit: 10, detailLimit: 2, regionId: 13000 },
       marketPrices,
     });
     const template = await application.getTemplate(actor, 'GASOLINE');
     const draft = await application.save(actor, { templateKey: 'GASOLINE', revision: template.revision, answers });
     await application.submit(actor, { draftId: draft.id, revision: template.revision });
-    const estimate = await application.estimate(actor, { assessmentId: draft.id, attemptId: 'market-attempt', answers: {} });
+    await application.estimate(actor, { assessmentId: draft.id, attemptId: 'market-attempt', answers: {} });
+    const estimate = await stored('market-attempt');
 
     expect(estimate).toMatchObject({ status: 'ESTIMATED', range: { minVnd: 407500000, maxVnd: 422500000 } });
     expect(estimate.sources).toContainEqual({ source: 'reefapi-chotot', kind: MARKET_ASKING,
@@ -560,7 +575,7 @@ describe('Customer vehicle assessment API', () => {
       make: 'TrustCar', model: 'Model One', year: 2022, mileage: 30000,
     }));
     const marketPrices = { readComparables: jest.fn().mockResolvedValueOnce(samples).mockResolvedValueOnce(samples.slice(0, 2)) };
-    const { application, answers } = applicationFixture({
+    const { application, answers, stored } = applicationFixture({
       includeInternal: false, minimumInternalSamples: 0, marketPrices,
       market: { enabled: true, maxAgeDays: 90, queryLimit: 10, detailLimit: 2 },
       conditionPricing: { maxDiscountBps: 800, rules: { ENGINE: { failDiscountBps: 800, allowDeclared: true } } },
@@ -573,9 +588,11 @@ describe('Customer vehicle assessment API', () => {
 
     const response = await postEstimate('market-only');
     expect(response.status).toBe(200);
-    expect(response.body.data).toMatchObject({ status: 'ESTIMATED', label: 'Giá bán tham khảo',
+    expect(response.body.data).toEqual(estimated);
+    const saved = await stored('market-only');
+    expect(saved).toMatchObject({ status: 'ESTIMATED', label: 'Giá bán tham khảo',
       range: { minVnd: 372600000, maxVnd: 381800000 } });
-    expect(response.body.data.sources.map(source => source.kind)).toEqual([MARKET_ASKING, MARKET_ASKING, MARKET_ASKING]);
+    expect(saved.sources.map(source => source.kind)).toEqual([MARKET_ASKING, MARKET_ASKING, MARKET_ASKING]);
     const insufficient = await postEstimate('market-insufficient');
     expect(insufficient.body.data).toMatchObject({ status: 'UNAVAILABLE', reason: 'INSUFFICIENT_PRICING_DATA' });
   });
@@ -586,7 +603,7 @@ describe('Customer vehicle assessment API', () => {
       priceVnd: 430000000, observedAt: Date.parse('2026-11-30T07:59:00Z'),
       make: 'TrustCar', model: 'Model One', year: 2022, mileage: 30000,
     }]) };
-    const { application, answers, analysis } = applicationFixture({
+    const { application, answers, analysis, stored } = applicationFixture({
       secondCriterion: true, marketPrices, market: { enabled: true, maxAgeDays: 90, queryLimit: 10, detailLimit: 2 },
       conditionPricing: { maxDiscountBps: 1000, rules: {
         ENGINE: { failDiscountBps: 800, allowDeclared: true }, BODY: { failDiscountBps: 500, allowDeclared: true },
@@ -600,7 +617,8 @@ describe('Customer vehicle assessment API', () => {
     const app = makeApp(application);
     const response = await request(app).post(path).send({ attemptId: 'attempt-condition', answers: {} });
     expect(response.status).toBe(200);
-    expect(response.body.data).toMatchObject({
+    expect(response.body.data).toEqual(estimated);
+    expect(await stored('attempt-condition')).toMatchObject({
       status: 'ESTIMATED', label: 'Giá bán tham khảo', range: { minVnd: 366750000, maxVnd: 380250000 },
       explanation: expect.arrayContaining(['Điều chỉnh giảm 10% do các mục chưa đạt: Động cơ (tự khai), Thân vỏ (tự khai).']),
     });
@@ -620,7 +638,7 @@ describe('Customer vehicle assessment API', () => {
   test.each([['enginePhoto', true], ['bodyPhoto', false], [null, false]])(
     'evidence-backed failure affects price only when a photo for the criterion was submitted (%s)',
     async (photoField, qualifies) => {
-      const { application, answers, analysis } = applicationFixture({
+      const { application, answers, analysis, stored } = applicationFixture({
         evidence: true, secondCriterion: true,
         conditionPricing: { maxDiscountBps: 1000, rules: { ENGINE: { failDiscountBps: 800 } } },
       });
@@ -632,7 +650,8 @@ describe('Customer vehicle assessment API', () => {
           answers: { ...answers, condition: 'fail', bodyCondition: 'pass', enginePhoto: [photo.id] } });
       }
       await application.submit(actor, { draftId: draft.id, revision: 4 });
-      const result = await application.estimate(actor, { assessmentId: draft.id, attemptId: 'attempt-photo', answers: {} });
+      await application.estimate(actor, { assessmentId: draft.id, attemptId: 'attempt-photo', answers: {} });
+      const result = await stored('attempt-photo');
       expect(result).toMatchObject({ status: 'ESTIMATED', range: { minVnd: qualifies ? 372600000 : 405000000 } });
       expect(result.explanation.at(-1)).toContain(qualifies ? 'Điều chỉnh giảm 8%' : 'Chưa có đủ căn cứ cho: Động cơ');
       expect(analysis.explain.mock.calls[0][0].condition.criteria[0]).toMatchObject({
@@ -641,12 +660,13 @@ describe('Customer vehicle assessment API', () => {
     });
 
   test('requires an explicit policy for self-declared failures to affect the amount', async () => {
-    const { application, answers } = applicationFixture();
+    const { application, answers, stored } = applicationFixture();
     const draft = await application.save(actor, { templateKey: 'GASOLINE', revision: 4,
       answers: { ...answers, condition: 'fail' } });
     await application.submit(actor, { draftId: draft.id, revision: 4 });
     await expect(application.estimate(actor, { assessmentId: draft.id, attemptId: 'uncorroborated', answers: {} }))
-      .resolves.toMatchObject({ status: 'ESTIMATED', range: { minVnd: 405000000 } });
+      .resolves.toEqual(estimated);
+    expect(await stored('uncorroborated')).toMatchObject({ range: { minVnd: 405000000 } });
   });
 
   test('blocks pricing when the showroom has not configured condition rules for the revision', async () => {
