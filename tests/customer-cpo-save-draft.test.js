@@ -68,7 +68,9 @@ describe('Customer CPO assessment draft', () => {
     const partial = await save(actor, { draftId: existing.id, ...base, answers: { bodyPhotos: ['photo-1'] } });
     expect(partial.answers).toEqual({ mileage: 9000, bodyPhotos: ['photo-1'] });
     expect(partial.missingFieldIds).toEqual(['bodyPhotos']);
-    expect(evidence.belongsToDraft).toHaveBeenCalledWith({ evidenceId: 'photo-1', draftId: existing.id, ownerId: actor.customerId });
+    expect(evidence.belongsToDraft).toHaveBeenCalledWith({
+      evidenceId: 'photo-1', draftId: existing.id, ownerId: actor.customerId, fieldId: 'bodyPhotos',
+    });
     expect(templates.findCurrent).not.toHaveBeenCalled();
     expect(templates.findRevision).toHaveBeenCalledWith(template.templateKey, 3);
     expect(drafts.updateIfCurrent).toHaveBeenCalledWith({
@@ -77,6 +79,20 @@ describe('Customer CPO assessment draft', () => {
 
     const complete = await save(actor, { draftId: existing.id, ...base, answers: { bodyPhotos: ['photo-1', 'photo-2'] } });
     expect(complete.missingFieldIds).toEqual([]);
+  });
+
+  test('refuses one photo for two questions', async () => {
+    const { save, drafts } = makeFixture();
+    await expect(save(actor, { draftId: existing.id, ...base, answers: { bodyPhotos: ['photo-1'], optionalPhotos: ['photo-1'] } }))
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR', errors: [{ field: 'answers.optionalPhotos' }] });
+    expect(drafts.updateIfCurrent).not.toHaveBeenCalled();
+  });
+
+  test('keeps saving a draft that holds photos of a question no longer asked', async () => {
+    const { save } = makeFixture([{ ...existing, answers: { mileage: 9000, oldPhotos: ['old-1'] },
+      evidence: [{ id: 'old-1', fieldId: 'oldPhotos', phase: 'assessment' }] }]);
+    const result = await save(actor, { draftId: existing.id, ...base, answers: { notes: 'Xe tốt' } });
+    expect(result.answers).toEqual({ mileage: 9000, notes: 'Xe tốt' });
   });
 
   test('allows a customer to clear an answer or image without changing other fields', async () => {

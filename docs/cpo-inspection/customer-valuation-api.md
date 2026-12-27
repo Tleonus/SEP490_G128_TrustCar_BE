@@ -91,11 +91,20 @@ Body tạo phiếu:
 }
 ```
 
-Đây là **cấu trúc minh họa**, không phải bộ chính sách đã được cấu hình cho một showroom. Cần một entry cho đúng `templateKey` và `revision`; `criteria` phải khớp chính xác khóa tiêu chí của revision KAN-52. `fields` giữ câu hỏi và kết quả `PASS`/`FAIL` nội bộ; API chỉ công khai nhãn lựa chọn. Với `EVIDENCE`, cấu hình thêm `evidenceField` kiểu `IMAGE`. Với `IN_PERSON`, không dùng câu trả lời khách để chấm tiêu chí.
+Đây là **cấu trúc minh họa**, không phải bộ chính sách đã được cấu hình cho một showroom. Cần một entry cho đúng `templateKey` và `revision`; `criteria` phải khớp chính xác khóa tiêu chí của revision KAN-52. `fields` giữ câu hỏi và kết quả `PASS`/`FAIL` nội bộ; API chỉ công khai nhãn lựa chọn. Với `EVIDENCE`, đặt `evidenceField` là mã một mục trong danh mục ảnh chung, xem phần dưới. Với `IN_PERSON`, không dùng câu trả lời khách để chấm tiêu chí.
 
 Để bật ReefAPI cho showroom, operator cần đặt `market.enabled: true`, `maxAgeDays`, `queryLimit` (1–50), `detailLimit` (1–5) và tùy chọn `regionId` từ danh sách khu vực Chợ Tốt. Đặt `pricing.minimumInternalSamples: 0` nếu showroom cho phép định giá dựa trên thị trường khi kho và lịch sử giao dịch thiếu xe tương đương. `minimumSamples` vẫn áp dụng cho tổng số mẫu đủ điều kiện. Cập nhật `pricingVersion` khi đổi chính sách. Lượt chưa có kết quả từ phiên bản cũ cần tạo lượt mới.
 
 Đặt `TRUSTCAR_CPO_REEFAPI_API_KEY` trong kho cấu hình phía server. `TRUSTCAR_CPO_REEFAPI_TIMEOUT_MS` mặc định 5000 ms. Khi thị trường được bật và key có sẵn, mỗi lượt có một search và tối đa `detailLimit` lượt đọc chi tiết. [Tài liệu ReefAPI](https://reefapi.com/docs/chotot)
+
+### Danh mục ảnh chung
+
+10 mục ảnh bắt buộc và 8 mục tự chọn nằm trong `src/helpers/customer_cpo/domain/photoCatalog.js`, dùng chung cho xe xăng và xe điện. Câu hỏi kiểu `IMAGE` trong `fields` và `valuationFields` của cấu hình bị bỏ qua. Mã mục được lưu cùng ảnh của khách nên không đổi; tên và hướng dẫn thì đổi được.
+
+- Tiêu chí `EVIDENCE` phải có `evidenceField` là một mã trong danh mục, ví dụ `photo_engine_bay`. Trỏ sai thì API phiếu trả `503 FEATURE_UNAVAILABLE` và log nêu tên tiêu chí.
+- Trước khi chạy bản backend này trên một máy, chạy `npm run check:photo-config`. Lệnh chỉ đọc cấu hình, không kết nối database và không in giá trị cấu hình.
+- Nộp phiếu hoặc gửi hồ sơ khi thiếu ảnh bắt buộc trả `422 ASSESSMENT_PHOTOS_REQUIRED`, `errors[].field` là mã mục còn thiếu.
+- `DELETE /customer/vehicle-assessments/:id/evidence/:evidenceId` xóa một ảnh khi phiếu còn là bản nháp.
 
 ## Nguồn và cách tính hiện tại
 

@@ -1,0 +1,123 @@
+/**
+ * @file helpers/sell_requests/domain/status.js
+ * @description States of a sell request, the only transitions allowed between them, and the
+ * errors every layer of the feature raises. Pure: no database, no clock.
+ */
+
+export const SellRequestStatus = Object.freeze({
+  SUBMITTED: 'SUBMITTED',
+  IN_REVIEW: 'IN_REVIEW',
+  QUOTED: 'QUOTED',
+  VISIT_SCHEDULED: 'VISIT_SCHEDULED',
+  REJECTED: 'REJECTED',
+  WITHDRAWN: 'WITHDRAWN',
+  VISIT_MISSED: 'VISIT_MISSED',
+  INSPECTING: 'INSPECTING',
+  OFFERED: 'OFFERED',
+  SALE_AGREED: 'SALE_AGREED',
+  PURCHASE_REVIEW: 'PURCHASE_REVIEW',
+  PURCHASE_APPROVED: 'PURCHASE_APPROVED',
+  CONSIGNMENT_REQUESTED: 'CONSIGNMENT_REQUESTED',
+  RETURNED: 'RETURNED',
+});
+
+export const SellRequestAction = Object.freeze({
+  SUBMIT: 'SUBMIT',
+  CLAIM: 'CLAIM',
+  SAVE_REVIEW: 'SAVE_REVIEW',
+  QUOTE: 'QUOTE',
+  REJECT: 'REJECT',
+  REASSIGN: 'REASSIGN',
+  ACCEPT: 'ACCEPT',
+  RESCHEDULE: 'RESCHEDULE',
+  WITHDRAW: 'WITHDRAW',
+  ARRIVE: 'ARRIVE',
+  MISS_VISIT: 'MISS_VISIT',
+  SAVE_INSPECTION: 'SAVE_INSPECTION',
+  CHANGE_PHOTOS: 'CHANGE_PHOTOS',
+  OFFER: 'OFFER',
+  RETURN_CAR: 'RETURN_CAR',
+  SELL: 'SELL',
+  CONSIGN: 'CONSIGN',
+  DECLINE_OFFER: 'DECLINE_OFFER',
+  SEND_PURCHASE: 'SEND_PURCHASE',
+  APPROVE_PURCHASE: 'APPROVE_PURCHASE',
+  REJECT_PURCHASE: 'REJECT_PURCHASE',
+});
+
+const {
+  SUBMITTED, IN_REVIEW, QUOTED, VISIT_SCHEDULED, REJECTED, WITHDRAWN, VISIT_MISSED, INSPECTING, OFFERED,
+  SALE_AGREED, PURCHASE_REVIEW, PURCHASE_APPROVED, CONSIGNMENT_REQUESTED, RETURNED,
+} = SellRequestStatus;
+
+const claimedStatuses = [
+  IN_REVIEW, QUOTED, VISIT_SCHEDULED, VISIT_MISSED, INSPECTING, OFFERED, SALE_AGREED, PURCHASE_REVIEW, CONSIGNMENT_REQUESTED,
+];
+
+/** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-069 */
+export const OPEN_SELL_REQUEST_STATUSES = Object.freeze([SUBMITTED, ...claimedStatuses]);
+
+/** `to: null` keeps the current state. */
+const transitions = Object.freeze({
+  [SellRequestAction.CLAIM]: { from: [SUBMITTED], to: IN_REVIEW },
+  [SellRequestAction.SAVE_REVIEW]: { from: [IN_REVIEW], to: null },
+  [SellRequestAction.QUOTE]: { from: [IN_REVIEW, QUOTED], to: QUOTED },
+  [SellRequestAction.REJECT]: { from: [IN_REVIEW], to: REJECTED },
+  [SellRequestAction.REASSIGN]: { from: claimedStatuses, to: null },
+  [SellRequestAction.ACCEPT]: { from: [QUOTED], to: VISIT_SCHEDULED },
+  [SellRequestAction.RESCHEDULE]: { from: [VISIT_SCHEDULED, VISIT_MISSED], to: VISIT_SCHEDULED },
+  [SellRequestAction.WITHDRAW]: { from: OPEN_SELL_REQUEST_STATUSES, to: WITHDRAWN },
+  [SellRequestAction.ARRIVE]: { from: [VISIT_SCHEDULED], to: INSPECTING },
+  [SellRequestAction.MISS_VISIT]: { from: [VISIT_SCHEDULED], to: VISIT_MISSED },
+  [SellRequestAction.SAVE_INSPECTION]: { from: [INSPECTING], to: null },
+  [SellRequestAction.CHANGE_PHOTOS]: { from: [INSPECTING], to: null },
+  [SellRequestAction.OFFER]: { from: [INSPECTING, OFFERED, SALE_AGREED], to: OFFERED },
+  [SellRequestAction.RETURN_CAR]: { from: [INSPECTING, SALE_AGREED], to: RETURNED },
+  [SellRequestAction.SELL]: { from: [OFFERED], to: SALE_AGREED },
+  [SellRequestAction.CONSIGN]: { from: [OFFERED], to: CONSIGNMENT_REQUESTED },
+  [SellRequestAction.DECLINE_OFFER]: { from: [OFFERED], to: RETURNED },
+  [SellRequestAction.SEND_PURCHASE]: { from: [SALE_AGREED], to: PURCHASE_REVIEW },
+  [SellRequestAction.APPROVE_PURCHASE]: { from: [PURCHASE_REVIEW], to: PURCHASE_APPROVED },
+  [SellRequestAction.REJECT_PURCHASE]: { from: [PURCHASE_REVIEW], to: SALE_AGREED },
+});
+
+const errors = Object.freeze({
+  VALIDATION_ERROR: [422, 'Dữ liệu không hợp lệ. Vui lòng kiểm tra lại.'],
+  REASON_REQUIRED: [422, 'Vui lòng nhập lý do.'],
+  UNAUTHENTICATED: [401, 'Vui lòng đăng nhập.'],
+  FORBIDDEN: [403, 'Bạn không có quyền thực hiện thao tác này.'],
+  SELL_REQUEST_NOT_FOUND: [404, 'Không tìm thấy hồ sơ bán xe.'],
+  ASSESSMENT_NOT_FOUND: [404, 'Không tìm thấy phiếu tự đánh giá.'],
+  ASSESSMENT_NOT_SUBMITTED: [409, 'Vui lòng nộp phiếu tự đánh giá trước khi gửi hồ sơ.'],
+  ASSESSMENT_PHOTOS_REQUIRED: [422, 'Phiếu này còn thiếu ảnh bắt buộc.'],
+  SELL_REQUEST_ALREADY_OPEN: [409, 'Phiếu này đang có một hồ sơ bán xe chưa kết thúc.'],
+  SELL_REQUEST_REFERENCE_CONFLICT: [409, 'Mã gửi đã được dùng cho hồ sơ khác.'],
+  SELL_REQUEST_STATE_CONFLICT: [409, 'Hồ sơ đã thay đổi. Vui lòng tải lại.'],
+  QUOTE_VERSION_CHANGED: [409, 'Showroom đã cập nhật báo giá. Vui lòng xem lại trước khi đồng ý.'],
+  OFFER_VERSION_CHANGED: [409, 'Showroom đã cập nhật giá mua. Vui lòng xem lại trước khi trả lời.'],
+  VISIT_TIME_MISMATCH: [409, 'Chưa tới thời điểm xác nhận theo lịch hẹn.'],
+  SELF_APPROVAL_NOT_ALLOWED: [403, 'Bạn đã lập đề nghị mua này. Cần Manager khác duyệt.'],
+  SELL_REQUEST_LIMIT: [429, 'Bạn đã gửi quá nhiều hồ sơ trong 24 giờ. Vui lòng thử lại sau.'],
+  SELL_REQUEST_UNAVAILABLE: [503, 'Tạm thời chưa thể xử lý hồ sơ bán xe. Vui lòng thử lại.'],
+});
+
+export const isSellRequestErrorCode = code => Object.hasOwn(errors, code ?? '');
+
+export function sellRequestError(code) {
+  const [statusCode, message] = errors[code];
+  return Object.assign(new Error(message), { code, statusCode });
+}
+
+export const isOpenStatus = status => OPEN_SELL_REQUEST_STATUSES.includes(status);
+
+/**
+ * State after `action`, or a conflict when the current state does not allow it.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-010
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-015
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-027
+ */
+export function nextStatus(action, current) {
+  const rule = transitions[action];
+  if (!rule?.from.includes(current)) throw sellRequestError('SELL_REQUEST_STATE_CONFLICT');
+  return rule.to ?? current;
+}

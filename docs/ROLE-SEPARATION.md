@@ -28,6 +28,11 @@ permission nhưng route chặn bằng role).
 | Lập draft, điền checklist, upload ảnh kiểm định | ✅ | ❌ | ✅ |
 | Nộp biên bản (submit) | ✅ | ❌ | ✅ |
 | Duyệt / từ chối CPO | ✅ | ❌ | ❌ |
+| Hồ sơ khách bán xe: xem | ✅ | ✅ | ✅ |
+| Hồ sơ khách bán xe: nhận, thẩm định, gửi giá, từ chối | ✅ (mọi hồ sơ) | ❌ | ✅ (hồ sơ mình nhận) |
+| Hồ sơ khách bán xe: giao lại cho người khác | ✅ | ❌ | ❌ |
+| Hồ sơ khách bán xe: ghi khách đến, thẩm định lần 2, gửi giá mua, trả xe | ✅ (mọi hồ sơ) | ❌ | ✅ (hồ sơ mình nhận) |
+| Hồ sơ khách bán xe: duyệt mua, từ chối duyệt | ✅ (trừ giá do chính mình lập) | ❌ | ❌ |
 | **Đưa xe APPROVED_CPO lên sàn bán** | ✅ | ✅ | ❌ |
 | Quản lý người dùng, cấu hình, nhật ký | ✅ | ❌ | ❌ |
 

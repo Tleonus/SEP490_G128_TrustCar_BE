@@ -1,5 +1,6 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { createSubmitSellRequest } from '../src/helpers/customer_cpo/usecases/submitSellRequest.js';
+import { requiredPhotoAnswers, requiredPhotos } from './helpers/fakeSellRequests.js';
 
 const actor = { id: 'user-1', customerId: 'customer-1' };
 const command = {
@@ -11,8 +12,9 @@ const receivedAt = new Date(asOf).toISOString();
 const assessment = {
   id: command.assessmentId, ownerId: actor.customerId, status: 'SUBMITTED', templateKey: 'GASOLINE', revision: 2,
   submittedAt: '2026-11-29T03:00:00.000Z',
+  evidence: requiredPhotos,
   submission: {
-    answers: { mileage: 70000, photos: ['private-photo'] }, evidenceIds: ['private-photo'],
+    answers: { mileage: 70000, ...requiredPhotoAnswers }, evidenceIds: requiredPhotos.map(({ id }) => id),
     policyVersion: 'policy-1', assessment: { status: 'INELIGIBLE', reasons: ['CRITERION_NOT_MET'] }, missingFieldIds: [],
   },
 };
@@ -24,7 +26,8 @@ const attempt = {
     sources: [{ id: 'internal-price-record', priceVnd: 460000000 }],
   } },
 };
-const defaultReceipt = { id: 'sell-1', status: 'RECEIVED', receivedAt };
+const defaultReceipt = { id: 'sell-1', code: 'SR-1', status: 'SUBMITTED', receivedAt };
+const form = { fields: [{ id: 'mileage', label: 'Số km đã đi' }], criteria: [{ id: 'ENGINE', label: 'Động cơ' }] };
 
 function fixture({ record = structuredClone(assessment), valuation = null } = {}) {
   const records = new Map();
@@ -35,12 +38,15 @@ function fixture({ record = structuredClone(assessment), valuation = null } = {}
     find: jest.fn(async scope => structuredClone(records.get(key(scope)) ?? null)),
     createIfAbsent: jest.fn(async (scope, data) => {
       const ref = key(scope);
-      if (!records.has(ref)) records.set(ref, structuredClone({ ...scope, ...data, id: `sell-${records.size + 1}` }));
+      if (!records.has(ref)) records.set(ref, structuredClone({ ...scope, ...data, id: `sell-${records.size + 1}`, code: `SR-${records.size + 1}` }));
       return structuredClone(records.get(ref));
     }),
+    countSince: jest.fn(async () => 0),
   };
   return {
-    submit: createSubmitSellRequest({ drafts, valuations, sellRequests, now: () => asOf }),
+    submit: createSubmitSellRequest({
+      drafts, valuations, sellRequests, templates: { describe: async () => form }, now: () => asOf,
+    }),
     record, records, drafts, valuations, sellRequests,
   };
 }
@@ -53,13 +59,36 @@ describe('Customer CPO sell request submission', () => {
       input: { assessmentId: command.assessmentId, contactPhone: '0900000001', desiredPriceVnd: null },
       assessmentSnapshot: {
         templateKey: assessment.templateKey, revision: assessment.revision, submittedAt: assessment.submittedAt,
-        submission: assessment.submission,
+        submission: assessment.submission, evidence: requiredPhotos, ...form,
       },
       valuationSnapshot: null,
       receivedBy: actor.id,
       receivedAt,
+      updatedAt: receivedAt,
+      status: 'SUBMITTED', assignee: null, draft: null, quotes: [], visit: null, closedReason: null,
+      history: [expect.objectContaining({ at: receivedAt, action: 'SUBMIT', actorId: actor.id, to: 'SUBMITTED' })],
     });
     expect(record).toEqual(assessment);
+  });
+
+  test('refuses an assessment submitted without the required photos, but still replays an earlier request', async () => {
+    const { submit, record, sellRequests, records } = fixture();
+    const receipt = await submit(actor, command);
+    delete record.submission.answers.photo_front;
+    record.submission.answers.photo_rear = requiredPhotoAnswers.photo_left;
+    await expect(submit(actor, command)).resolves.toEqual(receipt);
+    await expect(submit(actor, { ...command, requestRef: 'ref-2' })).rejects.toMatchObject({
+      code: 'ASSESSMENT_PHOTOS_REQUIRED', statusCode: 422, errors: [{ field: 'photo_front' }, { field: 'photo_rear' }],
+    });
+    expect(sellRequests.createIfAbsent).toHaveBeenCalledTimes(1);
+    expect(records.size).toBe(1);
+  });
+
+  test('keeps only the photos that were part of the submission', async () => {
+    const extra = { id: 'unused', fieldId: 'photo_tires', phase: 'assessment' };
+    const { submit, sellRequests } = fixture({ record: { ...structuredClone(assessment), evidence: [...requiredPhotos, extra] } });
+    await submit(actor, command);
+    expect((await sellRequests.find(scope)).assessmentSnapshot.evidence).toEqual(requiredPhotos);
   });
 
   test('captures the original assessment and scoped reference price while keeping negotiation price separate', async () => {
@@ -73,7 +102,7 @@ describe('Customer CPO sell request submission', () => {
     record.submission.evidenceIds.push('later-photo');
     const saved = await sellRequests.find(scope);
     expect(saved.input).toEqual({ assessmentId: command.assessmentId, contactPhone: '0900000001', desiredPriceVnd: 500000000 });
-    expect(saved.assessmentSnapshot.submission.evidenceIds).toEqual(['private-photo']);
+    expect(saved.assessmentSnapshot.submission.evidenceIds).toEqual(assessment.submission.evidenceIds);
     expect(saved.valuationSnapshot).toEqual({
       attemptId: 'attempt-1', range: { minVnd: 430000000, maxVnd: 470000000 },
       asOf: asOf - 1000, method: 'COMPARABLE_VEHICLES', policyVersion: 'price-policy-2',
@@ -150,7 +179,7 @@ describe('Customer CPO sell request submission', () => {
     const other = { id: 'user-2', customerId: 'customer-2' };
     const otherCommand = { ...command, assessmentId: 'assessment-2' };
     drafts.findByOwner.mockResolvedValue({ ...assessment, id: otherCommand.assessmentId, ownerId: other.customerId });
-    await expect(submit(other, otherCommand)).resolves.toEqual({ ...defaultReceipt, id: 'sell-2' });
+    await expect(submit(other, otherCommand)).resolves.toEqual({ ...defaultReceipt, id: 'sell-2', code: 'SR-2' });
     expect(records.size).toBe(2);
   });
 

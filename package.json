@@ -15,7 +15,9 @@
     "test:coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
     "lint": "eslint src/ --ext .js",
     "migrate:appointment-holds": "node scripts/migrate-appointment-holds.js",
-    "migrate:roles": "node scripts/migrate-role-restructure.js"
+    "migrate:roles": "node scripts/migrate-role-restructure.js",
+    "setup:sell-requests": "node scripts/setup-sell-requests.js",
+    "check:photo-config": "node scripts/check-photo-config.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -1,4 +1,5 @@
 import { QuestionType, validateQuestionAnswer } from '../../inspections/domain/formDefinition.js';
+import { withoutRetiredPhotos } from '../domain/photoCatalog.js';
 
 const DRAFT = 'DRAFT';
 const { IMAGE } = QuestionType;
@@ -57,7 +58,7 @@ function readEvidenceIds(value, field) {
 async function prepareAnswers(merged, fields, ownsEvidence) {
   const answers = new Map();
   const missingFieldIds = [];
-  const evidenceIds = new Set();
+  const evidenceFields = new Map();
   for (const [id, value] of merged) {
     const field = fields.get(id);
     if (!field) throw invalidInput('answers');
@@ -68,11 +69,14 @@ async function prepareAnswers(merged, fields, ownsEvidence) {
     }
     const ids = readEvidenceIds(value, field);
     if (ids.length > 0) answers.set(id, ids);
-    for (const evidenceId of ids) evidenceIds.add(evidenceId);
+    for (const evidenceId of ids) {
+      if (evidenceFields.has(evidenceId)) throw invalidInput(`answers.${id}`);
+      evidenceFields.set(evidenceId, id);
+    }
   }
 
-  for (const evidenceId of evidenceIds) {
-    if (!await ownsEvidence(evidenceId)) {
+  for (const [evidenceId, fieldId] of evidenceFields) {
+    if (!await ownsEvidence(evidenceId, fieldId)) {
       throw draftError('ASSESSMENT_EVIDENCE_NOT_FOUND', 404, 'Không tìm thấy bằng chứng phù hợp với hồ sơ.');
     }
   }
@@ -96,6 +100,7 @@ export function createSaveAssessmentDraft({ templates, drafts, evidence }) {
    * @ears .sdd/features/kan-80-81-customer-cpo-sell-request/SPEC.md#REQ-001
    * @ears .sdd/features/kan-80-81-customer-cpo-sell-request/SPEC.md#REQ-002
    * @ears .sdd/features/kan-80-81-customer-cpo-sell-request/SPEC.md#REQ-017
+   * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-037
    */
   return async function saveAssessmentDraft(actor, command) {
     const ownerId = requireOwner(actor);
@@ -127,17 +132,18 @@ export function createSaveAssessmentDraft({ templates, drafts, evidence }) {
     if (template.revision !== revision) throw revisionConflict();
 
     const fields = getFields(template);
-    const merged = mergeAnswers(current?.answers ?? {}, answers, fields);
-    const prepared = await prepareAnswers(merged, fields, evidenceId => (
-      draftId !== null && evidence.belongsToDraft({ evidenceId, draftId, ownerId })
+    const saved = withoutRetiredPhotos(current?.answers ?? {}, current?.evidence, template.fields);
+    const merged = mergeAnswers(saved, answers, fields);
+    const prepared = await prepareAnswers(merged, fields, (evidenceId, fieldId) => (
+      draftId !== null && evidence.belongsToDraft({ evidenceId, draftId, ownerId, fieldId })
     ));
 
-    const saved = current === null
+    const written = current === null
       ? await drafts.create({ ownerId, status: DRAFT, templateKey, revision, answers: prepared.answers })
       : await drafts.updateIfCurrent({
         id: draftId, ownerId, status: DRAFT, templateKey, revision, version: current.version,
       }, { answers: prepared.answers });
-    if (!saved) throw draftError('ASSESSMENT_DRAFT_CONFLICT', 409, 'Hồ sơ đã thay đổi. Vui lòng tải lại.');
-    return { id: saved.id, status: DRAFT, templateKey, revision, ...prepared };
+    if (!written) throw draftError('ASSESSMENT_DRAFT_CONFLICT', 409, 'Hồ sơ đã thay đổi. Vui lòng tải lại.');
+    return { id: written.id, status: DRAFT, templateKey, revision, ...prepared };
   };
 }

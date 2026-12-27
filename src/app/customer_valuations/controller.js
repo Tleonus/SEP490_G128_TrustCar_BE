@@ -22,6 +22,7 @@ const knownErrors = new Map([
   ['ASSESSMENT_DRAFT_CONFLICT', [409, 'Hồ sơ đã thay đổi. Vui lòng tải lại.']],
   ['ASSESSMENT_TEMPLATE_NOT_AVAILABLE', [409, 'Chưa có mẫu tự đánh giá phù hợp.']],
   ['ASSESSMENT_EVIDENCE_LIMIT', [409, 'Mục này đã đủ số ảnh cho phép.']],
+  ['ASSESSMENT_PHOTOS_REQUIRED', [422, 'Còn thiếu ảnh bắt buộc.']],
   ['ASSESSMENT_MEDIA_UNAVAILABLE', [503, 'Hiện chưa thể lưu hoặc đọc ảnh. Vui lòng thử lại.']],
 ]);
 
@@ -35,7 +36,7 @@ export function respondError(error, _req, res, _next) {
   const message = known?.[1] ?? (isAuthError
     ? (status === 401 ? 'Vui lòng đăng nhập.' : 'Bạn không có quyền thực hiện thao tác này.')
     : 'Tạm thời chưa thể xử lý định giá. Vui lòng thử lại.');
-  return sendError(res, status, message, code);
+  return sendError(res, status, message, code, code === 'ASSESSMENT_PHOTOS_REQUIRED' ? error.errors : null);
 }
 
 const ownedId = req => validate(key, req.params.id);
@@ -95,6 +96,9 @@ export function createCustomerValuationController({ getApplication }) {
       const { bytes, contentType } = await invoke(req, 'readEvidence', ownedId(req), validate(key, req.params.evidenceId));
       res.type(contentType).set('X-Content-Type-Options', 'nosniff').send(bytes);
     }),
+    removeEvidence: handle(async (req, res) => (
+      send(res, await invoke(req, 'removeEvidence', ownedId(req), validate(key, req.params.evidenceId)))
+    )),
     submitAssessment: handle(async (req, res) => (
       send(res, await invoke(req, 'submit', { ...validate(submitInput, req.body), draftId: ownedId(req) }))
     )),
