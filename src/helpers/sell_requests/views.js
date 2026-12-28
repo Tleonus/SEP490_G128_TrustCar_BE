@@ -7,15 +7,18 @@
 import { latestQuote, QUOTE_NOTICE } from './domain/quote.js';
 import { latestOffer, OFFER_NOTICE } from './domain/offer.js';
 import { SellRequestAction } from './domain/status.js';
+import { customerHandover, handoverHandlerOf, staffHandover } from './handoverViews.js';
 import { contractHandlerOf, customerContract, historyFor, staffContract } from './contractViews.js';
 
 const {
   SAVE_REVIEW, REASSIGN, SAVE_INSPECTION, CHANGE_PHOTOS, SEND_PURCHASE, REJECT_PURCHASE,
   CLAIM_CONTRACT, REASSIGN_CONTRACT, SAVE_CONTRACT, SUBMIT_CONTRACT, REJECT_CONTRACT, REOPEN_CONTRACT,
+  CLAIM_HANDOVER, REASSIGN_HANDOVER, SAVE_HANDOVER, SUBMIT_HANDOVER, REJECT_HANDOVER,
 } = SellRequestAction;
 const internalActions = new Set([
   SAVE_REVIEW, REASSIGN, SAVE_INSPECTION, CHANGE_PHOTOS, SEND_PURCHASE, REJECT_PURCHASE,
   CLAIM_CONTRACT, REASSIGN_CONTRACT, SAVE_CONTRACT, SUBMIT_CONTRACT, REJECT_CONTRACT, REOPEN_CONTRACT,
+  CLAIM_HANDOVER, REASSIGN_HANDOVER, SAVE_HANDOVER, SUBMIT_HANDOVER, REJECT_HANDOVER,
 ]);
 const vehicleFields = ['make', 'model', 'variant', 'year', 'mileage'];
 
@@ -83,6 +86,7 @@ export function customerDetail(record) {
     offer: customerOffer(record),
     decision: decisionOf(record),
     contract: customerContract(record),
+    handover: customerHandover(record),
     closedReason: record.closedReason,
     milestones: record.history.filter(({ action }) => !internalActions.has(action))
       .map(({ at, action, to }) => ({ at, action, status: to })),
@@ -90,7 +94,10 @@ export function customerDetail(record) {
 }
 
 export function staffSummary(record, customerName = null) {
-  return { ...summary(record), customerName, assignee: record.assignee, contractHandler: contractHandlerOf(record) };
+  return {
+    ...summary(record), customerName, assignee: record.assignee, contractHandler: contractHandlerOf(record),
+    handoverHandler: handoverHandlerOf(record),
+  };
 }
 
 const optionLabel = (field, value) => field.config?.options?.find(option => option.id === value)?.label ?? value;
@@ -135,8 +142,9 @@ function photosOf({ fields = [], evidence = [] }) {
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-041
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-063
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-086
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-108
  */
-export function staffDetail(record, customerName = null, { withContract = false } = {}) {
+export function staffDetail(record, customerName = null, { withContract = false, withHandover = false } = {}) {
   const snapshot = record.assessmentSnapshot;
   return {
     ...staffSummary(record, customerName),
@@ -156,7 +164,8 @@ export function staffDetail(record, customerName = null, { withContract = false 
     decision: decisionOf(record),
     purchase: record.purchase ?? null,
     contract: withContract ? staffContract(record) : null,
+    handover: withHandover ? staffHandover(record) : null,
     closedReason: record.closedReason,
-    history: historyFor(record, { withContract }),
+    history: historyFor(record, { withContract, withHandover }),
   };
 }

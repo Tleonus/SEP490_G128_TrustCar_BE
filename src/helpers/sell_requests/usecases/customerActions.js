@@ -4,6 +4,7 @@
  * the visit, move the visit, answer the purchase offer, stop.
  */
 
+import { approvedHandover } from '../domain/handover.js';
 import { nextStatus, SellRequestAction, SellRequestStatus, sellRequestError } from '../domain/status.js';
 import { latestOffer, requireLatestOffer } from '../domain/offer.js';
 import { latestQuote, normalizeNote } from '../domain/quote.js';
@@ -18,10 +19,10 @@ export const OFFER_CHOICES = Object.freeze(Object.keys(decisionActions));
 
 /**
  * @param {{ sellRequests: object, businessHours: () => Promise<object>, inspectionMedia: { read: Function },
- *   notify?: Function, now?: () => number }} ports
+ *   handoverMedia: { read: Function }, notify?: Function, now?: () => number }} ports
  */
 export function createCustomerSellRequestActions({
-  sellRequests, businessHours, inspectionMedia, notify = () => {}, now = Date.now,
+  sellRequests, businessHours, inspectionMedia, handoverMedia, notify = () => {}, now = Date.now,
 }) {
   /** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-028 */
   async function readOwned(actor, id) {
@@ -138,6 +139,17 @@ export function createCustomerSellRequestActions({
       const photo = record.inspection?.photos.find(item => item.id === photoId);
       if (!photo || !latestOffer(record)?.photoIds.includes(photoId)) throw sellRequestError('SELL_REQUEST_NOT_FOUND');
       return inspectionMedia.read(photo);
+    },
+
+    /**
+     * Only photos of the approved handover record.
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-119
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-120
+     */
+    async readHandoverPhoto(actor, id, photoId) {
+      const photo = approvedHandover(await readOwned(actor, id))?.photos.find(item => item.id === photoId);
+      if (!photo) throw sellRequestError('SELL_REQUEST_NOT_FOUND');
+      return handoverMedia.read(photo);
     },
 
     /** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-026 */

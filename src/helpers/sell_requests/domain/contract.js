@@ -21,15 +21,15 @@ export const ContractVersionStatus = Object.freeze({
 });
 
 const plain = value => value.trim().replace(/\s+/g, ' ');
-const upper = value => plain(value).toUpperCase();
+export const upper = value => plain(value).toUpperCase();
 
-const text = (max, clean = plain, valid = () => true) => value => {
+export const text = (max, clean = plain, valid = () => true) => value => {
   if (typeof value !== 'string') return undefined;
   const result = clean(value);
   if (result === '') return null;
   return result.length <= max && valid(result) ? result : undefined;
 };
-const whole = (min, max) => value => (Number.isSafeInteger(value) && value >= min && value <= max ? value : undefined);
+export const whole = (min, max) => value => (Number.isSafeInteger(value) && value >= min && value <= max ? value : undefined);
 const price = value => (isPrice(value) ? value : undefined);
 
 /** Each reader returns the stored value, null when empty, or undefined when it is not acceptable. */
@@ -57,6 +57,23 @@ function moneyErrors({ location, minPriceVnd, feeVnd, payableVnd }) {
 }
 
 /**
+ * Reads every known field; `wrong` names the unknown, unusable and, when `complete`, missing ones.
+ * @returns {{ values: object, wrong: string[] }}
+ */
+export function readFields(input, fieldReaders, { complete, optional }) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw sellRequestError('VALIDATION_ERROR');
+  const wrong = Object.keys(input).filter(field => !Object.hasOwn(fieldReaders, field));
+  const values = {};
+  for (const [field, readValue] of Object.entries(fieldReaders)) {
+    const given = input[field] ?? null;
+    const value = given === null ? null : readValue(given);
+    if (value === undefined || (complete && value === null && !optional.has(field))) wrong.push(field);
+    values[field] = value ?? null;
+  }
+  return { values, wrong };
+}
+
+/**
  * A draft may miss anything but may not hold unusable values; `complete` is what the Manager gets.
  * The error lists every field to correct.
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-074
@@ -64,15 +81,7 @@ function moneyErrors({ location, minPriceVnd, feeVnd, payableVnd }) {
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-083
  */
 export function normalizeTerms(input, { complete = false } = {}) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw sellRequestError('VALIDATION_ERROR');
-  const wrong = Object.keys(input).filter(field => !Object.hasOwn(readers, field));
-  const terms = {};
-  for (const [field, readValue] of Object.entries(readers)) {
-    const given = input[field] ?? null;
-    const value = given === null ? null : readValue(given);
-    if (value === undefined || (complete && value === null && !optionalFields.has(field))) wrong.push(field);
-    terms[field] = value ?? null;
-  }
+  const { values: terms, wrong } = readFields(input, readers, { complete, optional: optionalFields });
   if (complete) wrong.push(...moneyErrors(terms).filter(field => !wrong.includes(field)));
   if (wrong.length > 0) throw sellRequestError('VALIDATION_ERROR', wrong);
   return terms;

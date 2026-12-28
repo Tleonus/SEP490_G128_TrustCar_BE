@@ -7,6 +7,7 @@
 
 import { createHash, randomInt } from 'node:crypto';
 import { isOpenStatus, sellRequestError } from '../../helpers/sell_requests/domain/status.js';
+import { ContractLocation, ContractVersionStatus } from '../../helpers/sell_requests/domain/contract.js';
 import { missingIndexes } from '../../migrations/sellRequestIndexes.js';
 
 const afterWrite = { returnDocument: 'after', includeResultMetadata: false };
@@ -22,6 +23,16 @@ const requestId = ({ ownerId, requestRef }) => {
   if (!isId(ownerId) || !isId(requestRef)) throw new TypeError('Invalid sell request scope.');
   return createHash('sha256').update(JSON.stringify([ownerId, requestRef])).digest('hex');
 };
+
+/**
+ * Delivery staff only reach cars kept at the showroom, whatever state they ask for. At most one
+ * version of a contract is ever approved.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-114
+ */
+const deliveryScope = (statuses, status) => ({
+  status: { $in: status ? statuses.filter(item => item === status) : [...statuses] },
+  'contract.versions': { $elemMatch: { status: ContractVersionStatus.APPROVED, 'terms.location': ContractLocation.SHOWROOM } },
+});
 
 function toRequest(record) {
   if (!record) return null;
@@ -101,9 +112,11 @@ export function createSellRequestRepository({ requests, makeCode = randomCode })
      * With `visitDay`, one day of visits in the order of the appointments.
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-045
      */
-    listForStaff: ({ status, assigneeId, contractHandlerId, visitDay }, paging) => findPage({
+    listForStaff: ({ status, assigneeId, contractHandlerId, handoverHandlerId, deliveryStatuses, visitDay }, paging) => findPage({
       ...(status ? { status } : {}), ...(assigneeId ? { 'assignee.id': assigneeId } : {}),
       ...(contractHandlerId ? { 'contract.handler.id': contractHandlerId } : {}),
+      ...(handoverHandlerId ? { 'handover.handler.id': handoverHandlerId } : {}),
+      ...(deliveryStatuses ? deliveryScope(deliveryStatuses, status) : {}),
       ...(visitDay ? { 'visit.scheduledAt': { $gte: visitDay.from, $lt: visitDay.to } } : {}),
     }, paging, visitDay ? { 'visit.scheduledAt': 1, _id: 1 } : undefined),
 

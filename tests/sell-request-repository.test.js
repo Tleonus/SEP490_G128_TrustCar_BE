@@ -125,4 +125,23 @@ describe('sell request repository', () => {
     expect(missingIndexes(existing)).toEqual([]);
     log.mockRestore();
   });
+
+  test('delivery staff only list showroom cars, also when they ask for another state', async () => {
+    const repository = createSellRequestRepository({ requests: fakeSellRequestCollection() });
+    const contract = (location, status = 'APPROVED') => ({ versions: [{ status: 'REOPENED', terms: { location: 'AT_SHOWROOM' } }, { status, terms: { location } }] });
+    const add = (reference, overrides) => repository.createIfAbsent(
+      { ownerId: 'customer-1', requestRef: reference }, data({ input: { assessmentId: reference }, ...overrides }),
+    );
+    const waiting = await add('a', { status: 'AWAITING_HANDOVER', contract: contract('AT_SHOWROOM'), handover: { handler: { id: 'd1' } } });
+    const active = await add('b', { status: 'CONSIGNMENT_ACTIVE', contract: contract('AT_SHOWROOM') });
+    await add('c', { status: 'CONSIGNMENT_ACTIVE', contract: contract('WITH_CUSTOMER') });
+    await add('d', { status: 'CONTRACT_SIGNED', contract: contract('AT_SHOWROOM') });
+    await add('e', {});
+    const deliveryStatuses = ['AWAITING_HANDOVER', 'HANDOVER_REVIEW', 'CONSIGNMENT_ACTIVE'];
+    const ids = async filter => (await repository.listForStaff({ deliveryStatuses, ...filter }, { page: 1, limit: 20 })).items.map(({ id }) => id).sort();
+    expect(await ids({})).toEqual([waiting.id, active.id].sort());
+    expect(await ids({ status: 'AWAITING_HANDOVER' })).toEqual([waiting.id]);
+    expect(await ids({ status: 'SUBMITTED' })).toEqual([]);
+    expect(await ids({ handoverHandlerId: 'd1' })).toEqual([waiting.id]);
+  });
 });

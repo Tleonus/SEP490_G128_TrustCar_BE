@@ -35,11 +35,15 @@ permission nhưng route chặn bằng role).
 | Hồ sơ khách bán xe: duyệt mua, từ chối duyệt | ✅ (trừ giá do chính mình lập) | ❌ | ❌ |
 | Hợp đồng ký gửi: nhận, soạn, in, tải bản ký, ghi nhận tiền, dừng trước khi ký | ✅ (mọi hồ sơ) | ✅ (hồ sơ mình nhận) | ❌ (chỉ thấy trạng thái) |
 | Hợp đồng ký gửi: duyệt, giao lại, hủy ghi nhận tiền, dừng sau khi ký | ✅ (không tự duyệt bản mình gửi) | ❌ | ❌ |
+| Biên bản nhận xe ký gửi: xem | ✅ | ✅ (hồ sơ mình phụ trách hợp đồng) | ❌ (chỉ thấy trạng thái) |
+| Biên bản nhận xe ký gửi: duyệt, trả lại, giao lại | ✅ (không tự duyệt bản mình gửi) | ❌ | ❌ |
 | **Đưa xe APPROVED_CPO lên sàn bán** | ✅ | ✅ | ❌ |
 | Quản lý người dùng, cấu hình, nhật ký | ✅ | ❌ | ❌ |
 
-`DELIVERY_STAFF` hiện chỉ đăng nhập, đổi mật khẩu và dùng hồ sơ của mình; mọi nghiệp vụ trong
-bảng đều bị chặn. Quyền giao nhận xe sẽ thêm cùng luồng giao nhận.
+`DELIVERY_STAFF` nhận xe ký gửi tại showroom: nhận việc, lập, in, tải bản ký và gửi biên bản trên hồ
+sơ mình nhận; `MANAGER` làm được mọi việc này. Vai trò này chỉ thấy hồ sơ có hợp đồng ghi xe để tại
+showroom, từ lúc chờ nhận xe, và không thấy giá, phí, khoản tiền, kết quả thẩm định. Quyền nằm ở API
+hồ sơ bán xe theo vai trò, không có permission mới; các nghiệp vụ khác trong bảng vẫn bị chặn.
 
 Quy tắc một dòng: **người kiểm định ký biên bản, người bán hàng bán xe, quản trị viên
 duyệt chứng nhận và quản trị hệ thống.** Ai kiêm nhiệm cả hai thì được gán cả hai role
@@ -67,7 +71,7 @@ MANAGER         = toàn bộ Permissions (gồm inspection:admin)
 SALES_STAFF     = car:* + customer:* + lead:* + appointment:* + report:view
                   + inspection:read (chỉ đọc) + service:read
 INSPECTOR_STAFF = car:read + inspection:read + inspection:write + inspection:submit
-DELIVERY_STAFF  = []
+DELIVERY_STAFF  = []  (API biên bản nhận xe chặn bằng vai trò)
 CUSTOMER        = []
 ```
 

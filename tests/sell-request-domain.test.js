@@ -12,7 +12,7 @@ const conflict = expect.objectContaining({ code: 'SELL_REQUEST_STATE_CONFLICT', 
 
 describe('sell request transitions', () => {
   const alreadySigned = expect.objectContaining({ code: 'CONTRACT_ALREADY_SIGNED', statusCode: 409 });
-  const signed = [S.CONTRACT_SIGNED, S.AWAITING_HANDOVER, S.CONSIGNMENT_ACTIVE];
+  const signed = [S.CONTRACT_SIGNED, S.AWAITING_HANDOVER, S.HANDOVER_REVIEW, S.CONSIGNMENT_ACTIVE];
   const afterConsigning = [S.CONTRACT_REVIEW, S.CONTRACT_APPROVED, ...signed];
   const allowed = {
     [A.CLAIM]: { [S.SUBMITTED]: S.IN_REVIEW },
@@ -49,6 +49,13 @@ describe('sell request transitions', () => {
     [A.VOID_PAYMENT]: { [S.AWAITING_HANDOVER]: S.CONTRACT_SIGNED, [S.CONSIGNMENT_ACTIVE]: S.CONTRACT_SIGNED },
     [A.STOP_CONTRACT]: Object.fromEntries([S.CONSIGNMENT_REQUESTED, S.CONTRACT_REVIEW, S.CONTRACT_APPROVED, S.CONTRACT_SIGNED]
       .map(status => [status, S.RETURNED])),
+    [A.CLAIM_HANDOVER]: { [S.AWAITING_HANDOVER]: S.AWAITING_HANDOVER },
+    [A.REASSIGN_HANDOVER]: { [S.AWAITING_HANDOVER]: S.AWAITING_HANDOVER, [S.HANDOVER_REVIEW]: S.HANDOVER_REVIEW },
+    [A.SAVE_HANDOVER]: { [S.AWAITING_HANDOVER]: S.AWAITING_HANDOVER },
+    [A.CHANGE_HANDOVER_FILES]: { [S.AWAITING_HANDOVER]: S.AWAITING_HANDOVER },
+    [A.SUBMIT_HANDOVER]: { [S.AWAITING_HANDOVER]: S.HANDOVER_REVIEW },
+    [A.APPROVE_HANDOVER]: { [S.HANDOVER_REVIEW]: S.CONSIGNMENT_ACTIVE },
+    [A.REJECT_HANDOVER]: { [S.HANDOVER_REVIEW]: S.AWAITING_HANDOVER },
   };
 
   test('every action is covered, and only four states are final', () => {
