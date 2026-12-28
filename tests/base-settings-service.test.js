@@ -8,7 +8,7 @@
 import { jest } from '@jest/globals';
 import SystemSetting from '../src/app/base_settings/model.js';
 import { getDefaultBaseSettings } from '../src/config/baseSettings.js';
-import { updateBaseSettings } from '../src/app/base_settings/service.js';
+import { getBaseSettings, updateBaseSettings } from '../src/app/base_settings/service.js';
 
 const lean = (value) => ({ lean: async () => value });
 
@@ -26,6 +26,26 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 const payload = (testDrive) => ({ ...getDefaultBaseSettings(), testDrive });
+
+describe('getBaseSettings showroom address', () => {
+  const address = 'Số 18 Hoàng Quán Chi, Cầu Giấy, Hà Nội';
+
+  test('uses the real address when nothing is saved', async () => {
+    expect((await getBaseSettings()).contact.address).toBe(address);
+  });
+
+  test('replaces a saved placeholder address and its map link, and keeps the other fields', async () => {
+    stored = { contact: { address: ' Quận 1, TP. Hồ Chí Minh ', mapUrl: 'https://www.google.com/maps/search/?api=1&query=Showroom+TrustCar%2C+Qu%E1%BA%ADn+1%2C+TP.+H%E1%BB%93+Ch%C3%AD+Minh', phone: '0900000009' } };
+    const { contact } = await getBaseSettings();
+    expect(contact).toMatchObject({ address, phone: '0900000009', showroomDisplay: `Showroom TrustCar, ${address}` });
+    expect(decodeURIComponent(contact.mapUrl)).toContain('Hoàng+Quán+Chi');
+  });
+
+  test('keeps an address the showroom chose', async () => {
+    stored = { contact: { address: '12 Đường Thử, Đà Nẵng' } };
+    expect((await getBaseSettings()).contact.address).toBe('12 Đường Thử, Đà Nẵng');
+  });
+});
 
 describe('updateBaseSettings test-drive hours', () => {
   test('saves edited slot times and refuses slots closer than one visit', async () => {

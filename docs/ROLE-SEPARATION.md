@@ -33,6 +33,8 @@ permission nhưng route chặn bằng role).
 | Hồ sơ khách bán xe: giao lại cho người khác | ✅ | ❌ | ❌ |
 | Hồ sơ khách bán xe: ghi khách đến, thẩm định lần 2, gửi giá mua, trả xe | ✅ (mọi hồ sơ) | ❌ | ✅ (hồ sơ mình nhận) |
 | Hồ sơ khách bán xe: duyệt mua, từ chối duyệt | ✅ (trừ giá do chính mình lập) | ❌ | ❌ |
+| Hợp đồng ký gửi: nhận, soạn, in, tải bản ký, ghi nhận tiền, dừng trước khi ký | ✅ (mọi hồ sơ) | ✅ (hồ sơ mình nhận) | ❌ (chỉ thấy trạng thái) |
+| Hợp đồng ký gửi: duyệt, giao lại, hủy ghi nhận tiền, dừng sau khi ký | ✅ (không tự duyệt bản mình gửi) | ❌ | ❌ |
 | **Đưa xe APPROVED_CPO lên sàn bán** | ✅ | ✅ | ❌ |
 | Quản lý người dùng, cấu hình, nhật ký | ✅ | ❌ | ❌ |
 

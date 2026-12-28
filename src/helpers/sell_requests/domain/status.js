@@ -19,6 +19,11 @@ export const SellRequestStatus = Object.freeze({
   PURCHASE_APPROVED: 'PURCHASE_APPROVED',
   CONSIGNMENT_REQUESTED: 'CONSIGNMENT_REQUESTED',
   RETURNED: 'RETURNED',
+  CONTRACT_REVIEW: 'CONTRACT_REVIEW',
+  CONTRACT_APPROVED: 'CONTRACT_APPROVED',
+  CONTRACT_SIGNED: 'CONTRACT_SIGNED',
+  AWAITING_HANDOVER: 'AWAITING_HANDOVER',
+  CONSIGNMENT_ACTIVE: 'CONSIGNMENT_ACTIVE',
 });
 
 export const SellRequestAction = Object.freeze({
@@ -43,19 +48,42 @@ export const SellRequestAction = Object.freeze({
   SEND_PURCHASE: 'SEND_PURCHASE',
   APPROVE_PURCHASE: 'APPROVE_PURCHASE',
   REJECT_PURCHASE: 'REJECT_PURCHASE',
+  CLAIM_CONTRACT: 'CLAIM_CONTRACT',
+  REASSIGN_CONTRACT: 'REASSIGN_CONTRACT',
+  SAVE_CONTRACT: 'SAVE_CONTRACT',
+  SUBMIT_CONTRACT: 'SUBMIT_CONTRACT',
+  APPROVE_CONTRACT: 'APPROVE_CONTRACT',
+  REJECT_CONTRACT: 'REJECT_CONTRACT',
+  REOPEN_CONTRACT: 'REOPEN_CONTRACT',
+  CHANGE_PAGES: 'CHANGE_PAGES',
+  SIGN_CONTRACT: 'SIGN_CONTRACT',
+  RECORD_PAYMENT: 'RECORD_PAYMENT',
+  VOID_PAYMENT: 'VOID_PAYMENT',
+  STOP_CONTRACT: 'STOP_CONTRACT',
 });
 
 const {
   SUBMITTED, IN_REVIEW, QUOTED, VISIT_SCHEDULED, REJECTED, WITHDRAWN, VISIT_MISSED, INSPECTING, OFFERED,
   SALE_AGREED, PURCHASE_REVIEW, PURCHASE_APPROVED, CONSIGNMENT_REQUESTED, RETURNED,
+  CONTRACT_REVIEW, CONTRACT_APPROVED, CONTRACT_SIGNED, AWAITING_HANDOVER, CONSIGNMENT_ACTIVE,
 } = SellRequestStatus;
 
 const claimedStatuses = [
   IN_REVIEW, QUOTED, VISIT_SCHEDULED, VISIT_MISSED, INSPECTING, OFFERED, SALE_AGREED, PURCHASE_REVIEW, CONSIGNMENT_REQUESTED,
 ];
 
-/** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-069 */
-export const OPEN_SELL_REQUEST_STATUSES = Object.freeze([SUBMITTED, ...claimedStatuses]);
+const unsignedContractStatuses = [CONTRACT_REVIEW, CONTRACT_APPROVED];
+const signedContractStatuses = [CONTRACT_SIGNED, AWAITING_HANDOVER, CONSIGNMENT_ACTIVE];
+/** From the customer's choice to consign until the request ends. */
+export const CONTRACT_STATUSES = Object.freeze([CONSIGNMENT_REQUESTED, ...unsignedContractStatuses, ...signedContractStatuses]);
+
+/**
+ * A running consignment is still open, so the same car cannot be sent in twice.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-069
+ */
+export const OPEN_SELL_REQUEST_STATUSES = Object.freeze([
+  SUBMITTED, ...claimedStatuses, ...unsignedContractStatuses, ...signedContractStatuses,
+]);
 
 /** `to: null` keeps the current state. */
 const transitions = Object.freeze({
@@ -66,7 +94,7 @@ const transitions = Object.freeze({
   [SellRequestAction.REASSIGN]: { from: claimedStatuses, to: null },
   [SellRequestAction.ACCEPT]: { from: [QUOTED], to: VISIT_SCHEDULED },
   [SellRequestAction.RESCHEDULE]: { from: [VISIT_SCHEDULED, VISIT_MISSED], to: VISIT_SCHEDULED },
-  [SellRequestAction.WITHDRAW]: { from: OPEN_SELL_REQUEST_STATUSES, to: WITHDRAWN },
+  [SellRequestAction.WITHDRAW]: { from: [SUBMITTED, ...claimedStatuses, ...unsignedContractStatuses], to: WITHDRAWN },
   [SellRequestAction.ARRIVE]: { from: [VISIT_SCHEDULED], to: INSPECTING },
   [SellRequestAction.MISS_VISIT]: { from: [VISIT_SCHEDULED], to: VISIT_MISSED },
   [SellRequestAction.SAVE_INSPECTION]: { from: [INSPECTING], to: null },
@@ -79,7 +107,22 @@ const transitions = Object.freeze({
   [SellRequestAction.SEND_PURCHASE]: { from: [SALE_AGREED], to: PURCHASE_REVIEW },
   [SellRequestAction.APPROVE_PURCHASE]: { from: [PURCHASE_REVIEW], to: PURCHASE_APPROVED },
   [SellRequestAction.REJECT_PURCHASE]: { from: [PURCHASE_REVIEW], to: SALE_AGREED },
+  [SellRequestAction.CLAIM_CONTRACT]: { from: [CONSIGNMENT_REQUESTED], to: null },
+  [SellRequestAction.REASSIGN_CONTRACT]: { from: CONTRACT_STATUSES, to: null },
+  [SellRequestAction.SAVE_CONTRACT]: { from: [CONSIGNMENT_REQUESTED], to: null },
+  [SellRequestAction.SUBMIT_CONTRACT]: { from: [CONSIGNMENT_REQUESTED], to: CONTRACT_REVIEW },
+  [SellRequestAction.APPROVE_CONTRACT]: { from: [CONTRACT_REVIEW], to: CONTRACT_APPROVED },
+  [SellRequestAction.REJECT_CONTRACT]: { from: [CONTRACT_REVIEW], to: CONSIGNMENT_REQUESTED },
+  [SellRequestAction.REOPEN_CONTRACT]: { from: [CONTRACT_APPROVED], to: CONSIGNMENT_REQUESTED },
+  [SellRequestAction.CHANGE_PAGES]: { from: [CONTRACT_APPROVED], to: null },
+  [SellRequestAction.SIGN_CONTRACT]: { from: [CONTRACT_APPROVED], to: CONTRACT_SIGNED },
+  // Where the car stays decides the next state; see statusAfterPayment.
+  [SellRequestAction.RECORD_PAYMENT]: { from: [CONTRACT_SIGNED], to: null },
+  [SellRequestAction.VOID_PAYMENT]: { from: [AWAITING_HANDOVER, CONSIGNMENT_ACTIVE], to: CONTRACT_SIGNED },
+  [SellRequestAction.STOP_CONTRACT]: { from: [CONSIGNMENT_REQUESTED, ...unsignedContractStatuses, CONTRACT_SIGNED], to: RETURNED },
 });
+
+const endingActions = [SellRequestAction.WITHDRAW, SellRequestAction.STOP_CONTRACT];
 
 const errors = Object.freeze({
   VALIDATION_ERROR: [422, 'Dữ liệu không hợp lệ. Vui lòng kiểm tra lại.'],
@@ -96,16 +139,20 @@ const errors = Object.freeze({
   QUOTE_VERSION_CHANGED: [409, 'Showroom đã cập nhật báo giá. Vui lòng xem lại trước khi đồng ý.'],
   OFFER_VERSION_CHANGED: [409, 'Showroom đã cập nhật giá mua. Vui lòng xem lại trước khi trả lời.'],
   VISIT_TIME_MISMATCH: [409, 'Chưa tới thời điểm xác nhận theo lịch hẹn.'],
-  SELF_APPROVAL_NOT_ALLOWED: [403, 'Bạn đã lập đề nghị mua này. Cần Manager khác duyệt.'],
+  SELF_APPROVAL_NOT_ALLOWED: [403, 'Bạn là người lập nên không tự duyệt được. Cần Manager khác duyệt.'],
+  CONTRACT_PAGES_REQUIRED: [422, 'Cần tải ảnh bản đã ký trước khi xác nhận.'],
+  PAYMENT_AMOUNT_MISMATCH: [422, 'Số tiền không khớp khoản phải nộp trong hợp đồng.'],
+  CONTRACT_ALREADY_SIGNED: [409, 'Hợp đồng đã ký. Vui lòng liên hệ showroom.'],
   SELL_REQUEST_LIMIT: [429, 'Bạn đã gửi quá nhiều hồ sơ trong 24 giờ. Vui lòng thử lại sau.'],
   SELL_REQUEST_UNAVAILABLE: [503, 'Tạm thời chưa thể xử lý hồ sơ bán xe. Vui lòng thử lại.'],
 });
 
 export const isSellRequestErrorCode = code => Object.hasOwn(errors, code ?? '');
 
-export function sellRequestError(code) {
+/** `fields` names the inputs that have to be corrected. */
+export function sellRequestError(code, fields) {
   const [statusCode, message] = errors[code];
-  return Object.assign(new Error(message), { code, statusCode });
+  return Object.assign(new Error(message), { code, statusCode, ...(fields ? { errors: fields } : {}) });
 }
 
 export const isOpenStatus = status => OPEN_SELL_REQUEST_STATUSES.includes(status);
@@ -115,9 +162,13 @@ export const isOpenStatus = status => OPEN_SELL_REQUEST_STATUSES.includes(status
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-010
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-015
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-027
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-094
  */
 export function nextStatus(action, current) {
   const rule = transitions[action];
-  if (!rule?.from.includes(current)) throw sellRequestError('SELL_REQUEST_STATE_CONFLICT');
+  if (!rule?.from.includes(current)) {
+    const signed = endingActions.includes(action) && signedContractStatuses.includes(current);
+    throw sellRequestError(signed ? 'CONTRACT_ALREADY_SIGNED' : 'SELL_REQUEST_STATE_CONFLICT');
+  }
   return rule.to ?? current;
 }

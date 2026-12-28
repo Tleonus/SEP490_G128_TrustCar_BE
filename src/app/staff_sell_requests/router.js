@@ -1,8 +1,8 @@
 /**
  * @file staff_sell_requests/router.js
  * @description Staff sell-request routes (/api/v1/staff/sell-requests). INSPECTOR_STAFF and
- * MANAGER process requests, only MANAGER decides to buy, SALES_STAFF only reads, DELIVERY_STAFF
- * has no access.
+ * MANAGER process requests, only MANAGER decides to buy, SALES_STAFF and MANAGER handle consignment
+ * contracts, DELIVERY_STAFF has no access.
  */
 
 import { Router } from 'express';
@@ -12,6 +12,7 @@ import { requireRole } from '../../middlewares/roleMiddleware.js';
 import { SELL_REQUEST_HANDLER_ROLES } from '../../helpers/sell_requests/usecases/staffShared.js';
 import { noStore, respondError } from '../customer_sell_requests/controller.js';
 import { createValuationUploadMiddleware } from '../customer_valuations/router.js';
+import { addContractRoutes } from './contractRoutes.js';
 import { createStaffSellRequestController } from './controller.js';
 import { getRuntimeApplication } from './service.js';
 
@@ -54,6 +55,7 @@ export function createStaffSellRequestRouter({ auth, getApplication }) {
   router.post('/:id/reject', handlers, controller.attachApplication, controller.reject);
   addInspectionRoutes(router, controller, handlers);
   addPurchaseRoutes(router, controller, handlers);
+  addContractRoutes(router, controller);
   router.use(respondError);
   return router;
 }

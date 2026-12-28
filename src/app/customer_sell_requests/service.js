@@ -32,6 +32,10 @@ export function createCustomerSellRequestApplication({
 export const inspectionMedia = createCloudinaryValuationMedia({
   cloudinary, timeoutMs: 15000, folder: 'trustcar/sell-request-inspections',
 });
+/** Scans of signed contracts, apart from the photos the customer may see. */
+export const contractMedia = createCloudinaryValuationMedia({
+  cloudinary, timeoutMs: 15000, folder: 'trustcar/sell-request-contracts',
+});
 export const notifier = createSellRequestNotifier({ findContact: findCustomerContact });
 
 let repository = null;

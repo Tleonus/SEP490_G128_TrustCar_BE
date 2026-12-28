@@ -13,12 +13,16 @@ const messages = Object.freeze({
   OFFERED: { subject: 'Đã có giá mua xe', text: 'Showroom đã thẩm định xe và gửi giá mua cho hồ sơ' },
   VISIT_MISSED: { subject: 'Bạn đã lỡ lịch mang xe đến', text: 'Bạn có thể đặt lại ngày mang xe đến cho hồ sơ' },
   PURCHASE_APPROVED: { subject: 'Showroom đã duyệt mua xe', text: 'Showroom đã duyệt mua xe của hồ sơ' },
+  CONTRACT_APPROVED: { subject: 'Hợp đồng ký gửi đã sẵn sàng', text: 'Mời bạn đến showroom ký hợp đồng ký gửi cho hồ sơ' },
+  PAYMENT_RECORDED: { subject: 'Showroom đã ghi nhận khoản tiền', text: 'Showroom đã ghi nhận khoản bạn nộp cho hồ sơ' },
+  PAYMENT_VOIDED: { subject: 'Ghi nhận khoản tiền đã được hủy', text: 'Showroom đã hủy một lần ghi nhận tiền để nhập lại cho hồ sơ' },
   RETURNED: { subject: 'Hồ sơ bán xe đã kết thúc', text: 'Showroom trả lại xe và kết thúc hồ sơ' },
 });
 
 /**
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-032
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-070
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-097
  */
 export function buildSellRequestMail(event, { id, code }) {
   const { subject, text } = messages[event];

@@ -101,8 +101,9 @@ export function createSellRequestRepository({ requests, makeCode = randomCode })
      * With `visitDay`, one day of visits in the order of the appointments.
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-045
      */
-    listForStaff: ({ status, assigneeId, visitDay }, paging) => findPage({
+    listForStaff: ({ status, assigneeId, contractHandlerId, visitDay }, paging) => findPage({
       ...(status ? { status } : {}), ...(assigneeId ? { 'assignee.id': assigneeId } : {}),
+      ...(contractHandlerId ? { 'contract.handler.id': contractHandlerId } : {}),
       ...(visitDay ? { 'visit.scheduledAt': { $gte: visitDay.from, $lt: visitDay.to } } : {}),
     }, paging, visitDay ? { 'visit.scheduledAt': 1, _id: 1 } : undefined),
 
