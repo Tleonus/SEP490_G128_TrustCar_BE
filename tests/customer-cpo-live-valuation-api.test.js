@@ -89,7 +89,7 @@ function applicationFixture({
   market, marketPrices, conditionPricing = { maxDiscountBps: 1000, rules: { ENGINE: { failDiscountBps: 800 } } },
   evidence = false, secondCriterion = false, variant, includeInternal = true, minimumInternalSamples = 1,
   purchaseQuote, inventoryPrices = [400_000_000, 410_000_000, 420_000_000],
-  makeId = () => assessmentId,
+  makeId = () => assessmentId, sentWithRatings = false,
   analysis = { explain: jest.fn(async () => ({ factors: [ValuationPriceKind.SHOWROOM_LISTING, CONDITION_FACTOR] })) },
 } = {}) {
   const answers = {
@@ -130,7 +130,7 @@ function applicationFixture({
     ...(purchaseQuote !== undefined ? { purchaseQuote } : {}),
     policies: [{
       templateKey: 'GASOLINE', revision: 4, version: 'showroom-policy-v4', minimumScore: 0,
-      minimumCompleteness: evidence ? 0.5 : 1, allowedAssessmentStatuses: [PreliminaryAssessmentResult.ELIGIBLE],
+      minimumCompleteness: evidence ? 0.5 : 1, allowedAssessmentStatuses: [PreliminaryAssessmentResult.ELIGIBLE, PreliminaryAssessmentResult.NEEDS_INFORMATION],
       fields, valuationFields, criteria, ...(conditionPricing ? { conditionPricing } : {}),
     }],
   };
@@ -156,13 +156,25 @@ function applicationFixture({
   return {
     application: { ...application, submit: async (caller, command) => {
       await attachRequiredPhotos(assessments, command.draftId);
-      return application.submit(caller, command);
+      const { answers: rated } = await assessments.findOne({ _id: command.draftId });
+      const result = await application.submit(caller, command);
+      if (sentWithRatings) await restoreRatings(assessments, command.draftId, rated);
+      return result;
     } }, answers, analysis, assessments, valuationAttempts,
     stored: async id => {
       const { result, snapshot } = await valuationAttempts.findOne({ id });
       return publicEstimate(result, snapshot.priceType);
     },
   };
+}
+
+/** A form submitted while the customer still chose ratings: its price must keep counting them. */
+async function restoreRatings(assessments, id, { condition, bodyCondition }) {
+  const { submission } = await assessments.findOne({ _id: id });
+  const ratings = { condition, ...(bodyCondition ? { bodyCondition } : {}) };
+  await assessments.findOneAndUpdate({ _id: id }, { $set: {
+    submission: { ...submission, answers: { ...submission.answers, ...ratings } },
+  } });
 }
 
 /** These tests are about pricing; the photo rules have their own file. */
@@ -212,7 +224,7 @@ describe('Customer vehicle assessment API', () => {
     expect(first.body.data).toEqual({
       items: [{
         id: 'assessment-2', templateKey: 'GASOLINE', submittedAt: '2026-11-30T08:00:00.000Z',
-        assessmentStatus: PreliminaryAssessmentResult.ELIGIBLE,
+        assessmentStatus: PreliminaryAssessmentResult.NEEDS_INFORMATION,
         vehicle: { make: answers.make, model: 'Model Two', year: answers.year, mileage: answers.mileage },
       }],
       nextCursor: expect.any(String),
@@ -282,7 +294,7 @@ describe('Customer vehicle assessment API', () => {
       range: { minVnd: 735_000_000, maxVnd: 745_000_000 },
       explanation: [
         'So sánh với giá niêm yết của xe tương đương tại showroom.',
-        'Các tiêu chí đã đánh giá không tạo khoản giảm theo chính sách showroom.',
+        'Các tiêu chí đã đánh giá không tạo khoản giảm theo chính sách showroom. Chưa có đủ căn cứ cho: Động cơ.',
       ],
     });
     for (const field of ['ceilingVnd', 'breakdown', 'targetProfitVnd', 'riskReserveVnd', 'outsideCostsVnd', 'negotiationReserveVnd']) {
@@ -493,7 +505,7 @@ describe('Customer vehicle assessment API', () => {
     const result = await application.estimate(actor, { assessmentId: draft.id, attemptId: 'attempt-1', answers: {} });
 
     expect(template.criteria).toEqual([{ id: 'ENGINE', label: 'Động cơ', onsite: false }]);
-    expect(submitted.assessment.status).toBe(PreliminaryAssessmentResult.ELIGIBLE);
+    expect(submitted.assessment.status).toBe(PreliminaryAssessmentResult.NEEDS_INFORMATION);
     expect(form).toMatchObject({ status: 'READY', answers: { make: 'TrustCar', model: 'Model One' } });
     expect(result).toEqual(estimated);
     expect(await stored('attempt-1')).toMatchObject({ status: 'ESTIMATED', label: 'Giá bán tham khảo',
@@ -587,7 +599,7 @@ describe('Customer vehicle assessment API', () => {
       make: 'TrustCar', model: 'Model One', year: 2022, mileage: 30000,
     }));
     const marketPrices = { readComparables: jest.fn().mockResolvedValueOnce(samples).mockResolvedValueOnce(samples.slice(0, 2)) };
-    const { application, answers, stored } = applicationFixture({
+    const { application, answers, stored } = applicationFixture({ sentWithRatings: true,
       includeInternal: false, minimumInternalSamples: 0, marketPrices,
       market: { enabled: true, maxAgeDays: 90, queryLimit: 10, detailLimit: 2 },
       conditionPricing: { maxDiscountBps: 800, rules: { ENGINE: { failDiscountBps: 800, allowDeclared: true } } },
@@ -616,7 +628,7 @@ describe('Customer vehicle assessment API', () => {
       make: 'TrustCar', model: 'Model One', year: 2022, mileage: 30000,
     }]) };
     const { application, answers, analysis, stored } = applicationFixture({
-      secondCriterion: true, marketPrices, market: { enabled: true, maxAgeDays: 90, queryLimit: 10, detailLimit: 2 },
+      sentWithRatings: true, secondCriterion: true, marketPrices, market: { enabled: true, maxAgeDays: 90, queryLimit: 10, detailLimit: 2 },
       conditionPricing: { maxDiscountBps: 1000, rules: {
         ENGINE: { failDiscountBps: 800, allowDeclared: true }, BODY: { failDiscountBps: 500, allowDeclared: true },
       } },
@@ -651,7 +663,7 @@ describe('Customer vehicle assessment API', () => {
     'evidence-backed failure affects price only when a photo for the criterion was submitted (%s)',
     async (photoField, qualifies) => {
       const { application, answers, analysis, stored } = applicationFixture({
-        evidence: true, secondCriterion: true,
+        sentWithRatings: true, evidence: true, secondCriterion: true,
         conditionPricing: { maxDiscountBps: 1000, rules: { ENGINE: { failDiscountBps: 800 } } },
       });
       const draft = await application.save(actor, { templateKey: 'GASOLINE', revision: 4,
@@ -674,7 +686,7 @@ describe('Customer vehicle assessment API', () => {
     });
 
   test('requires an explicit policy for self-declared failures to affect the amount', async () => {
-    const { application, answers, stored } = applicationFixture();
+    const { application, answers, stored } = applicationFixture({ sentWithRatings: true });
     const draft = await application.save(actor, { templateKey: 'GASOLINE', revision: 4,
       answers: { ...answers, condition: 'fail' } });
     await application.submit(actor, { draftId: draft.id, revision: 4 });

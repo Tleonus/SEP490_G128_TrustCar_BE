@@ -10,6 +10,7 @@ import { buildInspectionItems, normalizeInspection, requirePhotoRoom } from '../
 import { buildOffer, requireRefusedPurchase } from '../domain/offer.js';
 import { normalizeNote } from '../domain/quote.js';
 import { requireVisitDay, requireVisitPassed } from '../domain/visitTime.js';
+import { VEHICLE_TYPE_FIELD, VehicleType } from '../../customer_cpo/domain/vehicleCatalog.js';
 import { person } from './staffShared.js';
 
 const { ARRIVE, MISS_VISIT, SAVE_INSPECTION, CHANGE_PHOTOS, OFFER, RETURN_CAR } = SellRequestAction;
@@ -21,10 +22,20 @@ const { ARRIVE, MISS_VISIT, SAVE_INSPECTION, CHANGE_PHOTOS, OFFER, RETURN_CAR } 
 export function createInspectionActions({ tools, media, templates, notify, now, makeId = randomUUID }) {
   const { read, present, open, write, apply, timestamp } = tools;
 
-  /** Without the form nothing can be checked, so the request stays as it was booked. */
-  async function currentTemplate({ assessmentSnapshot: { templateKey } }) {
-    const template = await templates.findCurrent(templateKey).catch(() => null);
-    if (!template?.groups?.length) {
+  const published = async key => {
+    const template = await templates.findCurrent(key).catch(() => null);
+    return template?.groups?.length ? template : null;
+  };
+
+  /**
+   * Without the form nothing can be checked, so the request stays as it was booked. Customers
+   * fill in one form for every type, so an electric car first looks for its own inspection form.
+   * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-134
+   */
+  async function currentTemplate({ assessmentSnapshot: { templateKey, submission } }) {
+    const isElectric = submission?.answers?.[VEHICLE_TYPE_FIELD] === VehicleType.ELECTRIC;
+    const template = (isElectric && await published(VehicleType.ELECTRIC)) || await published(templateKey);
+    if (!template) {
       console.error(`Second appraisal needs a published inspection form for ${templateKey}.`);
       throw sellRequestError('SELL_REQUEST_UNAVAILABLE');
     }

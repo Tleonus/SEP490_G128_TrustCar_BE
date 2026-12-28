@@ -1,4 +1,5 @@
 import { QuestionType, validateQuestionAnswer } from '../../inspections/domain/formDefinition.js';
+import { applicableFields, withoutOtherTypes } from '../domain/formCatalog.js';
 import { withoutRetiredPhotos } from '../domain/photoCatalog.js';
 
 const DRAFT = 'DRAFT';
@@ -80,7 +81,7 @@ async function prepareAnswers(merged, fields, ownsEvidence) {
       throw draftError('ASSESSMENT_EVIDENCE_NOT_FOUND', 404, 'Không tìm thấy bằng chứng phù hợp với hồ sơ.');
     }
   }
-  for (const { id, type, required, config } of fields.values()) {
+  for (const { id, type, required, config } of applicableFields([...fields.values()], Object.fromEntries(answers))) {
     const count = type === IMAGE ? (answers.get(id)?.length ?? 0) : 0;
     const missing = type === IMAGE
       ? (required || count > 0) && count < Math.max(config.minCount, required ? 1 : 0)
@@ -101,6 +102,9 @@ export function createSaveAssessmentDraft({ templates, drafts, evidence }) {
    * @ears .sdd/features/kan-80-81-customer-cpo-sell-request/SPEC.md#REQ-002
    * @ears .sdd/features/kan-80-81-customer-cpo-sell-request/SPEC.md#REQ-017
    * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-037
+   * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-124
+   * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-126
+   * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-133
    */
   return async function saveAssessmentDraft(actor, command) {
     const ownerId = requireOwner(actor);
@@ -133,7 +137,9 @@ export function createSaveAssessmentDraft({ templates, drafts, evidence }) {
 
     const fields = getFields(template);
     const saved = withoutRetiredPhotos(current?.answers ?? {}, current?.evidence, template.fields);
-    const merged = mergeAnswers(saved, answers, fields);
+    const merged = new Map(Object.entries(
+      withoutOtherTypes(template.fields, Object.fromEntries(mergeAnswers(saved, answers, fields))),
+    ));
     const prepared = await prepareAnswers(merged, fields, (evidenceId, fieldId) => (
       draftId !== null && evidence.belongsToDraft({ evidenceId, draftId, ownerId, fieldId })
     ));
