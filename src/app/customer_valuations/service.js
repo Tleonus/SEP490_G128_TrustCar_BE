@@ -9,6 +9,7 @@ import SaleRecord from '../../models/sale-record.model.js';
 import { createFormTemplateRepository } from '../../repositories/inspections/formTemplateRepository.js';
 import { createCloudinaryValuationMedia, createValuationEvidence } from '../../helpers/customer_cpo/valuationEvidence.js';
 import { createInternalPriceRepository } from '../../repositories/customer_cpo/internalPriceRepository.js';
+import { createVehicleOptionsRepository } from '../../repositories/customer_cpo/vehicleOptionsRepository.js';
 import { createOllamaValuationAnalysis } from '../../helpers/customer_cpo/ollamaValuationAnalysis.js';
 import { createConfiguredGeminiValuationAnalysis } from '../../helpers/customer_cpo/geminiValuationAnalysis.js';
 import { createReefApiMarketPriceRepository } from '../../helpers/customer_cpo/reefApiMarketPriceRepository.js';
@@ -70,6 +71,7 @@ export function createCustomerValuationApplication({
     now: () => new Date(now()),
   });
   const check = createCheckValuationEligibility({ drafts: persistence.drafts, policies: policy.policies, evidence });
+  const vehicleOptions = createVehicleOptionsRepository({ cars });
   const internalPrices = createInternalPriceRepository({ cars, sales });
   const configuredMarketPrices = marketPrices ?? (policy.pricing.market && process.env.TRUSTCAR_CPO_REEFAPI_API_KEY?.trim()
     ? createReefApiMarketPriceRepository({
@@ -121,6 +123,7 @@ export function createCustomerValuationApplication({
       });
       return policy.templateView(template);
     },
+    listVehicleOptions: () => vehicleOptions.list(),
     save,
     listAssessments: history.list,
     getLatestValuation: async (actor, assessmentId) => withoutPrice(await history.latestValuation(actor, assessmentId)),

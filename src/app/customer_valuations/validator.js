@@ -8,12 +8,14 @@ import { CustomerPriceType } from '../../helpers/customer_cpo/domain/purchaseQuo
 
 export const key = Joi.string().pattern(/^[A-Za-z0-9_-]{1,120}$/).required();
 export const templateKey = Joi.string().valid('GASOLINE', 'ELECTRIC').required();
+/** Room for every question of the self-assessment form in one request. */
+const MAX_ANSWERS = 120;
 const revision = Joi.number().integer().positive().max(Number.MAX_SAFE_INTEGER).required();
 const answer = Joi.alternatives().try(
   Joi.string().max(1000), Joi.number(), Joi.array().items(key).max(20),
 ).allow(null);
 const answers = Joi.object().pattern(Joi.string().pattern(/^[A-Za-z0-9_-]{1,120}$/), answer)
-  .max(50).default({});
+  .max(MAX_ANSWERS).default({});
 export const createInput = Joi.object({ templateKey, revision, answers }).required();
 export const editInput = Joi.object({ revision, answers }).required();
 export const submitInput = Joi.object({ revision }).required();

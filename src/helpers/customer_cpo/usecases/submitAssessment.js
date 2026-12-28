@@ -1,5 +1,8 @@
 import { PreliminaryAssessmentResult, scoreAssessment } from '../domain/assessmentScore.js';
 import { QuestionType, validateQuestionAnswer } from '../../inspections/domain/formDefinition.js';
+import {
+  applicableFields, configuredFieldIds, namesRequiredError, unnamedFieldIds, withoutOtherTypes,
+} from '../domain/formCatalog.js';
 import { photosRequiredError, withoutRetiredPhotos } from '../domain/photoCatalog.js';
 
 const DRAFT = 'DRAFT';
@@ -30,6 +33,7 @@ function inspectAnswers(template, answers) {
   const missingPhotoFieldIds = [];
   const evidenceFields = new Map();
   const fields = new Set();
+  const asked = new Set(applicableFields(template.fields, answers));
   for (const field of template.fields) {
     const id = field?.id;
     if (!isId(id) || fields.has(id) || typeof field.required !== 'boolean' ||
@@ -38,7 +42,7 @@ function inspectAnswers(template, answers) {
 
     const value = Object.hasOwn(answers, id) ? answers[id] : null;
     if (value === null) {
-      if (field.required) (field.type === IMAGE ? missingPhotoFieldIds : missingFieldIds).push(id);
+      if (field.required && asked.has(field)) (field.type === IMAGE ? missingPhotoFieldIds : missingFieldIds).push(id);
       continue;
     }
 
@@ -63,7 +67,8 @@ function inspectAnswers(template, answers) {
 function readAnswers(template, draft) {
   const isRecord = Object.prototype.toString.call(draft.answers) === '[object Object]';
   const answers = structuredClone(isRecord && Array.isArray(template.fields)
-    ? withoutRetiredPhotos(draft.answers, draft.evidence, template.fields) : draft.answers);
+    ? withoutOtherTypes(template.fields, withoutRetiredPhotos(draft.answers, draft.evidence, template.fields))
+    : draft.answers);
   return { answers, ...inspectAnswers(template, answers) };
 }
 
@@ -81,6 +86,11 @@ export function createSubmitAssessment({ templates, drafts, evidence, scoring, n
    * @ears .sdd/features/kan-80-81-customer-cpo-sell-request/SPEC.md#REQ-020
    * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-036
    * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-037
+   * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-124
+   * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-127
+   * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-129
+   * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-130
+   * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-131
    */
   return async function submitAssessment(actor, command) {
     const ownerId = ownerOf(actor);
@@ -102,6 +112,8 @@ export function createSubmitAssessment({ templates, drafts, evidence, scoring, n
 
     const { answers, missingFieldIds, missingPhotoFieldIds, evidenceFields } = readAnswers(template, current);
     if (missingPhotoFieldIds.length > 0) throw photosRequiredError(missingPhotoFieldIds);
+    const unnamed = unnamedFieldIds(template.fields, answers);
+    if (unnamed.length > 0) throw namesRequiredError(unnamed);
     const evidenceIds = [...evidenceFields.keys()];
     for (const [evidenceId, fieldId] of evidenceFields) {
       if (await evidence.belongsToDraft({ draftId, ownerId, evidenceId, fieldId }) !== true) {
@@ -111,7 +123,7 @@ export function createSubmitAssessment({ templates, drafts, evidence, scoring, n
 
     const input = await scoring.prepare({ template, answers: structuredClone(answers), verifiedEvidenceIds: [...evidenceIds] });
     const assessment = scoreAssessment({ template, policy: input?.policy, results: input?.results });
-    if (missingFieldIds.length > 0) {
+    if (configuredFieldIds(missingFieldIds).length > 0) {
       if (assessment.status === PreliminaryAssessmentResult.ELIGIBLE) {
         assessment.status = PreliminaryAssessmentResult.NEEDS_INFORMATION;
       }
