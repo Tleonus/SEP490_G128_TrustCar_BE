@@ -16,6 +16,7 @@ const messages = Object.freeze({
   CONTRACT_APPROVED: { subject: 'Hợp đồng ký gửi đã sẵn sàng', text: 'Mời bạn đến showroom ký hợp đồng ký gửi cho hồ sơ' },
   PAYMENT_RECORDED: { subject: 'Showroom đã ghi nhận khoản tiền', text: 'Showroom đã ghi nhận khoản bạn nộp cho hồ sơ' },
   PAYMENT_VOIDED: { subject: 'Ghi nhận khoản tiền đã được hủy', text: 'Showroom đã hủy một lần ghi nhận tiền để nhập lại cho hồ sơ' },
+  HANDOVER_APPROVED: { subject: 'Showroom đã nhận xe ký gửi', text: 'Showroom đã nhận xe và bắt đầu ký gửi cho hồ sơ' },
   RETURNED: { subject: 'Hồ sơ bán xe đã kết thúc', text: 'Showroom trả lại xe và kết thúc hồ sơ' },
 });
 
@@ -23,6 +24,7 @@ const messages = Object.freeze({
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-032
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-070
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-097
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-119
  */
 export function buildSellRequestMail(event, { id, code }) {
   const { subject, text } = messages[event];

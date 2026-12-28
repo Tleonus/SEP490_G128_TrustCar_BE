@@ -20,11 +20,11 @@ import { SELL_REQUEST_COLLECTION } from '../../migrations/sellRequestIndexes.js'
 import { getBaseSettings } from '../base_settings/service.js';
 
 export function createCustomerSellRequestApplication({
-  sellRequests, drafts, valuations, templates, businessHours, inspectionMedia, notify, now = Date.now,
+  sellRequests, drafts, valuations, templates, businessHours, inspectionMedia, handoverMedia, notify, now = Date.now,
 }) {
   return {
     submit: createSubmitSellRequest({ drafts, valuations, templates, sellRequests, now }),
-    ...createCustomerSellRequestActions({ sellRequests, businessHours, inspectionMedia, notify, now }),
+    ...createCustomerSellRequestActions({ sellRequests, businessHours, inspectionMedia, handoverMedia, notify, now }),
   };
 }
 
@@ -35,6 +35,14 @@ export const inspectionMedia = createCloudinaryValuationMedia({
 /** Scans of signed contracts, apart from the photos the customer may see. */
 export const contractMedia = createCloudinaryValuationMedia({
   cloudinary, timeoutMs: 15000, folder: 'trustcar/sell-request-contracts',
+});
+/** Photos of the car at the handover; the customer sees them once the record is approved. */
+export const handoverMedia = createCloudinaryValuationMedia({
+  cloudinary, timeoutMs: 15000, folder: 'trustcar/sell-request-handovers',
+});
+/** Scans of signed handover records, which the customer API never reads. */
+export const handoverPageMedia = createCloudinaryValuationMedia({
+  cloudinary, timeoutMs: 15000, folder: 'trustcar/sell-request-handover-pages',
 });
 export const notifier = createSellRequestNotifier({ findContact: findCustomerContact });
 
@@ -68,7 +76,7 @@ export async function getRuntimeApplication() {
     valuationAttempts: db.collection('customer_vehicle_valuation_attempts'),
   });
   return createCustomerSellRequestApplication({
-    sellRequests, drafts, valuations: attempts, templates: runtimeTemplates, inspectionMedia, notify: notifier.notify,
+    sellRequests, drafts, valuations: attempts, templates: runtimeTemplates, inspectionMedia, handoverMedia, notify: notifier.notify,
     businessHours: async () => (await getBaseSettings()).businessHours,
   });
 }

@@ -8,12 +8,15 @@ import { Roles } from '../../../constants/appConstants.js';
 import { SellRequestAction, sellRequestError } from '../domain/status.js';
 import { buildChecklist, normalizeChecklist } from '../domain/checklist.js';
 import { nextQuoteVersion, normalizeNote, normalizeRange } from '../domain/quote.js';
+import { DELIVERY_STATUSES } from '../domain/handover.js';
 import { visitDayRange } from '../domain/visitTime.js';
+import { deliverySummary } from '../handoverViews.js';
 import { staffSummary } from '../views.js';
 import { createContractActions } from './contractActions.js';
+import { createHandoverActions } from './handoverActions.js';
 import { createInspectionActions } from './inspectionActions.js';
 import { createPurchaseActions } from './purchaseActions.js';
-import { canHandle, createStaffTools, isManager, person } from './staffShared.js';
+import { canHandle, createStaffTools, isDeliveryOnly, isManager, person } from './staffShared.js';
 
 const { CLAIM, SAVE_REVIEW, QUOTE, REJECT, REASSIGN } = SellRequestAction;
 
@@ -21,32 +24,37 @@ const { CLAIM, SAVE_REVIEW, QUOTE, REJECT, REASSIGN } = SellRequestAction;
  * @param {{ sellRequests: object, staff: { findById: Function }, customers: { namesOf: Function },
  *   media: { read: Function }, inspectionMedia: { put: Function, read: Function, remove: Function },
  *   inspectionTemplates: { findCurrent: Function }, showroom: () => Promise<object>,
- *   contractMedia: { put: Function, read: Function, remove: Function }, notify?: Function, now?: () => number }} ports
+ *   contractMedia: { put: Function, read: Function, remove: Function }, handoverMedia: { put: Function, read: Function, remove: Function },
+ *   handoverPageMedia: { put: Function, read: Function, remove: Function }, notify?: Function, now?: () => number }} ports
  */
 export function createStaffSellRequestActions({
   sellRequests, staff, customers, media, inspectionMedia, inspectionTemplates, showroom, contractMedia,
-  notify = () => {}, now = Date.now,
+  handoverMedia, handoverPageMedia, notify = () => {}, now = Date.now,
 }) {
   const tools = createStaffTools({ sellRequests, customers, now });
-  const { read, namesOf, present, open, apply, timestamp } = tools;
+  const { read, readFor, namesOf, present, open, apply, timestamp } = tools;
 
   return {
     /**
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-008
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-045
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-072
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-114
      */
-    async list(actor, { status, mine, contractMine, visitDate, page, limit }) {
+    async list(actor, { status, mine, contractMine, handoverMine, visitDate, page, limit }) {
+      const limited = isDeliveryOnly(actor);
       const { items, total } = await sellRequests.listForStaff({
         status, assigneeId: mine ? actor.id : null, contractHandlerId: contractMine ? actor.id : null,
+        handoverHandlerId: handoverMine ? actor.id : null, deliveryStatuses: limited ? DELIVERY_STATUSES : null,
         visitDay: visitDate ? visitDayRange(visitDate) : null,
       }, { page, limit });
+      if (limited) return { items: items.map(deliverySummary), total };
       const names = await namesOf(items);
       return { items: items.map(record => staffSummary(record, names.get(record.ownerId) ?? null)), total };
     },
 
     async get(actor, id) {
-      return present(await read(id), actor);
+      return present(await readFor(actor, id), actor);
     },
 
     async readEvidence(_actor, id, evidenceId) {
@@ -134,5 +142,6 @@ export function createStaffSellRequestActions({
     ...createInspectionActions({ tools, media: inspectionMedia, templates: inspectionTemplates, notify, now }),
     ...createPurchaseActions({ tools, notify }),
     ...createContractActions({ tools, staff, showroom, media: contractMedia, notify, now }),
+    ...createHandoverActions({ tools, staff, media: handoverMedia, pageMedia: handoverPageMedia, notify, now }),
   };
 }

@@ -14,6 +14,10 @@ const contractActions = new Set([
   SellRequestAction.REOPEN_CONTRACT, SellRequestAction.SIGN_CONTRACT, SellRequestAction.RECORD_PAYMENT,
   SellRequestAction.VOID_PAYMENT, SellRequestAction.STOP_CONTRACT,
 ]);
+const handoverActions = new Set([
+  SellRequestAction.CLAIM_HANDOVER, SellRequestAction.REASSIGN_HANDOVER, SellRequestAction.SAVE_HANDOVER,
+  SellRequestAction.SUBMIT_HANDOVER, SellRequestAction.APPROVE_HANDOVER, SellRequestAction.REJECT_HANDOVER,
+]);
 
 export const contractHandlerOf = ({ contract }) => contract?.handler ?? null;
 
@@ -50,10 +54,10 @@ export function printableContract(record) {
   return { code: record.code, version, terms, showroom, approvedAt: decidedAt };
 }
 
-/** Other staff see that a contract step happened, not why or on which terms. */
-export function historyFor(record, { withContract }) {
+/** Other staff see that a contract or handover step happened, not why or on which terms. */
+export function historyFor(record, { withContract, withHandover }) {
   return record.history.map(({ at, action, actorName, actorRole, from, to, reason, detail }) => {
-    const hidden = !withContract && contractActions.has(action);
+    const hidden = (!withContract && contractActions.has(action)) || (!withHandover && handoverActions.has(action));
     return { at, action, actorName, actorRole, from, to, reason: hidden ? null : reason, detail: hidden ? null : detail };
   });
 }

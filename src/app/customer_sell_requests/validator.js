@@ -46,6 +46,8 @@ export const photoInput = Joi.object({ version, itemId: Joi.string().max(120).re
 const day = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/);
 /** The terms themselves are checked by the domain, which names each wrong field. */
 export const contractInput = Joi.object({ version, terms: Joi.object().unknown(true).required() }).required();
+/** Likewise; the domain names each wrong field. */
+export const handoverInput = Joi.object({ version, content: Joi.object().unknown(true).required() }).required();
 export const signatureInput = Joi.object({ version, contractVersion: version, signedOn: day.required() }).required();
 export const paymentInput = Joi.object({
   version, amountVnd: positiveInteger.required(), method: Joi.string().valid(...Object.values(PaymentMethod)).required(),
@@ -61,7 +63,7 @@ const limit = Joi.number().integer().min(1).max(50).default(20);
 export const listQuery = Joi.object({ page, limit });
 export const staffListQuery = Joi.object({
   page, limit, status: Joi.string().valid(...Object.values(SellRequestStatus)), mine: Joi.boolean().default(false),
-  contractMine: Joi.boolean().default(false), visitDate: day,
+  contractMine: Joi.boolean().default(false), handoverMine: Joi.boolean().default(false), visitDate: day,
 });
 
 function check(schema, value, convert) {

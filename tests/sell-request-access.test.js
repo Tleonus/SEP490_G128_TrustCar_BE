@@ -73,7 +73,7 @@ describe('staff permissions', () => {
     },
   );
 
-  test.each([['inspector', 200], ['manager', 200], ['sales', 200], ['delivery', 403], ['customer', 403], [null, 401]])(
+  test.each([['inspector', 200], ['manager', 200], ['sales', 200], ['customer', 403], [null, 401]])(
     '%s reading gets %i', async (user, status) => {
       const api = sellRequestApi();
       const { id } = await api.submit();
@@ -84,12 +84,22 @@ describe('staff permissions', () => {
   );
 });
 
+test('delivery staff may open the list, but a request outside their work does not exist', async () => {
+  const api = sellRequestApi();
+  const { id } = await api.submit();
+  const delivery = api.as('delivery');
+  expect((await delivery.get(STAFF)).body).toMatchObject({ data: [], meta: { total: 0 } });
+  expect((await delivery.get(`${STAFF}/${id}`)).body).toEqual((await delivery.get(`${STAFF}/${'0'.repeat(64)}`)).body);
+  expect((await delivery.get(`${STAFF}/${id}`)).status).toBe(404);
+  expect((await delivery.get(`${STAFF}/${id}/evidence/file-photo_front`)).status).toBe(403);
+});
+
 describe('customer permissions', () => {
   const calls = id => [
     ['get', `${CUSTOMER}/${id}`], ['post', `${CUSTOMER}/${id}/accept`, { version: 3, quoteVersion: 1, visitAt }],
     ['patch', `${CUSTOMER}/${id}/visit`, { version: 3, visitAt }], ['post', `${CUSTOMER}/${id}/withdraw`, { version: 3 }],
     ['post', `${CUSTOMER}/${id}/decision`, { version: 3, offerVersion: 1, choice: 'SELL' }],
-    ['get', `${CUSTOMER}/${id}/inspection/photos/photo-1`],
+    ['get', `${CUSTOMER}/${id}/inspection/photos/photo-1`], ['get', `${CUSTOMER}/${id}/handover/photos/photo-1`],
   ];
 
   test('someone else’s request looks exactly like a missing one', async () => {

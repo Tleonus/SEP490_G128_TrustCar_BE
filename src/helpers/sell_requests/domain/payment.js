@@ -5,6 +5,7 @@
  */
 
 import { approvedContract, ContractLocation, requirePastDay } from './contract.js';
+import { approvedHandover } from './handover.js';
 import { SellRequestStatus, sellRequestError } from './status.js';
 
 export const PaymentMethod = Object.freeze({ CASH: 'CASH', TRANSFER: 'TRANSFER' });
@@ -35,9 +36,10 @@ export function buildPayment(record, { amountVnd, method, receivedOn, reference 
 /**
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-089
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-090
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-117
  */
 export const statusAfterPayment = record => (
-  approvedContract(record).terms.location === ContractLocation.SHOWROOM
+  approvedContract(record).terms.location === ContractLocation.SHOWROOM && !approvedHandover(record)
     ? SellRequestStatus.AWAITING_HANDOVER : SellRequestStatus.CONSIGNMENT_ACTIVE
 );
 

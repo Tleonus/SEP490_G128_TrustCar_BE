@@ -13,6 +13,7 @@ import { getRuntimeApplication } from './service.js';
 /**
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-028
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-056
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-119
  */
 export function createCustomerSellRequestRouter({ auth, getApplication }) {
   const router = Router();
@@ -25,6 +26,7 @@ export function createCustomerSellRequestRouter({ auth, getApplication }) {
   router.patch('/:id/visit', controller.reschedule);
   router.post('/:id/decision', controller.decide);
   router.get('/:id/inspection/photos/:photoId', controller.readInspectionPhoto);
+  router.get('/:id/handover/photos/:photoId', controller.readHandoverPhoto);
   router.post('/:id/withdraw', controller.withdraw);
   router.use(respondError);
   return router;

@@ -10,6 +10,7 @@ import { createSellRequestRepository } from '../../src/repositories/sell_request
 import { PHOTO_CATALOG } from '../../src/helpers/customer_cpo/domain/photoCatalog.js';
 import { getDefaultBaseSettings } from '../../src/config/baseSettings.js';
 import { contractTerms, showroom } from './contractRecords.js';
+import { handoverContent, requiredItems } from './handoverRecords.js';
 import { fakeSellRequestCollection, finishedInspection, inspectionTemplate, requiredPhotoAnswers, requiredPhotos } from './fakeSellRequests.js';
 
 export const now = Date.parse('2026-12-28T03:00:00.000Z');
@@ -28,6 +29,7 @@ export const users = {
   sales: { id: 'd'.repeat(24), roles: ['SALES_STAFF'], fullName: 'Bán hàng' },
   otherSales: { id: '9'.repeat(24), roles: ['SALES_STAFF'], fullName: 'Bán hàng Hai' },
   delivery: { id: 'e'.repeat(24), roles: ['DELIVERY_STAFF'], fullName: 'Giao xe' },
+  otherDelivery: { id: '8'.repeat(24), roles: ['DELIVERY_STAFF'], fullName: 'Giao xe Hai' },
 };
 
 const auth = (req, _res, next) => {
@@ -63,10 +65,11 @@ export function sellRequestApi({ valuation = estimate, notify } = {}) {
   const customerApplication = createCustomerSellRequestApplication({
     sellRequests: repository, drafts, valuations: { findLatestEstimated: async () => valuation },
     templates: { describe: async () => ({ fields: [...PHOTO_CATALOG], criteria: [{ id: 'ENGINE', label: 'Động cơ' }] }) },
-    businessHours: async () => getDefaultBaseSettings().businessHours, now: () => clock, inspectionMedia, notify,
+    businessHours: async () => getDefaultBaseSettings().businessHours, now: () => clock, inspectionMedia, handoverMedia: inspectionMedia, notify,
   });
   const staffApplication = createStaffSellRequestActions({
-    sellRequests: repository, now: () => clock, notify, inspectionMedia, contractMedia: inspectionMedia, showroom: async () => showroom,
+    sellRequests: repository, now: () => clock, notify, inspectionMedia, contractMedia: inspectionMedia,
+    handoverMedia: inspectionMedia, handoverPageMedia: inspectionMedia, showroom: async () => showroom,
     inspectionTemplates: { findCurrent: async () => inspectionTemplate }, customers: { namesOf: async () => new Map([['customer-1', 'Khách Một']]) },
     staff: { findById: async id => {
       const user = Object.values(users).find(item => item.id === id);
@@ -178,5 +181,43 @@ export const payment = { amountVnd: 7000000, method: 'TRANSFER', receivedOn: '20
 export async function contractPaid(api, terms) {
   const id = await contractSigned(api, terms);
   await api.as('sales').post(`${STAFF}/${id}/payment`, { version: 13, ...payment });
+  return id;
+}
+
+export const uploadHandover = (api, user, id, version, { itemId = null, bytes = png } = {}) => {
+  const form = api.as(user).post(`${STAFF}/${id}/handover/${itemId ? 'photos' : 'pages'}`).field('version', String(version));
+  if (itemId) form.field('itemId', itemId);
+  return form.attach('file', bytes, { filename: 'xe.png', contentType: 'image/png' });
+};
+
+export const received = { ...handoverContent, receivedAt: visitAt };
+
+/** `delivery` has the job; it is at version 15. */
+export async function handoverClaimed(api) {
+  const id = await contractPaid(api);
+  await api.as('delivery').post(`${STAFF}/${id}/handover/claim`, { version: 14 });
+  return id;
+}
+
+/** Filled in, six photos and one signed page; it is at version 23. */
+export async function handoverReady(api, content = {}) {
+  const id = await handoverClaimed(api);
+  await api.as('delivery').put(`${STAFF}/${id}/handover`, { version: 15, content: { ...received, ...content } });
+  for (const [index, itemId] of requiredItems.entries()) await uploadHandover(api, 'delivery', id, 16 + index, { itemId });
+  await uploadHandover(api, 'delivery', id, 22);
+  return id;
+}
+
+/** It is at version 24. */
+export async function inHandoverReview(api, content) {
+  const id = await handoverReady(api, content);
+  await api.as('delivery').post(`${STAFF}/${id}/handover/submit`, { version: 23 });
+  return id;
+}
+
+/** It is at version 25. */
+export async function handoverApproved(api) {
+  const id = await inHandoverReview(api);
+  await api.as('manager').post(`${STAFF}/${id}/handover/approval`, { version: 24 });
   return id;
 }

@@ -14,6 +14,8 @@ const read = (record, path) => path.split('.').reduce((value, field) => value?.[
 
 const matches = (record, filter) => Object.entries(filter).every(([path, expected]) => {
   const value = read(record, path);
+  if (expected?.$in) return expected.$in.includes(value);
+  if (expected?.$elemMatch) return (value ?? []).some(item => matches(item, expected.$elemMatch));
   if (expected && typeof expected === 'object') return value >= expected.$gte && (expected.$lt === undefined || value < expected.$lt);
   return value === expected;
 });

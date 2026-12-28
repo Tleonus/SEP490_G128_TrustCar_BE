@@ -11,7 +11,9 @@ import { createCloudinaryValuationMedia } from '../../helpers/customer_cpo/valua
 import { createStaffSellRequestActions } from '../../helpers/sell_requests/usecases/staffActions.js';
 import { createFormTemplateRepository } from '../../repositories/inspections/formTemplateRepository.js';
 import { getBaseSettings } from '../base_settings/service.js';
-import { contractMedia, getRuntimeRepository, inspectionMedia, notifier } from '../customer_sell_requests/service.js';
+import {
+  contractMedia, getRuntimeRepository, handoverMedia, handoverPageMedia, inspectionMedia, notifier,
+} from '../customer_sell_requests/service.js';
 
 const staff = {
   /** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-019 */
@@ -41,6 +43,7 @@ export async function getRuntimeApplication() {
   return createStaffSellRequestActions({
     sellRequests: await getRuntimeRepository(), staff, customers, media, inspectionMedia,
     inspectionTemplates: createFormTemplateRepository(), showroom, contractMedia,
+    handoverMedia, handoverPageMedia,
     notify: notifier.notify,
   });
 }

@@ -23,6 +23,7 @@ export const SellRequestStatus = Object.freeze({
   CONTRACT_APPROVED: 'CONTRACT_APPROVED',
   CONTRACT_SIGNED: 'CONTRACT_SIGNED',
   AWAITING_HANDOVER: 'AWAITING_HANDOVER',
+  HANDOVER_REVIEW: 'HANDOVER_REVIEW',
   CONSIGNMENT_ACTIVE: 'CONSIGNMENT_ACTIVE',
 });
 
@@ -60,12 +61,19 @@ export const SellRequestAction = Object.freeze({
   RECORD_PAYMENT: 'RECORD_PAYMENT',
   VOID_PAYMENT: 'VOID_PAYMENT',
   STOP_CONTRACT: 'STOP_CONTRACT',
+  CLAIM_HANDOVER: 'CLAIM_HANDOVER',
+  REASSIGN_HANDOVER: 'REASSIGN_HANDOVER',
+  SAVE_HANDOVER: 'SAVE_HANDOVER',
+  CHANGE_HANDOVER_FILES: 'CHANGE_HANDOVER_FILES',
+  SUBMIT_HANDOVER: 'SUBMIT_HANDOVER',
+  APPROVE_HANDOVER: 'APPROVE_HANDOVER',
+  REJECT_HANDOVER: 'REJECT_HANDOVER',
 });
 
 const {
   SUBMITTED, IN_REVIEW, QUOTED, VISIT_SCHEDULED, REJECTED, WITHDRAWN, VISIT_MISSED, INSPECTING, OFFERED,
   SALE_AGREED, PURCHASE_REVIEW, PURCHASE_APPROVED, CONSIGNMENT_REQUESTED, RETURNED,
-  CONTRACT_REVIEW, CONTRACT_APPROVED, CONTRACT_SIGNED, AWAITING_HANDOVER, CONSIGNMENT_ACTIVE,
+  CONTRACT_REVIEW, CONTRACT_APPROVED, CONTRACT_SIGNED, AWAITING_HANDOVER, HANDOVER_REVIEW, CONSIGNMENT_ACTIVE,
 } = SellRequestStatus;
 
 const claimedStatuses = [
@@ -73,7 +81,7 @@ const claimedStatuses = [
 ];
 
 const unsignedContractStatuses = [CONTRACT_REVIEW, CONTRACT_APPROVED];
-const signedContractStatuses = [CONTRACT_SIGNED, AWAITING_HANDOVER, CONSIGNMENT_ACTIVE];
+const signedContractStatuses = [CONTRACT_SIGNED, AWAITING_HANDOVER, HANDOVER_REVIEW, CONSIGNMENT_ACTIVE];
 /** From the customer's choice to consign until the request ends. */
 export const CONTRACT_STATUSES = Object.freeze([CONSIGNMENT_REQUESTED, ...unsignedContractStatuses, ...signedContractStatuses]);
 
@@ -118,8 +126,16 @@ const transitions = Object.freeze({
   [SellRequestAction.SIGN_CONTRACT]: { from: [CONTRACT_APPROVED], to: CONTRACT_SIGNED },
   // Where the car stays decides the next state; see statusAfterPayment.
   [SellRequestAction.RECORD_PAYMENT]: { from: [CONTRACT_SIGNED], to: null },
+  // A record waiting for the Manager has to be sent back before the money can be voided.
   [SellRequestAction.VOID_PAYMENT]: { from: [AWAITING_HANDOVER, CONSIGNMENT_ACTIVE], to: CONTRACT_SIGNED },
   [SellRequestAction.STOP_CONTRACT]: { from: [CONSIGNMENT_REQUESTED, ...unsignedContractStatuses, CONTRACT_SIGNED], to: RETURNED },
+  [SellRequestAction.CLAIM_HANDOVER]: { from: [AWAITING_HANDOVER], to: null },
+  [SellRequestAction.REASSIGN_HANDOVER]: { from: [AWAITING_HANDOVER, HANDOVER_REVIEW], to: null },
+  [SellRequestAction.SAVE_HANDOVER]: { from: [AWAITING_HANDOVER], to: null },
+  [SellRequestAction.CHANGE_HANDOVER_FILES]: { from: [AWAITING_HANDOVER], to: null },
+  [SellRequestAction.SUBMIT_HANDOVER]: { from: [AWAITING_HANDOVER], to: HANDOVER_REVIEW },
+  [SellRequestAction.APPROVE_HANDOVER]: { from: [HANDOVER_REVIEW], to: CONSIGNMENT_ACTIVE },
+  [SellRequestAction.REJECT_HANDOVER]: { from: [HANDOVER_REVIEW], to: AWAITING_HANDOVER },
 });
 
 const endingActions = [SellRequestAction.WITHDRAW, SellRequestAction.STOP_CONTRACT];
@@ -142,6 +158,8 @@ const errors = Object.freeze({
   SELF_APPROVAL_NOT_ALLOWED: [403, 'Bạn là người lập nên không tự duyệt được. Cần Manager khác duyệt.'],
   CONTRACT_PAGES_REQUIRED: [422, 'Cần tải ảnh bản đã ký trước khi xác nhận.'],
   PAYMENT_AMOUNT_MISMATCH: [422, 'Số tiền không khớp khoản phải nộp trong hợp đồng.'],
+  HANDOVER_PHOTOS_REQUIRED: [422, 'Biên bản còn thiếu ảnh bắt buộc.'],
+  HANDOVER_MISMATCH: [409, 'Biên bản khác hợp đồng nên chưa duyệt được.'],
   CONTRACT_ALREADY_SIGNED: [409, 'Hợp đồng đã ký. Vui lòng liên hệ showroom.'],
   SELL_REQUEST_LIMIT: [429, 'Bạn đã gửi quá nhiều hồ sơ trong 24 giờ. Vui lòng thử lại sau.'],
   SELL_REQUEST_UNAVAILABLE: [503, 'Tạm thời chưa thể xử lý hồ sơ bán xe. Vui lòng thử lại.'],
@@ -163,6 +181,8 @@ export const isOpenStatus = status => OPEN_SELL_REQUEST_STATUSES.includes(status
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-015
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-027
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-094
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-116
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-118
  */
 export function nextStatus(action, current) {
   const rule = transitions[action];

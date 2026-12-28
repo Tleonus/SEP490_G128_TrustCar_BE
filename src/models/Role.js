@@ -70,7 +70,7 @@ RoleSchema.statics.seedDefaultRoles = async function () {
     [Roles.SALES_STAFF]:     'Operational access – inventory, customers, leads, appointments, and vehicle inspections.',
     [Roles.CUSTOMER]:        'Self-registered website customer – no internal permissions.',
     [Roles.INSPECTOR_STAFF]: 'CPO vehicle inspector – performs inspection checklists; no sales access.', // KAN-94
-    [Roles.DELIVERY_STAFF]:  'Vehicle handover staff – own profile only until the handover flow is available.',
+    [Roles.DELIVERY_STAFF]:  'Vehicle handover staff – takes consigned cars in at the showroom and writes the handover record.',
   };
 
   // Idempotent: only inserts default roles that are missing, so databases seeded
