@@ -1,4 +1,4 @@
-import { BASE_SETTINGS_GROUP, BASE_SETTINGS_KEY, findTestDriveHoursError, getDefaultBaseSettings, toPublicBaseSettings } from '../../config/baseSettings.js';
+import { BASE_SETTINGS_GROUP, BASE_SETTINGS_KEY, findTestDriveHoursError, getDefaultBaseSettings, toPublicBaseSettings, withoutLegacyContact } from '../../config/baseSettings.js';
 import SystemSetting from './model.js';
 import { AppError } from '../../utils/apiResponse.js';
 import { findSlotTimesError, setSlotTimes } from '../../helpers/appointments/appointmentSlotRules.js';
@@ -29,7 +29,7 @@ const mergeSettings = (storedValue) => {
   return toPublicBaseSettings({
     ...defaults,
     ...storedValue,
-    contact: { ...defaults.contact, ...(storedValue.contact || {}) },
+    contact: { ...defaults.contact, ...withoutLegacyContact(storedValue.contact ?? {}) },
     businessHours: {
       ...defaults.businessHours,
       ...(storedValue.businessHours || {}),

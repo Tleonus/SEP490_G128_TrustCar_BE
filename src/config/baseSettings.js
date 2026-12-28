@@ -28,10 +28,10 @@ const defaultWeeklySchedule = DAY_LABELS.map((label, dayOfWeek) => ({
 export const DEFAULT_BASE_SETTINGS = Object.freeze({
   contact: {
     showroomName: 'Showroom TrustCar',
-    address: 'Quận 1, TP. Hồ Chí Minh',
+    address: 'Số 18 Hoàng Quán Chi, Cầu Giấy, Hà Nội',
     phone: '0856098686',
     email: 'support@trustcar.vn',
-    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Showroom+TrustCar%2C+Qu%E1%BA%ADn+1%2C+TP.+H%E1%BB%93+Ch%C3%AD+Minh',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Showroom+TrustCar%2C+S%E1%BB%91+18+Ho%C3%A0ng+Qu%C3%A1n+Chi%2C+C%E1%BA%A7u+Gi%E1%BA%A5y%2C+H%C3%A0+N%E1%BB%99i',
     zaloUrl: 'https://zalo.me/0856098686',
     facebookUrl: 'https://www.facebook.com/tronghieu.7297',
     messengerUrl: 'https://m.me/tronghieu.7297',
@@ -53,6 +53,17 @@ export const DEFAULT_BASE_SETTINGS = Object.freeze({
     lunchBreakEnd: '13:00',
   },
 });
+
+/** Placeholder values shipped before the showroom had its real address; settings saved back then still hold them. */
+const LEGACY_CONTACT = Object.freeze({
+  address: ['Quận 1, TP. Hồ Chí Minh', '123 Đường ABC, Quận 1, TP. Hồ Chí Minh'],
+  mapUrl: ['https://www.google.com/maps/search/?api=1&query=Showroom+TrustCar%2C+Qu%E1%BA%ADn+1%2C+TP.+H%E1%BB%93+Ch%C3%AD+Minh'],
+});
+
+/** Reads a saved contact without the old placeholders, so the real defaults take their place. */
+export const withoutLegacyContact = (contact = {}) => Object.fromEntries(
+  Object.entries(contact).filter(([key, value]) => !LEGACY_CONTACT[key]?.includes(String(value ?? '').trim())),
+);
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
