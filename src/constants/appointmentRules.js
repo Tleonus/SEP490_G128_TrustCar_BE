@@ -6,6 +6,7 @@
  * Ref: .sdd/features/test-drive-booking/SPEC.md (section 5, C1–C4)
  */
 
+import { DEFAULT_BASE_SETTINGS } from '../config/baseSettings.js';
 import { AppointmentStatus } from './appConstants.js';
 
 /** Fixed visit start times, Vietnam local time (UTC+7). Each lasts VISIT_DURATION_MIN. */
@@ -36,7 +37,12 @@ export const OUTCOME_MAX_LENGTH = 1000;
 export const MAX_PAGE_SIZE = 50;
 export const DEFAULT_PAGE_SIZE = 10;
 
-export const SHOWROOM_LOCATION = 'Showroom TrustCar, Quận 1, TP. Hồ Chí Minh';
+const { showroomName, address } = DEFAULT_BASE_SETTINGS.contact;
+export const SHOWROOM_LOCATION = `${showroomName}, ${address}`;
+/** Placeholder address stored on appointments booked before the real one was set. */
+const LEGACY_LOCATION = 'Showroom TrustCar, Quận 1, TP. Hồ Chí Minh';
+/** Where a stored appointment takes place; old rows keep the placeholder, so it is replaced when read. */
+export const appointmentLocation = (location) => (location === LEGACY_LOCATION ? SHOWROOM_LOCATION : location ?? null);
 
 // ── 1.1.0: reschedule, staff reminders, staff cancel reasons ──────────────────
 /** A customer may reschedule one visit at most this many times (staff are not limited). */

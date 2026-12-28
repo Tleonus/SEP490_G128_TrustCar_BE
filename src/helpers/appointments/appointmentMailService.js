@@ -15,6 +15,7 @@
  * Ref: .sdd/features/test-drive-booking/SPEC.md (REQ-028, REQ-029, C23, INV-12)
  */
 
+import { appointmentLocation } from '../../constants/appointmentRules.js';
 import { findCustomerContact } from './appointmentQueries.js';
 import { buildMail } from './appointmentMailTemplates.js';
 import { visitCodeOf } from './appointmentVisitRules.js';
@@ -47,7 +48,7 @@ export const carTitle = (car) =>
 export const describeVisit = (rows, carsById, visitRows = rows) => ({
   visitCode: visitCodeOf(visitRows),
   scheduledAt: rows[0].scheduledAt,
-  location: rows[0].location ?? null,
+  location: appointmentLocation(rows[0].location),
   cars: rows.map((row) => carTitle(carsById.get(String(row.car)))),
 });
 
