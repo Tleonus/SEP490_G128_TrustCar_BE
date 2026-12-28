@@ -14,7 +14,8 @@ const vietnamOffsetMs = 7 * 3600000;
 /** Shifted so that the UTC getters read Vietnam wall-clock values. */
 const vietnamClock = ms => new Date(ms + vietnamOffsetMs);
 const dayNumber = ms => Math.floor((ms + vietnamOffsetMs) / dayMs);
-const dateKey = ms => vietnamClock(ms).toISOString().slice(0, 10);
+/** Vietnam calendar day, `YYYY-MM-DD`. */
+export const dateKey = ms => vietnamClock(ms).toISOString().slice(0, 10);
 
 /** Holidays are stored as `YYYY-MM-DD` or as the ISO instant of that day. */
 const holidayKey = value => (value.length === 10 ? value : dateKey(Date.parse(value)));

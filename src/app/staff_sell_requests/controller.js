@@ -4,6 +4,7 @@
  */
 
 import { sellRequestError } from '../../helpers/sell_requests/domain/status.js';
+import { createContractHandlers } from './contractController.js';
 import { guard, handle, idOf, send, sendImage, sendPage } from '../customer_sell_requests/controller.js';
 import {
   arrivalInput, assigneeInput, closeInput, evidenceId, inspectionInput, offerInput, photoInput, reviewInput,
@@ -61,5 +62,6 @@ export function createStaffSellRequestController({ getApplication }) {
     sendPurchase: change('sendPurchase', versionInput),
     approvePurchase: change('approvePurchase', versionInput),
     rejectPurchase: change('rejectPurchase', closeInput),
+    ...createContractHandlers({ call, change }),
   };
 }

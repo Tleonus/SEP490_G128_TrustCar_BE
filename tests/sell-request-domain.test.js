@@ -1,6 +1,6 @@
 import { describe, expect, test } from '@jest/globals';
 import {
-  nextStatus, OPEN_SELL_REQUEST_STATUSES, SellRequestAction as A, SellRequestStatus as S,
+  CONTRACT_STATUSES, nextStatus, OPEN_SELL_REQUEST_STATUSES, SellRequestAction as A, SellRequestStatus as S,
 } from '../src/helpers/sell_requests/domain/status.js';
 import { buildChecklist, normalizeChecklist } from '../src/helpers/sell_requests/domain/checklist.js';
 import { nextQuoteVersion, normalizeNote, normalizeRange } from '../src/helpers/sell_requests/domain/quote.js';
@@ -11,15 +11,19 @@ const invalid = expect.objectContaining({ code: 'VALIDATION_ERROR', statusCode: 
 const conflict = expect.objectContaining({ code: 'SELL_REQUEST_STATE_CONFLICT', statusCode: 409 });
 
 describe('sell request transitions', () => {
+  const alreadySigned = expect.objectContaining({ code: 'CONTRACT_ALREADY_SIGNED', statusCode: 409 });
+  const signed = [S.CONTRACT_SIGNED, S.AWAITING_HANDOVER, S.CONSIGNMENT_ACTIVE];
+  const afterConsigning = [S.CONTRACT_REVIEW, S.CONTRACT_APPROVED, ...signed];
   const allowed = {
     [A.CLAIM]: { [S.SUBMITTED]: S.IN_REVIEW },
     [A.SAVE_REVIEW]: { [S.IN_REVIEW]: S.IN_REVIEW },
     [A.QUOTE]: { [S.IN_REVIEW]: S.QUOTED, [S.QUOTED]: S.QUOTED },
     [A.REJECT]: { [S.IN_REVIEW]: S.REJECTED },
-    [A.REASSIGN]: Object.fromEntries(OPEN_SELL_REQUEST_STATUSES.filter(status => status !== S.SUBMITTED).map(status => [status, status])),
+    [A.REASSIGN]: Object.fromEntries(OPEN_SELL_REQUEST_STATUSES
+      .filter(status => status !== S.SUBMITTED && !afterConsigning.includes(status)).map(status => [status, status])),
     [A.ACCEPT]: { [S.QUOTED]: S.VISIT_SCHEDULED },
     [A.RESCHEDULE]: { [S.VISIT_SCHEDULED]: S.VISIT_SCHEDULED, [S.VISIT_MISSED]: S.VISIT_SCHEDULED },
-    [A.WITHDRAW]: Object.fromEntries(OPEN_SELL_REQUEST_STATUSES.map(status => [status, S.WITHDRAWN])),
+    [A.WITHDRAW]: Object.fromEntries(OPEN_SELL_REQUEST_STATUSES.filter(status => !signed.includes(status)).map(status => [status, S.WITHDRAWN])),
     [A.ARRIVE]: { [S.VISIT_SCHEDULED]: S.INSPECTING },
     [A.MISS_VISIT]: { [S.VISIT_SCHEDULED]: S.VISIT_MISSED },
     [A.SAVE_INSPECTION]: { [S.INSPECTING]: S.INSPECTING },
@@ -32,6 +36,19 @@ describe('sell request transitions', () => {
     [A.SEND_PURCHASE]: { [S.SALE_AGREED]: S.PURCHASE_REVIEW },
     [A.APPROVE_PURCHASE]: { [S.PURCHASE_REVIEW]: S.PURCHASE_APPROVED },
     [A.REJECT_PURCHASE]: { [S.PURCHASE_REVIEW]: S.SALE_AGREED },
+    [A.CLAIM_CONTRACT]: { [S.CONSIGNMENT_REQUESTED]: S.CONSIGNMENT_REQUESTED },
+    [A.REASSIGN_CONTRACT]: Object.fromEntries([S.CONSIGNMENT_REQUESTED, ...afterConsigning].map(status => [status, status])),
+    [A.SAVE_CONTRACT]: { [S.CONSIGNMENT_REQUESTED]: S.CONSIGNMENT_REQUESTED },
+    [A.SUBMIT_CONTRACT]: { [S.CONSIGNMENT_REQUESTED]: S.CONTRACT_REVIEW },
+    [A.APPROVE_CONTRACT]: { [S.CONTRACT_REVIEW]: S.CONTRACT_APPROVED },
+    [A.REJECT_CONTRACT]: { [S.CONTRACT_REVIEW]: S.CONSIGNMENT_REQUESTED },
+    [A.REOPEN_CONTRACT]: { [S.CONTRACT_APPROVED]: S.CONSIGNMENT_REQUESTED },
+    [A.CHANGE_PAGES]: { [S.CONTRACT_APPROVED]: S.CONTRACT_APPROVED },
+    [A.SIGN_CONTRACT]: { [S.CONTRACT_APPROVED]: S.CONTRACT_SIGNED },
+    [A.RECORD_PAYMENT]: { [S.CONTRACT_SIGNED]: S.CONTRACT_SIGNED },
+    [A.VOID_PAYMENT]: { [S.AWAITING_HANDOVER]: S.CONTRACT_SIGNED, [S.CONSIGNMENT_ACTIVE]: S.CONTRACT_SIGNED },
+    [A.STOP_CONTRACT]: Object.fromEntries([S.CONSIGNMENT_REQUESTED, S.CONTRACT_REVIEW, S.CONTRACT_APPROVED, S.CONTRACT_SIGNED]
+      .map(status => [status, S.RETURNED])),
   };
 
   test('every action is covered, and only four states are final', () => {
@@ -40,12 +57,22 @@ describe('sell request transitions', () => {
       .toEqual(['PURCHASE_APPROVED', 'REJECTED', 'RETURNED', 'WITHDRAWN']);
   });
 
+  const refusal = (action, status) => (
+    [A.WITHDRAW, A.STOP_CONTRACT].includes(action) && signed.includes(status) ? alreadySigned : conflict
+  );
   const cases = Object.keys(allowed).flatMap(action => Object.values(S).map(status => [action, status]));
 
   test.each(cases)('%s from %s', (action, status) => {
     const target = allowed[action][status];
     if (target) expect(nextStatus(action, status)).toBe(target);
-    else expect(() => nextStatus(action, status)).toThrow(conflict);
+    else expect(() => nextStatus(action, status)).toThrow(refusal(action, status));
+  });
+
+  test('ending a signed contract names the reason, and every contract state is open', () => {
+    for (const status of signed) expect(() => nextStatus(A.WITHDRAW, status)).toThrow(alreadySigned);
+    for (const status of signed.slice(1)) expect(() => nextStatus(A.STOP_CONTRACT, status)).toThrow(alreadySigned);
+    expect(CONTRACT_STATUSES).toEqual([S.CONSIGNMENT_REQUESTED, ...afterConsigning]);
+    expect(OPEN_SELL_REQUEST_STATUSES).toEqual(expect.arrayContaining([...CONTRACT_STATUSES]));
   });
 
   test('an unknown action is refused', () => {

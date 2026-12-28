@@ -10,7 +10,8 @@ import { roleNamesOf } from '../../helpers/auth/effectivePermissions.js';
 import { createCloudinaryValuationMedia } from '../../helpers/customer_cpo/valuationEvidence.js';
 import { createStaffSellRequestActions } from '../../helpers/sell_requests/usecases/staffActions.js';
 import { createFormTemplateRepository } from '../../repositories/inspections/formTemplateRepository.js';
-import { getRuntimeRepository, inspectionMedia, notifier } from '../customer_sell_requests/service.js';
+import { getBaseSettings } from '../base_settings/service.js';
+import { contractMedia, getRuntimeRepository, inspectionMedia, notifier } from '../customer_sell_requests/service.js';
 
 const staff = {
   /** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-019 */
@@ -31,9 +32,15 @@ const customers = {
 
 const media = createCloudinaryValuationMedia({ cloudinary, timeoutMs: 15000 });
 
+async function showroom() {
+  const { contact } = await getBaseSettings();
+  return { name: contact.showroomName, address: contact.address, phone: contact.phone };
+}
+
 export async function getRuntimeApplication() {
   return createStaffSellRequestActions({
     sellRequests: await getRuntimeRepository(), staff, customers, media, inspectionMedia,
-    inspectionTemplates: createFormTemplateRepository(), notify: notifier.notify,
+    inspectionTemplates: createFormTemplateRepository(), showroom, contractMedia,
+    notify: notifier.notify,
   });
 }

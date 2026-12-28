@@ -6,6 +6,7 @@
 
 import Joi from 'joi';
 import { sellRequestError, SellRequestStatus } from '../../helpers/sell_requests/domain/status.js';
+import { PaymentMethod } from '../../helpers/sell_requests/domain/payment.js';
 import { OFFER_CHOICES } from '../../helpers/sell_requests/usecases/customerActions.js';
 
 const key = Joi.string().pattern(/^[A-Za-z0-9_-]{1,120}$/);
@@ -42,6 +43,15 @@ export const inspectionInput = Joi.object({ ...result, conclusion: text }).requi
 /** Sent as form fields next to the file, so the version arrives as text. */
 export const photoInput = Joi.object({ version, itemId: Joi.string().max(120).required() }).required();
 
+const day = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/);
+/** The terms themselves are checked by the domain, which names each wrong field. */
+export const contractInput = Joi.object({ version, terms: Joi.object().unknown(true).required() }).required();
+export const signatureInput = Joi.object({ version, contractVersion: version, signedOn: day.required() }).required();
+export const paymentInput = Joi.object({
+  version, amountVnd: positiveInteger.required(), method: Joi.string().valid(...Object.values(PaymentMethod)).required(),
+  receivedOn: day.required(), reference: text,
+}).required();
+
 /**
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-008
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-045
@@ -51,7 +61,7 @@ const limit = Joi.number().integer().min(1).max(50).default(20);
 export const listQuery = Joi.object({ page, limit });
 export const staffListQuery = Joi.object({
   page, limit, status: Joi.string().valid(...Object.values(SellRequestStatus)), mine: Joi.boolean().default(false),
-  visitDate: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/),
+  contractMine: Joi.boolean().default(false), visitDate: day,
 });
 
 function check(schema, value, convert) {

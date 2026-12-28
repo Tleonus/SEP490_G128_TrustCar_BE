@@ -4,6 +4,6 @@
  */
 
 export {
-  arrivalInput, assigneeInput, closeInput, evidenceId, inspectionInput, offerInput, photoInput, reviewInput,
-  staffListQuery, validate, validateQuery, versionInput,
+  arrivalInput, assigneeInput, closeInput, contractInput, evidenceId, inspectionInput, offerInput, paymentInput,
+  photoInput, reviewInput, signatureInput, staffListQuery, validate, validateQuery, versionInput,
 } from '../customer_sell_requests/validator.js';

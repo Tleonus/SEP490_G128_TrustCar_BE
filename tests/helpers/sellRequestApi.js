@@ -9,6 +9,7 @@ import { createStaffSellRequestActions } from '../../src/helpers/sell_requests/u
 import { createSellRequestRepository } from '../../src/repositories/sell_requests/sellRequestRepository.js';
 import { PHOTO_CATALOG } from '../../src/helpers/customer_cpo/domain/photoCatalog.js';
 import { getDefaultBaseSettings } from '../../src/config/baseSettings.js';
+import { contractTerms, showroom } from './contractRecords.js';
 import { fakeSellRequestCollection, finishedInspection, inspectionTemplate, requiredPhotoAnswers, requiredPhotos } from './fakeSellRequests.js';
 
 export const now = Date.parse('2026-12-28T03:00:00.000Z');
@@ -25,6 +26,7 @@ export const users = {
   manager: { id: 'c'.repeat(24), roles: ['MANAGER'], fullName: 'Quản lý' },
   otherManager: { id: 'f'.repeat(24), roles: ['MANAGER'], fullName: 'Quản lý Hai' },
   sales: { id: 'd'.repeat(24), roles: ['SALES_STAFF'], fullName: 'Bán hàng' },
+  otherSales: { id: '9'.repeat(24), roles: ['SALES_STAFF'], fullName: 'Bán hàng Hai' },
   delivery: { id: 'e'.repeat(24), roles: ['DELIVERY_STAFF'], fullName: 'Giao xe' },
 };
 
@@ -64,7 +66,7 @@ export function sellRequestApi({ valuation = estimate, notify } = {}) {
     businessHours: async () => getDefaultBaseSettings().businessHours, now: () => clock, inspectionMedia, notify,
   });
   const staffApplication = createStaffSellRequestActions({
-    sellRequests: repository, now: () => clock, notify, inspectionMedia,
+    sellRequests: repository, now: () => clock, notify, inspectionMedia, contractMedia: inspectionMedia, showroom: async () => showroom,
     inspectionTemplates: { findCurrent: async () => inspectionTemplate }, customers: { namesOf: async () => new Map([['customer-1', 'Khách Một']]) },
     staff: { findById: async id => {
       const user = Object.values(users).find(item => item.id === id);
@@ -133,5 +135,48 @@ export async function offered(api) {
 export async function agreed(api) {
   const id = await offered(api);
   await api.as('customer').post(`${CUSTOMER}/${id}/decision`, { version: 7, offerVersion: 1, choice: 'SELL' });
+  return id;
+}
+
+/** The customer chose to consign; it is at version 8. */
+export async function consigned(api) {
+  const id = await offered(api);
+  await api.as('customer').post(`${CUSTOMER}/${id}/decision`, { version: 7, offerVersion: 1, choice: 'CONSIGN' });
+  return id;
+}
+
+export const uploadPage = (api, user, id, version, { bytes = png } = {}) => (
+  api.as(user).post(`${STAFF}/${id}/contract/pages`).field('version', String(version)).attach('file', bytes, { filename: 'trang.png', contentType: 'image/png' })
+);
+
+/** Claimed by `sales` and waiting for the Manager; it is at version 10. */
+export async function inContractReview(api, terms = {}) {
+  const id = await consigned(api);
+  await api.as('sales').post(`${STAFF}/${id}/contract/claim`, { version: 8 });
+  await api.as('sales').post(`${STAFF}/${id}/contract/submit`, { version: 9, terms: { ...contractTerms, ...terms } });
+  return id;
+}
+
+/** Approved and scanned; it is at version 12. The clock reads 29 December in Vietnam. */
+export async function contractApproved(api, terms) {
+  const id = await inContractReview(api, terms);
+  await api.as('manager').post(`${STAFF}/${id}/contract/approval`, { version: 10 });
+  await uploadPage(api, 'sales', id, 11);
+  return id;
+}
+
+/** It is at version 13. */
+export async function contractSigned(api, terms) {
+  const id = await contractApproved(api, terms);
+  await api.as('sales').post(`${STAFF}/${id}/contract/signature`, { version: 12, contractVersion: 1, signedOn: '2026-12-29' });
+  return id;
+}
+
+export const payment = { amountVnd: 7000000, method: 'TRANSFER', receivedOn: '2026-12-29', reference: 'FT-BIMAT' };
+
+/** It is at version 14. */
+export async function contractPaid(api, terms) {
+  const id = await contractSigned(api, terms);
+  await api.as('sales').post(`${STAFF}/${id}/payment`, { version: 13, ...payment });
   return id;
 }

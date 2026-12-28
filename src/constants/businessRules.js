@@ -325,7 +325,9 @@ export const BusinessRules = Object.freeze({
   LI_04: {
     id: 'LI-04',
     title: '[OUT OF SCOPE] Legal Contracts & Title Transfer',
-    description: 'Document generation, registration paperwork, and title handling are excluded.',
+    description:
+      'Document generation, registration paperwork, and title handling are excluded. ' +
+      'Exception: consignment contracts of customer sell requests (used-car-consignment).',
     outOfScope: true,
   },
   LI_05: {

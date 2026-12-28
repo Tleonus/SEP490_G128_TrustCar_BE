@@ -10,6 +10,7 @@ import { buildChecklist, normalizeChecklist } from '../domain/checklist.js';
 import { nextQuoteVersion, normalizeNote, normalizeRange } from '../domain/quote.js';
 import { visitDayRange } from '../domain/visitTime.js';
 import { staffSummary } from '../views.js';
+import { createContractActions } from './contractActions.js';
 import { createInspectionActions } from './inspectionActions.js';
 import { createPurchaseActions } from './purchaseActions.js';
 import { canHandle, createStaffTools, isManager, person } from './staffShared.js';
@@ -19,10 +20,12 @@ const { CLAIM, SAVE_REVIEW, QUOTE, REJECT, REASSIGN } = SellRequestAction;
 /**
  * @param {{ sellRequests: object, staff: { findById: Function }, customers: { namesOf: Function },
  *   media: { read: Function }, inspectionMedia: { put: Function, read: Function, remove: Function },
- *   inspectionTemplates: { findCurrent: Function }, notify?: Function, now?: () => number }} ports
+ *   inspectionTemplates: { findCurrent: Function }, showroom: () => Promise<object>,
+ *   contractMedia: { put: Function, read: Function, remove: Function }, notify?: Function, now?: () => number }} ports
  */
 export function createStaffSellRequestActions({
-  sellRequests, staff, customers, media, inspectionMedia, inspectionTemplates, notify = () => {}, now = Date.now,
+  sellRequests, staff, customers, media, inspectionMedia, inspectionTemplates, showroom, contractMedia,
+  notify = () => {}, now = Date.now,
 }) {
   const tools = createStaffTools({ sellRequests, customers, now });
   const { read, namesOf, present, open, apply, timestamp } = tools;
@@ -31,17 +34,19 @@ export function createStaffSellRequestActions({
     /**
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-008
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-045
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-072
      */
-    async list(actor, { status, mine, visitDate, page, limit }) {
+    async list(actor, { status, mine, contractMine, visitDate, page, limit }) {
       const { items, total } = await sellRequests.listForStaff({
-        status, assigneeId: mine ? actor.id : null, visitDay: visitDate ? visitDayRange(visitDate) : null,
+        status, assigneeId: mine ? actor.id : null, contractHandlerId: contractMine ? actor.id : null,
+        visitDay: visitDate ? visitDayRange(visitDate) : null,
       }, { page, limit });
       const names = await namesOf(items);
       return { items: items.map(record => staffSummary(record, names.get(record.ownerId) ?? null)), total };
     },
 
-    async get(_actor, id) {
-      return present(await read(id));
+    async get(actor, id) {
+      return present(await read(id), actor);
     },
 
     async readEvidence(_actor, id, evidenceId) {
@@ -123,10 +128,11 @@ export function createStaffSellRequestActions({
       return present(await apply(actor, record, REASSIGN, {
         set: { assignee: person(target) }, at: timestamp(),
         detail: { previousAssignee: record.assignee?.name ?? null, assignee: target.name ?? null },
-      }));
+      }), actor);
     },
 
     ...createInspectionActions({ tools, media: inspectionMedia, templates: inspectionTemplates, notify, now }),
     ...createPurchaseActions({ tools, notify }),
+    ...createContractActions({ tools, staff, showroom, media: contractMedia, notify, now }),
   };
 }
