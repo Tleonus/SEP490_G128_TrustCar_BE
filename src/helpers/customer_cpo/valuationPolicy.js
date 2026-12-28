@@ -216,7 +216,7 @@ export function createValuationPolicy({ revisions, config }) {
     canPriceCondition: draft => conditionPolicy(draft) !== null,
     templateView(template) {
       const policy = findPolicy(template.templateKey, template.revision);
-      return { templateKey: template.templateKey, revision: template.revision, fields: template.fields.map(publicField),
+      return { templateKey: template.templateKey, revision: template.revision, fields: template.fields.filter(field => !field.retired).map(publicField),
         criteria: template.groups.map(({ key: criterion, label }) => ({
           id: criterion, label, onsite: policy.criteria[criterion].verification === IN_PERSON,
         })) };

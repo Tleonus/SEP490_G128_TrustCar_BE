@@ -6,7 +6,7 @@
 
 import { QuestionType } from '../../inspections/domain/formDefinition.js';
 import { withPhotoCatalog } from './photoCatalog.js';
-import { describeCriterion, FieldGroup, OTHER_CRITERIA, OTHER_PHOTOS } from './selfAssessmentCatalog.js';
+import { commentIdsOf, describeCriterion, FieldGroup, OTHER_CRITERIA, OTHER_PHOTOS } from './selfAssessmentCatalog.js';
 import { VEHICLE_CATALOG, VEHICLE_TYPE_FIELD, VEHICLE_TYPE_QUESTION } from './vehicleCatalog.js';
 
 const VEHICLE_BASICS = new Set(['make', 'model', 'variant', 'year', 'mileage']);
@@ -27,7 +27,7 @@ export function withFormCatalog(policy) {
   const withPhotos = withPhotoCatalog(policy);
   if (!Array.isArray(withPhotos.fields)) return withPhotos;
   const criteria = criteriaByField(withPhotos);
-  const reserved = new Set([...added.map(({ id }) => id), ...[...criteria.keys()].map(id => `note_${id}`)]);
+  const reserved = new Set([...added.map(({ id }) => id), ...[...criteria.keys()].flatMap(commentIdsOf)]);
   const configured = withPhotos.fields.filter(field => !reserved.has(field?.id)).flatMap(field => {
     if (criteria.has(field?.id)) return describeCriterion(field, criteria.get(field.id));
     return VEHICLE_BASICS.has(field?.id) ? { ...field, group: FieldGroup.VEHICLE } : field;
@@ -59,6 +59,16 @@ export function withoutOtherTypes(fields, answers) {
   if (type == null) return answers;
   const foreign = new Set(fields.filter(field => !appliesTo(field, type)).map(({ id }) => id));
   return Object.fromEntries(Object.entries(answers).filter(([id]) => !foreign.has(id)));
+}
+
+/**
+ * Ratings are no longer asked. A draft that still holds one must not be scored or priced by it.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-135
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-137
+ */
+export function withoutRetired(fields, answers) {
+  const retired = new Set(fields.filter(field => field.retired).map(({ id }) => id));
+  return Object.fromEntries(Object.entries(answers).filter(([id]) => !retired.has(id)));
 }
 
 const catalogIds = new Set(added.map(({ id }) => id));

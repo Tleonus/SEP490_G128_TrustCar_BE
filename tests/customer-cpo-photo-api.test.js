@@ -116,7 +116,7 @@ describe('Photos of the first assessment', () => {
     expect(api.assessments.records.get(id).status).toBe('DRAFT');
     const done = await api.submit(id);
     expect(done.status).toBe(200);
-    expect(done.body.data.assessment.status).toBe('PRELIMINARY_ELIGIBLE');
+    expect(done.body.data.assessment.status).toBe('NEEDS_INFORMATION');
   });
 
   test('does not accept a photo under another item, even if it is already in the draft', async () => {

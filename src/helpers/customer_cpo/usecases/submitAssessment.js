@@ -1,7 +1,7 @@
 import { PreliminaryAssessmentResult, scoreAssessment } from '../domain/assessmentScore.js';
 import { QuestionType, validateQuestionAnswer } from '../../inspections/domain/formDefinition.js';
 import {
-  applicableFields, configuredFieldIds, namesRequiredError, unnamedFieldIds, withoutOtherTypes,
+  applicableFields, configuredFieldIds, namesRequiredError, unnamedFieldIds, withoutOtherTypes, withoutRetired,
 } from '../domain/formCatalog.js';
 import { photosRequiredError, withoutRetiredPhotos } from '../domain/photoCatalog.js';
 
@@ -67,7 +67,8 @@ function inspectAnswers(template, answers) {
 function readAnswers(template, draft) {
   const isRecord = Object.prototype.toString.call(draft.answers) === '[object Object]';
   const answers = structuredClone(isRecord && Array.isArray(template.fields)
-    ? withoutOtherTypes(template.fields, withoutRetiredPhotos(draft.answers, draft.evidence, template.fields))
+    ? withoutRetired(template.fields, withoutOtherTypes(template.fields,
+      withoutRetiredPhotos(draft.answers, draft.evidence, template.fields)))
     : draft.answers);
   return { answers, ...inspectAnswers(template, answers) };
 }
@@ -91,6 +92,8 @@ export function createSubmitAssessment({ templates, drafts, evidence, scoring, n
    * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-129
    * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-130
    * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-131
+   * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-135
+   * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-137
    */
   return async function submitAssessment(actor, command) {
     const ownerId = ownerOf(actor);

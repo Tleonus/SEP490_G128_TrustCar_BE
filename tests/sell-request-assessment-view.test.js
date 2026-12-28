@@ -7,6 +7,7 @@ import { fakeSellRequestCollection, sellRequestRecord } from './helpers/fakeSell
 import { liveShapedConfig } from './helpers/valuationForm.js';
 
 const { fields } = withFormCatalog(liveShapedConfig().policies[0]);
+const labels = fields.filter(({ group, part }) => group === 'SELF' && part === 'result').map(({ label }) => label);
 const answers = {
   make: 'VinFast', model: 'VF 8', year: 2023, mileage: 12000, vehicle_type: 'ELECTRIC', vehicle_color: 'Xanh rêu',
   vehicle_battery_health: 96, condition_1: 'pass', condition_2: 'fail', note_condition_2: 'Từng ngập nhẹ',
@@ -32,13 +33,24 @@ describe('Self-assessment as staff read it', () => {
     expect(assessment.vehicle.map(({ id }) => id)).not.toContain('condition_1');
   });
 
-  test('shows every criterion, including the ones the customer skipped', () => {
-    expect(assessment.criteria.map(({ result, note, assessed }) => [result, note, assessed])).toEqual([
-      ['Tốt', null, true], ['Có vấn đề', 'Từng ngập nhẹ', true], [null, 'Chưa sửa gì', true],
-      [null, null, false], [null, null, false],
+  test('shows every item, keeping the rating of a form sent while ratings were asked', () => {
+    expect(assessment.criteria.map(({ label, result, note, assessed }) => [label, result, note, assessed])).toEqual([
+      [labels[0], 'Tốt', null, true], [labels[1], 'Có vấn đề', 'Từng ngập nhẹ', true], [labels[2], null, 'Chưa sửa gì', true],
+      [labels[3], null, null, false], [labels[4], null, null, false],
     ]);
     expect(assessment.otherCriteria.map(({ label, result, note }) => [label, result, note]))
       .toEqual([['Lốp', 'Tốt', null], ['Mùi xe', null, 'Có mùi thuốc lá']]);
+  });
+
+  test('shows frame and body as two items on a form with comments only', () => {
+    const submission = { ...snapshot().submission, answers: { note_condition_1_body: 'Sơn lại cửa trước' } };
+    // A request stores only the questions the customer saw, so the rating questions are absent.
+    const { criteria } = staffDetail(stored({ submission, fields: fields.filter(({ retired }) => !retired) })).assessment;
+    expect(criteria).toHaveLength(6);
+    expect(criteria.slice(0, 2)).toEqual([
+      { id: 'note_condition_1', label: 'Khung gầm', result: null, note: null, assessed: false },
+      { id: 'note_condition_1_body', label: 'Thân vỏ', result: null, note: 'Sơn lại cửa trước', assessed: true },
+    ]);
   });
 
   test('names photos of other parts as the customer did and does not report unused places', () => {

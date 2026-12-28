@@ -29,7 +29,7 @@ describe('Self-assessment form catalog', () => {
     expect(fields.get('vehicle_color').config.suggestions).toContain('Vàng cát');
     expect(fields.size).toBe(form.fields.length);
     expect(form.fields.length).toBeLessThanOrEqual(120);
-    expect(form.fields.filter(({ group }) => group === 'SELF_OTHER')).toHaveLength(15);
+    expect(form.fields.filter(({ group }) => group === 'SELF_OTHER')).toHaveLength(10);
     expect(form.fields.filter(({ group }) => group === 'PHOTO_OTHER')).toHaveLength(10);
   });
 
@@ -47,15 +47,18 @@ describe('Self-assessment form catalog', () => {
       .toEqual(expect.arrayContaining(['vehicle_engine_litres', 'vehicle_battery_kwh', 'vehicle_hybrid_kind']));
   });
 
-  test('makes the five criteria optional, explains each and adds a comment', async () => {
-    const fields = byId(await publishedForm());
-    CPO_CRITERIA.forEach(({ label }, index) => {
-      const id = `condition_${index + 1}`;
-      expect(fields.get(id)).toMatchObject({ label, required: false, group: 'SELF', part: 'result' });
-      expect(fields.get(id).guidance.length).toBeGreaterThan(40);
-      expect(fields.get(`note_${id}`)).toMatchObject({ about: id, required: false, config: { maxLength: 500 } });
-    });
-    expect(JSON.stringify([...fields.values()])).not.toContain('NOT_CHECKABLE');
+  test('asks for comments with instructions, frame and body apart, and no rating', async () => {
+    const asked = (await publishedForm()).fields.filter(({ group }) => group === 'SELF');
+    const rest = CPO_CRITERIA.slice(1).map(({ label }) => label);
+    expect(asked.map(({ label }) => label)).toEqual(['Khung gầm', 'Thân vỏ', ...rest]);
+    expect(asked.slice(0, 3).map(({ id }) => id)).toEqual(['note_condition_1', 'note_condition_1_body', 'note_condition_2']);
+    for (const field of asked) {
+      expect(field).toMatchObject({ type: 'TEXT', required: false, part: 'note', config: { maxLength: 500 } });
+      expect(field.guidance.length).toBeGreaterThan(40);
+    }
+    const all = JSON.stringify((await publishedForm()).fields);
+    expect(all).not.toContain('"part":"result"');
+    expect(all).not.toContain('retired');
   });
 
   test('lets the catalog win over a configured question with the same id', async () => {
@@ -144,21 +147,25 @@ describe('Saving and submitting the new form', () => {
     });
   });
 
-  test('a skipped criterion counts exactly like "Không rõ", and comments change nothing', async () => {
-    const chosen = { condition_1: 'pass', condition_2: 'fail' };
-    const unknown = { condition_3: 'unknown', condition_4: 'unknown', condition_5: 'unknown' };
-    const skipped = await submitted({ ...full, ...chosen, note_condition_2: 'Từng ngập nhẹ',
-      other_criterion_1_name: 'Lốp', other_criterion_1_result: 'PROBLEM' });
-    const before = await submitted({ ...car, ...chosen, ...unknown });
-    expect(skipped.result.assessment).toEqual(before.result.assessment);
-    expect(await skipped.form.priced()).toEqual(await before.form.priced());
+  test('drops ratings an older draft still holds, so they change neither the result nor the price', async () => {
+    const rated = await submitted({ ...full, condition_1: 'pass', condition_2: 'fail', note_condition_2: 'Từng ngập nhẹ',
+      other_criterion_1_name: 'Lốp', other_criterion_1_result: 'PROBLEM', other_criterion_1_note: 'Mòn' });
+    const plain = await submitted(full);
+    const { answers } = rated.form.record().submission;
+    expect(answers).toMatchObject({ note_condition_2: 'Từng ngập nhẹ', other_criterion_1_note: 'Mòn' });
+    expect(Object.keys(answers).filter(id => /^condition_|_result$/.test(id))).toEqual([]);
+    expect(rated.result.assessment).toEqual(plain.result.assessment);
+    expect(rated.result.assessment).toMatchObject({ status: 'NEEDS_INFORMATION', score: null });
+    const priced = await rated.form.priced();
+    expect(priced).toEqual(await plain.form.priced());
+    expect(priced.condition.criteria.every(({ discountBps }) => discountBps === 0)).toBe(true);
   });
 
-  test('all five answered without the new questions gives the same result as before', async () => {
-    const all = Object.fromEntries([1, 2, 3, 4, 5].map(number => [`condition_${number}`, 'pass']));
-    const { result } = await submitted({ ...car, ...all });
-    expect(result.assessment.status).toBe('PRELIMINARY_ELIGIBLE');
-    expect(result.missingFieldIds).toEqual(['vehicle_type', 'vehicle_body_type', 'vehicle_color']);
+  test('a form submitted while ratings were asked keeps its price', async () => {
+    const { form } = await submitted(full);
+    form.record().submission.answers.condition_2 = 'fail';
+    const { condition } = await form.priced();
+    expect(condition.criteria.some(({ outcome, discountBps }) => outcome === 'FAIL' && discountBps > 0)).toBe(true);
   });
 
   test('needs a name for the customer’s own items and keeps the draft', async () => {

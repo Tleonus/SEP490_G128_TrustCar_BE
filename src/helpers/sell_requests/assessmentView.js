@@ -43,6 +43,28 @@ function otherCriteriaOf(fields, answers) {
 }
 
 /**
+ * One item per comment. A request stores the form as the customer saw it, so a form sent while
+ * ratings were asked still has its rating questions: those keep one item, named after the question.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-136
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-138
+ */
+function criteriaOf(fields, answers) {
+  const isSelf = part => field => field.group === SELF && field.part === part;
+  const asked = field => !field.retired || !isBlank(answers[field.id]);
+  const ratings = new Map(fields.filter(isSelf('result')).filter(asked).map(field => [field.id, field]));
+  const seen = new Set();
+  return fields.filter(isSelf('note')).flatMap(field => {
+    const rating = ratings.get(field.about);
+    if (rating && seen.has(rating.id)) return [];
+    if (rating) seen.add(rating.id);
+    const { id, label } = rating ?? field;
+    const result = shownAnswer(rating, answers);
+    const note = shownAnswer(field, answers);
+    return [{ id, label, result, note, assessed: result !== null || note !== null }];
+  });
+}
+
+/**
  * Requests sent before the form had groups return null here, and staff read the plain list.
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-132
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-133
@@ -50,16 +72,11 @@ function otherCriteriaOf(fields, answers) {
 export function assessmentGroups({ fields = [], submission }) {
   const answers = submission?.answers ?? {};
   if (!fields.some(({ group }) => group === VEHICLE)) return { vehicle: null, criteria: null, otherCriteria: null };
-  const notes = new Map(fields.filter(({ about }) => about).map(field => [field.about, field]));
   return {
     vehicle: fields.filter(field => field.group === VEHICLE && !isBlank(answers[field.id])).map(field => ({
       id: field.id, label: field.label, value: shownAnswer(field, answers), unit: field.config?.unit ?? null,
     })),
-    criteria: fields.filter(({ group, part }) => group === SELF && part === 'result').map(field => {
-      const result = shownAnswer(field, answers);
-      const note = shownAnswer(notes.get(field.id), answers);
-      return { id: field.id, label: field.label, result, note, assessed: Boolean(result ?? note) };
-    }),
+    criteria: criteriaOf(fields, answers),
     otherCriteria: otherCriteriaOf(fields, answers),
   };
 }
