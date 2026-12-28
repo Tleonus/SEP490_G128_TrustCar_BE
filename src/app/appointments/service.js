@@ -1,6 +1,6 @@
 /**
  * @file appointments/service.js
- * @description Staff (ADMIN / SALES_STAFF) handling of visits: list with filters, read,
+ * @description Staff (MANAGER / SALES_STAFF) handling of visits: list with filters, read,
  * and change status for the whole visit (confirm, cancel, complete, no-show).
  * Transitions follow C5; a status change applies to every OPEN appointment of the visit.
  *
@@ -96,12 +96,12 @@ const matchesFilters = (visit, query, now, staffing) => {
  * @param {object} p
  * @param {object} [p.query] `{ status?, carId?, from?, to?, cancellationType?, needsReminderCall?, needsOutcome?, page?, limit? }`
  * @param {string|null} [p.userId]  Staff user (recorded when reconciliation cancels something).
- * @param {string|null} [p.viewerId] Sales staff viewing (own + unassigned visits only); null = ADMIN, all visits.
+ * @param {string|null} [p.viewerId] Sales staff viewing (own + unassigned visits only); null = MANAGER, all visits.
  */
 export const listVisits = async ({ query = {}, userId = null, viewerId = null, ipAddress, now = new Date() }) => {
   const { start, end } = boundsOf(query, now);
   await reconcileOpenAppointments({ userId, ipAddress, now }); // never throws
-  // sales staff: only their own visits and the unassigned ones; ADMIN (viewerId null): all
+  // sales staff: only their own visits and the unassigned ones; MANAGER (viewerId null): all
   const all = groupIntoVisits(await findRowsInRange(start, end)).filter((visit) => visibleTo(visit, viewerId));
   const staffing = isTrue(query.needsStaff) ? await staffingOf(all) : undefined;
   const matching = all.filter((visit) => matchesFilters(visit, query, now, staffing));

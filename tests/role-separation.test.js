@@ -3,12 +3,12 @@
  * @description Tách bạch quyền giữa ba vai trò nội bộ (SEP490-G128).
  *
  * Ma trận mong muốn:
- *  - INSPECTOR   : lập & nộp biên bản CPO (inspection:write/submit), chỉ đọc xe.
+ *  - INSPECTOR_STAFF   : lập & nộp biên bản CPO (inspection:write/submit), chỉ đọc xe.
  *  - SALES_STAFF : kinh doanh (xe, khách, lead, lịch hẹn, cọc) + đọc chứng nhận CPO;
  *                  KHÔNG được lập/nộp biên bản; được đưa xe APPROVED_CPO lên sàn.
- *  - ADMIN       : toàn quyền, gồm duyệt/từ chối CPO và quản trị người dùng.
+ *  - MANAGER       : toàn quyền, gồm duyệt/từ chối CPO và quản trị người dùng.
  *
- * Phần quản lý người dùng & thu hồi ADMIN nằm ở admin-role-revocation.test.js.
+ * Phần quản lý người dùng & thu hồi MANAGER nằm ở admin-role-revocation.test.js.
  */
 
 import request from 'supertest';
@@ -40,7 +40,7 @@ describe('SALES_STAFF chỉ đọc, không được lập biên bản kiểm đ�
   });
 
   test('đọc được chứng nhận CPO của xe nhưng không mở được biên bản gốc', async () => {
-    const inspector = await h.loginAs('INSPECTOR');
+    const inspector = await h.loginAs('INSPECTOR_STAFF');
     const sales = await h.loginAs('SALES_STAFF');
     const carId = h.createCar({ status: 'UNDER_INSPECTION' });
 
@@ -51,23 +51,23 @@ describe('SALES_STAFF chỉ đọc, không được lập biên bản kiểm đ�
     const certificate = await api().get(`${BASE}/cars/${carId}/current-certificate`).set(as(sales));
     expect(certificate.status).not.toBe(403);
 
-    // Biên bản gốc (toàn bộ câu trả lời checklist): chỉ INSPECTOR/ADMIN.
+    // Biên bản gốc (toàn bộ câu trả lời checklist): chỉ INSPECTOR_STAFF/MANAGER.
     await api().get(`${BASE}/${inspectionId}`).set(as(sales)).expect(403);
   });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
-// INSPECTOR — chỉ kiểm định, không kinh doanh
+// INSPECTOR_STAFF — chỉ kiểm định, không kinh doanh
 // ═══════════════════════════════════════════════════════════════════════════
 
-describe('INSPECTOR không có quyền kinh doanh', () => {
+describe('INSPECTOR_STAFF không có quyền kinh doanh', () => {
   test('không vào được quản lý kho xe', async () => {
-    const inspector = await h.loginAs('INSPECTOR');
+    const inspector = await h.loginAs('INSPECTOR_STAFF');
     await api().get('/api/v1/manage/cars').set(as(inspector)).expect(403);
   });
 
   test('không đọc được lead / CRM', async () => {
-    const inspector = await h.loginAs('INSPECTOR');
+    const inspector = await h.loginAs('INSPECTOR_STAFF');
     await api().get('/api/v1/leads').set(as(inspector)).expect(403);
   });
 });
@@ -86,15 +86,15 @@ describe('Đưa xe đạt CPO lên sàn bán (APPROVED_CPO → AVAILABLE)', () =
     expect(h.car(carId).status).toBe('AVAILABLE');
   });
 
-  test('ADMIN cũng chuyển được', async () => {
-    const admin = await h.loginAs('ADMIN');
+  test('MANAGER cũng chuyển được', async () => {
+    const admin = await h.loginAs('MANAGER');
     const carId = h.createCar({ status: 'APPROVED_CPO' });
     await approveSale(carId, admin).expect(200);
     expect(h.car(carId).status).toBe('AVAILABLE');
   });
 
-  test('INSPECTOR bị chặn — trách nhiệm kết thúc ở bước submit', async () => {
-    const inspector = await h.loginAs('INSPECTOR');
+  test('INSPECTOR_STAFF bị chặn — trách nhiệm kết thúc ở bước submit', async () => {
+    const inspector = await h.loginAs('INSPECTOR_STAFF');
     const carId = h.createCar({ status: 'APPROVED_CPO' });
 
     await approveSale(carId, inspector).expect(403);
@@ -116,8 +116,8 @@ describe('Đưa xe đạt CPO lên sàn bán (APPROVED_CPO → AVAILABLE)', () =
 // Các endpoint định giá / kho hàng không mở cho người ngoài bộ phận bán hàng
 // ═══════════════════════════════════════════════════════════════════════════
 
-describe('Inventory aging & markdown chỉ dành cho ADMIN/SALES_STAFF', () => {
-  test.each(['INSPECTOR', 'CUSTOMER'])('%s nhận 403', async (role) => {
+describe('Inventory aging & markdown chỉ dành cho MANAGER/SALES_STAFF', () => {
+  test.each(['INSPECTOR_STAFF', 'CUSTOMER'])('%s nhận 403', async (role) => {
     const actor = await h.loginAs(role);
 
     await api().get('/api/v1/inventory/aging').set(as(actor)).expect(403);

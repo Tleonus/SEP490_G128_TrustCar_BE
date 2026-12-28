@@ -3,7 +3,7 @@
  * @description Loan calculator configuration (KAN-63).
  *
  *   GET /api/v1/settings/loan → public read (defaults until an admin saves)
- *   PUT /api/v1/settings/loan → ADMIN only (scalar fields + bank list)
+ *   PUT /api/v1/settings/loan → MANAGER only (scalar fields + bank list)
  *
  * Schema: src/app/loan_settings/validator.js. Defaults: src/config/loanSettings.js.
  */

@@ -26,16 +26,20 @@ import { Roles } from '../constants/appConstants.js';
 export const seedAdminAccount = async () => {
   try {
     // Check if any admin account already exists
-    const existingAdmin = await User.findOne({ roleName: Roles.ADMIN, isActive: true });
+    // (as any of their roles: MANAGER may be a secondary role, KAN-93)
+    const existingAdmin = await User.findOne({
+      $or: [{ roleNames: Roles.MANAGER }, { roleName: Roles.MANAGER }],
+      isActive: true,
+    });
     if (existingAdmin) {
       console.log('📋  Admin seeder: Admin account already exists. Skipping.');
       return;
     }
 
-    // Resolve the ADMIN role document
-    const adminRole = await Role.findOne({ name: Roles.ADMIN, isActive: true });
+    // Resolve the MANAGER role document
+    const adminRole = await Role.findOne({ name: Roles.MANAGER, isActive: true });
     if (!adminRole) {
-      console.error('❌  Admin seeder: ADMIN role not found. Run Role.seedDefaultRoles() first.');
+      console.error('❌  Admin seeder: MANAGER role not found. Run Role.seedDefaultRoles() first.');
       return;
     }
 
@@ -50,9 +54,9 @@ export const seedAdminAccount = async () => {
       email:    email.toLowerCase(),
       password, // Pre-save hook will hash this
       role:     adminRole._id,
-      roleName: Roles.ADMIN,
+      roleName: Roles.MANAGER,
       roles:     [adminRole._id],   // KAN-93
-      roleNames: [Roles.ADMIN],     // KAN-93
+      roleNames: [Roles.MANAGER],     // KAN-93
       isActive: true,
     });
 

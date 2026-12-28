@@ -1,7 +1,7 @@
 /**
  * @file manage_chat/router.js
  * @description Staff-facing live consultation chat inbox routes (/api/v1/manage/chat).
- * Accessible by ADMIN and SALES_STAFF.
+ * Accessible by MANAGER and SALES_STAFF.
  */
 
 import { Router } from 'express';
@@ -18,7 +18,7 @@ import {
 
 const router = Router();
 
-router.use(verifyToken, requireRole(Roles.ADMIN, Roles.SALES_STAFF));
+router.use(verifyToken, requireRole(Roles.MANAGER, Roles.SALES_STAFF));
 
 router.get('/conversations', validateQuery(listQuerySchema), liveChatController.listStaffConversations);
 router.get('/conversations/:id', liveChatController.getStaffConversationDetail);

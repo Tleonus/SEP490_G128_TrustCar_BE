@@ -33,6 +33,15 @@ export function publicEstimate({ pricing, factors, analysisMode }, priceType) {
   };
 }
 
+/**
+ * What the customer learns about an estimate: that it exists and when it was made. The price is
+ * a suggestion for staff until they send a quote.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-007
+ */
+export function withoutPrice(result) {
+  return result?.status === 'ESTIMATED' ? { status: result.status, asOf: result.asOf } : result;
+}
+
 function describeCondition({ criteria, discountBps }) {
   const parts = [];
   if (discountBps > 0) {

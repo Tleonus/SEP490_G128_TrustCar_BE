@@ -1,5 +1,6 @@
 import { PreliminaryAssessmentResult, scoreAssessment } from '../domain/assessmentScore.js';
 import { QuestionType, validateQuestionAnswer } from '../../inspections/domain/formDefinition.js';
+import { photosRequiredError, withoutRetiredPhotos } from '../domain/photoCatalog.js';
 
 const DRAFT = 'DRAFT';
 const SUBMITTED = 'SUBMITTED';
@@ -26,7 +27,8 @@ function inspectAnswers(template, answers) {
   if (Object.prototype.toString.call(answers) !== '[object Object]') throw invalidAnswers();
 
   const missingFieldIds = [];
-  const evidenceIds = new Set();
+  const missingPhotoFieldIds = [];
+  const evidenceFields = new Map();
   const fields = new Set();
   for (const field of template.fields) {
     const id = field?.id;
@@ -36,7 +38,7 @@ function inspectAnswers(template, answers) {
 
     const value = Object.hasOwn(answers, id) ? answers[id] : null;
     if (value === null) {
-      if (field.required) missingFieldIds.push(id);
+      if (field.required) (field.type === IMAGE ? missingPhotoFieldIds : missingFieldIds).push(id);
       continue;
     }
 
@@ -44,15 +46,25 @@ function inspectAnswers(template, answers) {
       if (!Array.isArray(value) || value.length > field.config.maxCount ||
           !Array.from(value).every(isId) || new Set(value).size !== value.length) throw invalidAnswers();
       if ((field.required || value.length > 0) && value.length < Math.max(field.config.minCount, field.required ? 1 : 0)) {
-        missingFieldIds.push(id);
+        missingPhotoFieldIds.push(id);
       }
-      for (const ref of value) evidenceIds.add(ref);
+      for (const ref of value) {
+        if (evidenceFields.has(ref)) throw invalidAnswers();
+        evidenceFields.set(ref, id);
+      }
     } else if (value === undefined || validateQuestionAnswer(field, value) !== null) {
       throw invalidAnswers();
     }
   }
   if (Object.keys(answers).some(id => !fields.has(id))) throw invalidAnswers();
-  return { missingFieldIds, evidenceIds: [...evidenceIds] };
+  return { missingFieldIds, missingPhotoFieldIds, evidenceFields };
+}
+
+function readAnswers(template, draft) {
+  const isRecord = Object.prototype.toString.call(draft.answers) === '[object Object]';
+  const answers = structuredClone(isRecord && Array.isArray(template.fields)
+    ? withoutRetiredPhotos(draft.answers, draft.evidence, template.fields) : draft.answers);
+  return { answers, ...inspectAnswers(template, answers) };
 }
 
 /**
@@ -67,6 +79,8 @@ export function createSubmitAssessment({ templates, drafts, evidence, scoring, n
    * @ears .sdd/features/kan-80-81-customer-cpo-sell-request/SPEC.md#REQ-004
    * @ears .sdd/features/kan-80-81-customer-cpo-sell-request/SPEC.md#REQ-017
    * @ears .sdd/features/kan-80-81-customer-cpo-sell-request/SPEC.md#REQ-020
+   * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-036
+   * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-037
    */
   return async function submitAssessment(actor, command) {
     const ownerId = ownerOf(actor);
@@ -86,10 +100,11 @@ export function createSubmitAssessment({ templates, drafts, evidence, scoring, n
     const template = await templates.findRevision(templateKey, revision);
     if (template?.templateKey !== templateKey || template.revision !== revision) throw templateUnavailable();
 
-    const { missingFieldIds, evidenceIds } = inspectAnswers(template, current.answers);
-    const answers = structuredClone(current.answers);
-    for (const evidenceId of evidenceIds) {
-      if (await evidence.belongsToDraft({ draftId, ownerId, evidenceId }) !== true) {
+    const { answers, missingFieldIds, missingPhotoFieldIds, evidenceFields } = readAnswers(template, current);
+    if (missingPhotoFieldIds.length > 0) throw photosRequiredError(missingPhotoFieldIds);
+    const evidenceIds = [...evidenceFields.keys()];
+    for (const [evidenceId, fieldId] of evidenceFields) {
+      if (await evidence.belongsToDraft({ draftId, ownerId, evidenceId, fieldId }) !== true) {
         throw submissionError('ASSESSMENT_EVIDENCE_NOT_FOUND', 404, 'Không tìm thấy bằng chứng phù hợp với hồ sơ.');
       }
     }

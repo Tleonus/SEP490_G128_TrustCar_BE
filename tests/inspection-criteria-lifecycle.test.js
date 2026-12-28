@@ -13,8 +13,8 @@ let groups;
 beforeEach(async () => {
   h.reset();
   groups = h.useCriteriaTemplate();
-  inspector = await h.loginAs('INSPECTOR');
-  admin = await h.loginAs('ADMIN');
+  inspector = await h.loginAs('INSPECTOR_STAFF');
+  admin = await h.loginAs('MANAGER');
 });
 
 const api = () => request(h.app);

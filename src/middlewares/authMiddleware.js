@@ -20,7 +20,7 @@ import User from '../app/users/model.js';
 import { TokenType, verifyTokenOfType, isTokenCurrent } from '../utils/authTokens.js';
 import { AppError } from '../utils/apiResponse.js';
 import { SystemMessages as MSG } from '../constants/systemMessages.js';
-import { ROLE_PERMISSIONS } from '../constants/appConstants.js';
+import { effectivePermissionsOf, roleNamesOf } from '../helpers/auth/effectivePermissions.js';
 
 /**
  * Extracts the Bearer token from the Authorization header.
@@ -98,29 +98,12 @@ const authenticate = ({ allowIncomplete = false } = {}) => async (req, res, next
       return next(new AppError(MSG.MSG74.message, MSG.MSG74.httpStatus, MSG.MSG74.code));
     }
 
-    // KAN-93: union of the permission sets of every role the user holds.
-    // `roles` is populated above; when the entries are bare ObjectIds (role
-    // document deleted, or a driver that did not populate) fall back to the
-    // static role → permission matrix using the user's role names.
-    const populatedRoles = (user.roles || []).filter(
-      (r) => r && typeof r === 'object' && Array.isArray(r.permissions)
-    );
-
-    const allPermissions = populatedRoles.length
-      ? Array.from(new Set(populatedRoles.flatMap((r) => r.permissions)))
-      : Array.from(
-          new Set(
-            (user.roleNames?.length ? user.roleNames : (user.roleName ? [user.roleName] : []))
-              .flatMap((name) => ROLE_PERMISSIONS[name] || [])
-          )
-        );
-
     // Attach user context to request (never includes password – lean() + select behaviour)
     req.user            = user;
     req.userId          = user._id.toString();
     req.userRole        = user.roleName;                        // primary role (legacy)
-    req.userRoleNames   = user.roleNames?.length ? user.roleNames : (user.roleName ? [user.roleName] : []);
-    req.userPermissions = allPermissions;                       // union (KAN-93)
+    req.userRoleNames   = roleNamesOf(user);
+    req.userPermissions = effectivePermissionsOf(user);         // union (KAN-93)
     req.token           = token;
     req.profileStatus   = profileStatus;
 
@@ -156,18 +139,11 @@ export const optionalAuth = async (req, res, next) => {
     const user = await User.findById(decoded.userId).select('+tokenVersion').populate('roles').lean();
     if (user && user.isActive && isTokenCurrent(decoded, user)) {
       delete user.tokenVersion;
-      const populatedRoles = (user.roles || []).filter(
-        (r) => r && typeof r === 'object' && Array.isArray(r.permissions)
-      );
-      const roleNames = user.roleNames?.length ? user.roleNames : (user.roleName ? [user.roleName] : []);
-      const allPermissions = populatedRoles.length
-        ? Array.from(new Set(populatedRoles.flatMap((r) => r.permissions)))
-        : Array.from(new Set(roleNames.flatMap((name) => ROLE_PERMISSIONS[name] || [])));
       req.user            = user;
       req.userId          = user._id.toString();
       req.userRole        = user.roleName;
-      req.userRoleNames   = roleNames;
-      req.userPermissions = allPermissions;
+      req.userRoleNames   = roleNamesOf(user);
+      req.userPermissions = effectivePermissionsOf(user);
     }
 
     next();

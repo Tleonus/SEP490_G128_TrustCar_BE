@@ -23,9 +23,9 @@ function invalidCarStatus() {
 /** @ears .sdd/features/kan-6-cpo-inspection-checklist/SPEC.md#REQ-034 */
 function requireAdmin(actor) {
   if (typeof actor?.id !== 'string' || !OBJECT_ID.test(actor.id) ||
-      !Array.isArray(actor.roleNames) || !actor.roleNames.includes(Roles.ADMIN) ||
+      !Array.isArray(actor.roleNames) || !actor.roleNames.includes(Roles.MANAGER) ||
       !Array.isArray(actor.permissions) || !actor.permissions.includes(Permissions.INSPECTION_ADMIN)) {
-    throw approvalError('FORBIDDEN', 'Approval requires the ADMIN role and inspection administration permission.');
+    throw approvalError('FORBIDDEN', 'Approval requires the MANAGER role and inspection administration permission.');
   }
 }
 

@@ -103,14 +103,29 @@ export const AppointmentStatus = Object.freeze({
 // ── User Roles ────────────────────────────────────────────────────────────────
 // Ref: FE-12, FE-13, GBR-02, GBR-03, KAN-93, KAN-94
 export const Roles = Object.freeze({
-  ADMIN:       'ADMIN',
-  SALES_STAFF: 'SALES_STAFF',
-  CUSTOMER:    'CUSTOMER',   // self-registered website customer – no internal permissions
-  INSPECTOR:   'INSPECTOR',  // CPO vehicle inspector – KAN-94
+  MANAGER:         'MANAGER',         // full access; was ADMIN before role-restructure
+  SALES_STAFF:     'SALES_STAFF',
+  CUSTOMER:        'CUSTOMER',        // self-registered website customer – no internal permissions
+  INSPECTOR_STAFF: 'INSPECTOR_STAFF', // CPO vehicle inspector (KAN-94); was INSPECTOR
+  DELIVERY_STAFF:  'DELIVERY_STAFF',  // vehicle handover; no business permission yet
+});
+
+/**
+ * Role names used before role-restructure → their replacement. Only the data migration and the
+ * startup guard may read this: a legacy name must never grant access.
+ */
+export const LEGACY_ROLE_MAP = Object.freeze({
+  ADMIN:     Roles.MANAGER,
+  INSPECTOR: Roles.INSPECTOR_STAFF,
 });
 
 // Internal (staff) roles – the only roles Admin can assign via user management.
-export const StaffRoles = Object.freeze([Roles.ADMIN, Roles.SALES_STAFF, Roles.INSPECTOR]);
+export const StaffRoles = Object.freeze([
+  Roles.MANAGER,
+  Roles.SALES_STAFF,
+  Roles.INSPECTOR_STAFF,
+  Roles.DELIVERY_STAFF,
+]);
 
 // ── Granular Permissions ───────────────────────────────────────────────────────
 // Ref: FE-13
@@ -146,13 +161,13 @@ export const Permissions = Object.freeze({
   REPORT_EXPORT:     'report:export',
 
   // ── Inspection (CPO checklist) — KAN-94 ──
-  // KAN-94/role-separation: authoring an inspection record is INSPECTOR-only.
-  // ADMIN can do everything (and is the only role allowed to approve a CPO
+  // KAN-94/role-separation: authoring an inspection record is INSPECTOR_STAFF-only.
+  // MANAGER can do everything (and is the only role allowed to approve a CPO
   // certificate); SALES_STAFF is read-only on this domain.
   INSPECTION_READ:   'inspection:read',   // read records, certificates, current-CPO status
-  INSPECTION_WRITE:  'inspection:write',  // create, edit, sign and quick inspect — INSPECTOR only
-  INSPECTION_SUBMIT: 'inspection:submit', // submit for CPO approval — INSPECTOR only
-  INSPECTION_ADMIN:  'inspection:admin',  // templates, approve/reject CPO — ADMIN only
+  INSPECTION_WRITE:  'inspection:write',  // create, edit, sign and quick inspect — INSPECTOR_STAFF only
+  INSPECTION_SUBMIT: 'inspection:submit', // submit for CPO approval — INSPECTOR_STAFF only
+  INSPECTION_ADMIN:  'inspection:admin',  // templates, approve/reject CPO — MANAGER only
   // Putting an APPROVED_CPO car on the floor (APPROVED_CPO → AVAILABLE) is a
   // commercial step guarded by CAR_STATUS_CHANGE, not by inspection:admin.
 
@@ -166,23 +181,24 @@ export const Permissions = Object.freeze({
 
 // ── Role → Permission Matrix ───────────────────────────────────────────────────
 /**
- * Separation of duties between the three internal roles:
+ * Separation of duties between the internal roles:
  *
- *  INSPECTOR   — owns the CPO checklist: car:read + inspection:read/write/submit.
+ *  INSPECTOR_STAFF — owns the CPO checklist: car:read + inspection:read/write/submit.
  *                Cannot touch inventory, CRM, appointments, deposits or marketing.
  *  SALES_STAFF — owns the commercial pipeline: inventory, customers, leads,
  *                appointments, deposits, showroom services. Read-only on
  *                inspections (needs to know a car's CPO status before selling)
  *                and may move APPROVED_CPO → AVAILABLE via car:status_change.
- *  ADMIN       — everything, plus inspection:admin (approve/reject a CPO) and
+ *  MANAGER     — everything, plus inspection:admin (approve/reject a CPO) and
  *                user/settings management.
+ *  DELIVERY_STAFF — own profile and password only, until the handover flow exists.
  *
  * A single person may hold several roles (KAN-93); the effective permission set
- * is the union, e.g. SALES_STAFF + INSPECTOR is a salesperson who also performs
+ * is the union, e.g. SALES_STAFF + INSPECTOR_STAFF is a salesperson who also performs
  * inspections.
  */
 export const ROLE_PERMISSIONS = Object.freeze({
-  [Roles.ADMIN]: Object.values(Permissions),
+  [Roles.MANAGER]: Object.values(Permissions),
 
   [Roles.SALES_STAFF]: [
     Permissions.CAR_READ,
@@ -204,12 +220,15 @@ export const ROLE_PERMISSIONS = Object.freeze({
     Permissions.SERVICE_READ,      // KAN-96: read service packages while consulting
   ],
 
-  [Roles.INSPECTOR]: [             // KAN-94
+  [Roles.INSPECTOR_STAFF]: [       // KAN-94
     Permissions.CAR_READ,          // needs the vehicle spec sheet to fill the checklist
     Permissions.INSPECTION_READ,
     Permissions.INSPECTION_WRITE,
     Permissions.INSPECTION_SUBMIT,
   ],
+
+  // Profile and password only (guarded by verifyToken, not by a permission).
+  [Roles.DELIVERY_STAFF]: [],
 
   [Roles.CUSTOMER]: [],
 });

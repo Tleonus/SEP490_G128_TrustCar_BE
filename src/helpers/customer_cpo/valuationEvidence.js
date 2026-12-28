@@ -11,7 +11,9 @@ function detectedFormat(bytes) {
   return null;
 }
 
-export function createCloudinaryValuationMedia({ cloudinary, timeoutMs, fetchImpl = globalThis.fetch }) {
+export function createCloudinaryValuationMedia({
+  cloudinary, timeoutMs, folder = 'trustcar/customer-assessments', fetchImpl = globalThis.fetch,
+}) {
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647) {
     throw new TypeError('Invalid customer evidence timeout.');
   }
@@ -21,11 +23,11 @@ export function createCloudinaryValuationMedia({ cloudinary, timeoutMs, fetchImp
       if (!Buffer.isBuffer(bytes) || !imageTypes[detectedFormat(bytes)]) throw failure('VALIDATION_ERROR', 422);
       return new Promise((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream({
-          resource_type: 'image', type: 'authenticated', public_id: `trustcar/customer-assessments/${id}`,
+          resource_type: 'image', type: 'authenticated', public_id: `${folder}/${id}`,
           allowed_formats: Object.keys(imageTypes), overwrite: false, timeout: timeoutMs,
         }, (error, asset) => {
           if (error || asset?.type !== 'authenticated' || !imageTypes[asset.format] ||
-              asset.public_id !== `trustcar/customer-assessments/${id}`) {
+              asset.public_id !== `${folder}/${id}`) {
             reject(failure('ASSESSMENT_MEDIA_UNAVAILABLE', 503));
             return;
           }
@@ -63,9 +65,12 @@ export function createValuationEvidence({ assessments, drafts, templates, polici
   }
 
   return {
-    async belongsToDraft({ draftId, ownerId, evidenceId }) {
+    /** With `fieldId`, the photo must also have been uploaded for that question. */
+    async belongsToDraft({ draftId, ownerId, evidenceId, fieldId }) {
       const draft = await drafts.findByOwner(draftId, ownerId);
-      return draft?.ownerId === ownerId && draft.id === draftId && draft.evidence?.some(item => item.id === evidenceId) === true;
+      return draft?.ownerId === ownerId && draft.id === draftId && draft.evidence?.some(item => (
+        item.id === evidenceId && (fieldId === undefined || item.fieldId === fieldId)
+      )) === true;
     },
     async upload({ assessmentId, ownerId, fieldId, file }) {
       const draft = await readOwned(assessmentId, ownerId);
@@ -91,6 +96,28 @@ export function createValuationEvidence({ assessments, drafts, templates, polici
         throw failure('ASSESSMENT_DRAFT_CONFLICT', 409);
       }
       return { id, fieldId };
+    },
+    /**
+     * Takes a photo off a draft, then deletes the stored file. The draft is written first, so a
+     * storage failure can only leave an unused file behind, never a draft pointing to nothing.
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-044
+     */
+    async remove({ assessmentId, ownerId, evidenceId }) {
+      const draft = await readOwned(assessmentId, ownerId);
+      const item = draft.evidence?.find(asset => asset.id === evidenceId);
+      if (!item) throw failure('ASSESSMENT_EVIDENCE_NOT_FOUND', 404);
+      if (draft.status !== 'DRAFT') throw failure('ASSESSMENT_DRAFT_LOCKED', 409);
+      const answered = Array.isArray(draft.answers?.[item.fieldId]);
+      const outcome = await assessments.updateOne(
+        { _id: assessmentId, ownerId, status: 'DRAFT', version: draft.version },
+        {
+          $pull: { evidence: { id: evidenceId }, ...(answered ? { [`answers.${item.fieldId}`]: evidenceId } : {}) },
+          $inc: { version: 1 },
+        },
+      );
+      if (outcome.matchedCount !== 1) throw failure('ASSESSMENT_DRAFT_CONFLICT', 409);
+      await media.remove(item).catch(() => console.error(`Customer photo ${evidenceId} was not deleted from storage.`));
+      return { id: evidenceId, fieldId: item.fieldId };
     },
     async read({ assessmentId, ownerId, evidenceId }) {
       const draft = await readOwned(assessmentId, ownerId);

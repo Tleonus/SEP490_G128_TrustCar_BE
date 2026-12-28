@@ -1,13 +1,13 @@
 /**
  * @file admin-role-revocation.test.js
- * @description Cấp/thu hồi role ADMIN phải luôn có đường lùi (SEP490-G128).
+ * @description Cấp/thu hồi role MANAGER phải luôn có đường lùi (SEP490-G128).
  *
  * Quy tắc nghiệp vụ:
- *  1. ADMIN của một tài khoản khác luôn thu hồi được, miễn hệ thống còn ít nhất
- *     một ADMIN đang hoạt động và không bị khoá.
- *  2. Thu hồi ADMIN bắt buộc nhập lý do; lý do vào ActivityLog.
+ *  1. MANAGER của một tài khoản khác luôn thu hồi được, miễn hệ thống còn ít nhất
+ *     một MANAGER đang hoạt động và không bị khoá.
+ *  2. Thu hồi MANAGER bắt buộc nhập lý do; lý do vào ActivityLog.
  *  3. Việc thu hồi áp dụng ngay: tokenVersion tăng → phiên cũ mất hiệu lực.
- *  4. Không thao tác nào được để hệ thống mất ADMIN cuối (gỡ role, deactivate, lock).
+ *  4. Không thao tác nào được để hệ thống mất MANAGER cuối (gỡ role, deactivate, lock).
  *  5. Endpoint cũ PUT /users/:id không được làm rơi role của tài khoản đa role.
  */
 
@@ -26,7 +26,7 @@ const PASSWORD = 'TrustCar2026';
 
 beforeEach(() => h.reset());
 
-const makeAdmin = (email) => h.createUser({ roleName: 'ADMIN', email });
+const makeAdmin = (email) => h.createUser({ roleName: 'MANAGER', email });
 
 /** Phiên còn hiệu lực sau khi đổi role hay không (tokenVersion). */
 const sessionAlive = async (accessToken, userId) => {
@@ -38,10 +38,10 @@ const sessionAlive = async (accessToken, userId) => {
 const rolesOf = (id) => h.stored(id).roleNames;
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Thu hồi ADMIN của người khác
+// Thu hồi MANAGER của người khác
 // ═══════════════════════════════════════════════════════════════════════════
 
-describe('thu hồi role ADMIN của tài khoản khác', () => {
+describe('thu hồi role MANAGER của tài khoản khác', () => {
   test('thành công khi còn admin khác, có lý do, và mất quyền ngay lập tức', async () => {
     const acting = await makeAdmin('admin1@trustcar.vn');
     const target = await makeAdmin('admin2@trustcar.vn');
@@ -60,7 +60,7 @@ describe('thu hồi role ADMIN của tài khoản khác', () => {
     expect(await sessionAlive(accessToken, target.id)).toBe(false);
 
     const audit = h.logs.find((entry) => entry.eventType === 'USER_ROLE_CHANGED');
-    expect(audit.changes.before.roleNames).toEqual(['ADMIN']);
+    expect(audit.changes.before.roleNames).toEqual(['MANAGER']);
     expect(audit.changes.after.roleNames).toEqual(['SALES_STAFF']);
     expect(audit.metadata.reason).toBe('Chuyển sang phụ trách kinh doanh');
   });
@@ -76,7 +76,7 @@ describe('thu hồi role ADMIN của tài khoản khác', () => {
       ipAddress: '127.0.0.1',
     })).rejects.toMatchObject({ code: 'REASON_REQUIRED', statusCode: 400 });
 
-    expect(rolesOf(target.id)).toEqual(['ADMIN']);
+    expect(rolesOf(target.id)).toEqual(['MANAGER']);
   });
 
   test('lý do toàn khoảng trắng cũng bị từ chối', async () => {
@@ -90,10 +90,10 @@ describe('thu hồi role ADMIN của tài khoản khác', () => {
       reason: '   ',
     })).rejects.toMatchObject({ code: 'REASON_REQUIRED' });
 
-    expect(rolesOf(target.id)).toEqual(['ADMIN']);
+    expect(rolesOf(target.id)).toEqual(['MANAGER']);
   });
 
-  test('tự bỏ quyền ADMIN được khi còn admin khác', async () => {
+  test('tự bỏ quyền MANAGER được khi còn admin khác', async () => {
     const self = await makeAdmin('admin1@trustcar.vn');
     await makeAdmin('admin2@trustcar.vn');
 
@@ -107,26 +107,26 @@ describe('thu hồi role ADMIN của tài khoản khác', () => {
     expect(updated.roleNames).toEqual(['SALES_STAFF']);
   });
 
-  test('thêm ADMIN thì không cần lý do', async () => {
+  test('thêm MANAGER thì không cần lý do', async () => {
     const acting = await makeAdmin('admin1@trustcar.vn');
     const staff = await h.createUser({ roleName: 'SALES_STAFF', email: 'staff@trustcar.vn' });
 
     const updated = await updateUserRoles({
       userId: staff.id,
-      roleIds: [h.roleIds.SALES_STAFF, h.roleIds.ADMIN],
+      roleIds: [h.roleIds.SALES_STAFF, h.roleIds.MANAGER],
       updatedByUserId: acting.id,
     });
 
-    expect(updated.roleNames).toEqual(['SALES_STAFF', 'ADMIN']);
+    expect(updated.roleNames).toEqual(['SALES_STAFF', 'MANAGER']);
   });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Bất biến: luôn còn một ADMIN sử dụng được
+// Bất biến: luôn còn một MANAGER sử dụng được
 // ═══════════════════════════════════════════════════════════════════════════
 
-describe('không bao giờ để mất ADMIN cuối cùng', () => {
-  test('không gỡ được ADMIN của admin duy nhất', async () => {
+describe('không bao giờ để mất MANAGER cuối cùng', () => {
+  test('không gỡ được MANAGER của admin duy nhất', async () => {
     const only = await makeAdmin('only@trustcar.vn');
 
     await expect(updateUserRoles({
@@ -136,7 +136,7 @@ describe('không bao giờ để mất ADMIN cuối cùng', () => {
       reason: 'Muốn nghỉ việc',
     })).rejects.toMatchObject({ code: 'LAST_ADMIN' });
 
-    expect(rolesOf(only.id)).toEqual(['ADMIN']);
+    expect(rolesOf(only.id)).toEqual(['MANAGER']);
   });
 
   test('không deactivate được admin duy nhất', async () => {
@@ -175,12 +175,12 @@ describe('không bao giờ để mất ADMIN cuối cùng', () => {
     })).rejects.toMatchObject({ code: 'LAST_ADMIN' });
   });
 
-  test('admin đa role (SALES_STAFF + ADMIN) cũng được đếm', async () => {
+  test('admin đa role (SALES_STAFF + MANAGER) cũng được đếm', async () => {
     // Nếu chỉ đếm roleName thì tài khoản này bị coi là "không phải admin"
     // và có thể bị khoá, làm hệ thống mất admin cuối.
     const only = await h.createUser({
       roleName: 'SALES_STAFF',
-      roleNames: ['SALES_STAFF', 'ADMIN'],
+      roleNames: ['SALES_STAFF', 'MANAGER'],
       email: 'multi@trustcar.vn',
     });
 
@@ -195,7 +195,7 @@ describe('không bao giờ để mất ADMIN cuối cùng', () => {
     const acting = await makeAdmin('admin1@trustcar.vn');
     const target = await makeAdmin('admin2@trustcar.vn');
 
-    // Khoá admin2 (hợp lệ vì còn admin1), rồi thử gỡ ADMIN của admin1.
+    // Khoá admin2 (hợp lệ vì còn admin1), rồi thử gỡ MANAGER của admin1.
     await lockUser({ targetUserId: target.id, requestingUserId: acting.id, reason: 'Nghỉ phép' });
     await expect(updateUserRoles({
       userId: acting.id,
@@ -215,18 +215,18 @@ describe('PUT /users/:id (legacy) an toàn với tài khoản đa role', () => {
     const acting = await makeAdmin('admin1@trustcar.vn');
     const multi = await h.createUser({
       roleName: 'SALES_STAFF',
-      roleNames: ['SALES_STAFF', 'INSPECTOR'],
+      roleNames: ['SALES_STAFF', 'INSPECTOR_STAFF'],
       email: 'multi@trustcar.vn',
     });
 
     await expect(updateUser({
       userId: multi.id,
       updates: {},
-      newRoleName: 'INSPECTOR',
+      newRoleName: 'INSPECTOR_STAFF',
       updatedByUserId: acting.id,
     })).rejects.toMatchObject({ code: 'MULTI_ROLE_USE_ROLES_ENDPOINT', statusCode: 409 });
 
-    expect(rolesOf(multi.id)).toEqual(['SALES_STAFF', 'INSPECTOR']);
+    expect(rolesOf(multi.id)).toEqual(['SALES_STAFF', 'INSPECTOR_STAFF']);
   });
 
   test('không hạ cấp được admin duy nhất qua endpoint cũ', async () => {
@@ -249,7 +249,7 @@ describe('PUT /users/:id (legacy) an toàn với tài khoản đa role', () => {
 describe('PUT /api/v1/users/:id/roles', () => {
   const tokenOf = async (email) => (await login({ email, password: PASSWORD, ipAddress: '127.0.0.1' })).accessToken;
 
-  test('thu hồi ADMIN kèm lý do trả 200', async () => {
+  test('thu hồi MANAGER kèm lý do trả 200', async () => {
     const acting = await makeAdmin('admin1@trustcar.vn');
     const target = await makeAdmin('admin2@trustcar.vn');
     const token = await tokenOf(acting.email);

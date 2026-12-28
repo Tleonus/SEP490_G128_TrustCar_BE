@@ -90,7 +90,7 @@ describe('a customer edits the profile', () => {
 
 describe('refusals write nothing (AC-12, 14, 16)', () => {
   test.each([
-    [{}], [{ email: 'x@y.vn' }], [{ role: 'ADMIN' }], [{ password: 'Abcdef12' }], [{ avatar: 'x' }], [{ whatever: 1 }],
+    [{}], [{ email: 'x@y.vn' }], [{ role: 'MANAGER' }], [{ password: 'Abcdef12' }], [{ avatar: 'x' }], [{ whatever: 1 }],
     [{ phone: '' }], [{ fullName: 'A' }], [{ fullName: '' }],
     [{ dateOfBirth: '2999-01-01' }], [{ dateOfBirth: '1800-01-01' }], [{ dateOfBirth: 'abc' }], [{ dateOfBirth: '2000-02-31' }],
     [{ gender: 'male' }], [{ address: { street: 'x'.repeat(201) } }], [{ address: {} }],
@@ -133,7 +133,7 @@ describe('staff (AC-15, REQ-006)', () => {
   });
 
   test('a staff phone change works (staff phones are not unique-checked against customers)', async () => {
-    const { token } = await makeStaff(h, 'ADMIN');
+    const { token } = await makeStaff(h, 'MANAGER');
     expect((await patch(token, { phone: '+84911000222' })).body.data.phone).toBe('0911000222');
   });
 });

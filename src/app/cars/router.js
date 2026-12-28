@@ -22,7 +22,7 @@ const router = Router();
 
 // Auth guard on all routes
 // Internal inventory management: staff only (customer accounts are rejected).
-router.use(verifyToken, requireRole(Roles.ADMIN, Roles.SALES_STAFF));
+router.use(verifyToken, requireRole(Roles.MANAGER, Roles.SALES_STAFF));
 
 // ── Routes ────────────────────────────────────────────────────────────────
 

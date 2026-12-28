@@ -57,7 +57,7 @@ describe('POST /api/v1/marketing/facebook/publish', () => {
     expect(res.status).toBe(401);
   });
 
-  test.each(['SALES_STAFF', 'CUSTOMER'])('%s bị từ chối 403 (chỉ ADMIN)', async (role) => {
+  test.each(['SALES_STAFF', 'CUSTOMER'])('%s bị từ chối 403 (chỉ MANAGER)', async (role) => {
     const user = await tokenFor(role);
 
     const res = await post({ carId, caption: 'Xe đẹp' }, user.auth);
@@ -71,7 +71,7 @@ describe('POST /api/v1/marketing/facebook/publish', () => {
     ['thiếu carId', { caption: 'Xe đẹp' }],
     ['imageUrl không phải http(s)', { carId, caption: 'Xe đẹp', imageUrl: 'javascript:alert(1)' }],
   ])('%s → 422 VALIDATION_ERROR', async (_label, body) => {
-    const user = await tokenFor('ADMIN');
+    const user = await tokenFor('MANAGER');
 
     const res = await post(body, user.auth);
 
@@ -80,7 +80,7 @@ describe('POST /api/v1/marketing/facebook/publish', () => {
   });
 
   test('chưa cấu hình Page → 503 FACEBOOK_NOT_CONFIGURED kèm biến còn thiếu (không giả lập đăng)', async () => {
-    const user = await tokenFor('ADMIN');
+    const user = await tokenFor('MANAGER');
 
     const res = await post({ carId, caption: 'Xe đẹp, giá tốt' }, user.auth);
 
@@ -96,7 +96,7 @@ describe('POST /api/v1/marketing/facebook/publish', () => {
 
   test('thiếu mỗi token cũng bị chặn và chỉ rõ biến thiếu', async () => {
     process.env.FACEBOOK_PAGE_ID = '1234567890';
-    const user = await tokenFor('ADMIN');
+    const user = await tokenFor('MANAGER');
 
     const res = await post({ carId, caption: 'Xe đẹp' }, user.auth);
 

@@ -86,8 +86,8 @@ const isOperatorObject = (cond) =>
 
 /**
  * Matches one field condition the way MongoDB does for the operators the auth
- * code uses. Supports the array field semantics (`roleNames: 'ADMIN'` matches a
- * document whose array contains ADMIN), `null` matching a missing path, and $in.
+ * code uses. Supports the array field semantics (`roleNames: 'MANAGER'` matches a
+ * document whose array contains MANAGER), `null` matching a missing path, and $in.
  */
 const matchesValue = (actualRaw, cond) => {
   const actual = norm(actualRaw);
@@ -360,7 +360,7 @@ export const setupAuthHarness = async () => {
 
   // ── Roles (fixed ids so tests can compare) ────────────────────────────────
   const roleIds = Object.fromEntries(
-    ['ADMIN', 'SALES_STAFF', 'CUSTOMER', 'INSPECTOR'].map((name) => [name, new mongoose.Types.ObjectId()])
+    ['MANAGER', 'SALES_STAFF', 'CUSTOMER', 'INSPECTOR_STAFF', 'DELIVERY_STAFF'].map((name) => [name, new mongoose.Types.ObjectId()])
   );
   jest.spyOn(Role, 'findOne').mockImplementation((filter = {}) => listQuery(() => {
     const name = filter.name;
@@ -420,7 +420,7 @@ export const setupAuthHarness = async () => {
     async createUser(overrides = {}) {
       // password: null → account without password (Google-only customer)
       const plain = overrides.password === null ? undefined : (overrides.password || 'TrustCar2026');
-      const roleName = overrides.roleName || 'ADMIN';
+      const roleName = overrides.roleName || 'MANAGER';
       // KAN-93: allow creating a multi-role user via overrides.roleNames.
       const roleNames = overrides.roleNames || [roleName];
       const doc = new User({

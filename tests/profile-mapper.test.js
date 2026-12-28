@@ -54,7 +54,7 @@ describe('toProfileDto', () => {
   });
 
   it('staff never get customer data even if one is passed by mistake', () => {
-    const dto = toProfileDto(user({ roleName: 'ADMIN' }), customer());
+    const dto = toProfileDto(user({ roleName: 'MANAGER' }), customer());
     expect(dto).toMatchObject({ address: null, dateOfBirth: null, gender: null });
   });
 

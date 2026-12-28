@@ -45,7 +45,7 @@ describe('happy path (AC-01, AC-23)', () => {
     fakes.appointments.forEach((row) => {
       expect(row).toMatchObject({
         status: 'PENDING', type: 'TEST_DRIVE', durationMinutes: 90, isActive: true,
-        location: 'Showroom TrustCar, Quận 1, TP. Hồ Chí Minh', notes: 'Muốn chạy thử cao tốc',
+        location: 'Showroom TrustCar, Số 18 Hoàng Quán Chi, Cầu Giấy, Hà Nội', notes: 'Muốn chạy thử cao tốc',
       });
       expect(String(row.customer)).toBe(String(customer._id));
       expect(String(row.createdBy)).toBe(String(userId));

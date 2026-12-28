@@ -69,9 +69,9 @@ describe('Customer CPO purchase proposal policy', () => {
   });
 
   test('grants the new permission to Admin by default, not Sales Staff or Inspectors', () => {
-    expect(ROLE_PERMISSIONS[Roles.ADMIN]).toContain(Permissions.CUSTOMER_CPO_PURCHASE_PROPOSAL);
+    expect(ROLE_PERMISSIONS[Roles.MANAGER]).toContain(Permissions.CUSTOMER_CPO_PURCHASE_PROPOSAL);
     expect(ROLE_PERMISSIONS[Roles.SALES_STAFF]).not.toContain(Permissions.CUSTOMER_CPO_PURCHASE_PROPOSAL);
-    expect(ROLE_PERMISSIONS[Roles.INSPECTOR]).not.toContain(Permissions.CUSTOMER_CPO_PURCHASE_PROPOSAL);
+    expect(ROLE_PERMISSIONS[Roles.INSPECTOR_STAFF]).not.toContain(Permissions.CUSTOMER_CPO_PURCHASE_PROPOSAL);
   });
 });
 

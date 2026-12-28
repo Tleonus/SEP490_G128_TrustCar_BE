@@ -111,7 +111,7 @@ export const submitInspection = (id, userId) => withTransaction(async (session) 
  *
  * @param {string} carId
  * @param {string} userId - staff or admin performing the inspection
- * @param {string} role - role of the caller (SALES_STAFF or ADMIN)
+ * @param {string} role - role of the caller (SALES_STAFF or MANAGER)
  * @param {{ criteria: object, odo: number, notes?: string, evidenceImages?: string[] }} payload - Joi-validated
  * @returns {Promise<{ car: object, inspectionRecord: object }>}
  */

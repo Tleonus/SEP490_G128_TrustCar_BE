@@ -67,7 +67,7 @@ function fixture(overrides) {
 }
 
 function makeApp(application, options = {}) {
-  const { role = Roles.ADMIN, permissions = ROLE_PERMISSIONS[role], actorId = 'admin-1' } = options;
+  const { role = Roles.MANAGER, permissions = ROLE_PERMISSIONS[role], actorId = 'admin-1' } = options;
   const app = express();
   app.use(express.json());
   app.use('/api/v1/staff/customer-cpo', createPurchaseProposalRouter({
@@ -98,7 +98,7 @@ describe('Staff customer CPO purchase proposal API', () => {
     [null, [], 401],
     [Roles.CUSTOMER, [Permissions.CUSTOMER_CPO_PURCHASE_PROPOSAL], 403],
     [Roles.SALES_STAFF, ROLE_PERMISSIONS[Roles.SALES_STAFF], 403],
-    [Roles.ADMIN, [], 403],
+    [Roles.MANAGER, [], 403],
   ])('rejects role %s without authorized staff access before dispatch', async (role, permissions, status) => {
     const application = jest.fn();
     const response = await request(makeApp(application, { role, permissions })).post(path).send(input);

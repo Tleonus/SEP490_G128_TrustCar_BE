@@ -13,7 +13,7 @@
  *              (the staff member booking or confirming it, or its previous person when it moves),
  *              else the one with the fewest open visits that day.
  *
- * Pure helpers + two reads. Visits written before this existed may have nobody (or an ADMIN)
+ * Pure helpers + two reads. Visits written before this existed may have nobody (or a MANAGER)
  * assigned: they still take a place in their slot and are flagged `needsStaff` for staff.
  */
 

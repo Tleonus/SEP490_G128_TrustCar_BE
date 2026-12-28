@@ -72,7 +72,7 @@ describe('POST /api/v1/auth/google', () => {
   });
 
   test('AC-13: Google with a staff email → 403 GOOGLE_LOGIN_NOT_ALLOWED, nothing linked', async () => {
-    const { id } = await h.createUser({ roleName: 'ADMIN', email: 'khach@gmail.com' });
+    const { id } = await h.createUser({ roleName: 'MANAGER', email: 'khach@gmail.com' });
     h.google.next(identity());
 
     const res = await google();

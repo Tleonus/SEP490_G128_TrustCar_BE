@@ -95,7 +95,7 @@ describe('Submit customer CPO assessment', () => {
       assessment: { status: ELIGIBLE, score: 1, completeness: 1, inPersonCriterionIds: ['ROAD'] }, missingFieldIds: [] });
     expect(templates.findCurrent).not.toHaveBeenCalled();
     expect(templates.findRevision).toHaveBeenCalledWith('GASOLINE', 3);
-    expect(evidence.belongsToDraft).toHaveBeenCalledWith({ draftId: saved.id, ownerId: actor.customerId, evidenceId: 'photo-1' });
+    expect(evidence.belongsToDraft).toHaveBeenCalledWith({ draftId: saved.id, ownerId: actor.customerId, evidenceId: 'photo-1', fieldId: 'odoPhotos' });
     expect(scoring.prepare).toHaveBeenCalledWith({ template, answers: completeAnswers, verifiedEvidenceIds: ['photo-1'] });
     expect(drafts.updateIfCurrent).toHaveBeenCalledWith({
       id: saved.id, ownerId: actor.customerId, status: 'DRAFT', ...revision, version: 2,
@@ -106,16 +106,23 @@ describe('Submit customer CPO assessment', () => {
     } });
   });
 
-  test('saves a preliminary result with missing required images and omits those criteria from the score', async () => {
-    const answers = { mileage: 9000, bodyState: 'sound' };
-    const { submit, records, evidence } = fixture({ ...draft, answers });
+  test.each([undefined, []])('refuses a missing required photo and keeps the draft unchanged (%p)', async odoPhotos => {
+    const saved = { ...draft, answers: { mileage: 9000, bodyState: 'sound', ...(odoPhotos ? { odoPhotos } : {}) } };
+    const { submit, records, scoring, drafts } = fixture(saved);
 
-    const result = await submit(actor, command);
-    expect(result).toMatchObject({ status: 'SUBMITTED', missingFieldIds: ['odoPhotos'], assessment: {
-      status: NEEDS_INFORMATION, score: 1, completeness: 0.75, missingCriterionIds: ['ODO'],
-    } });
-    expect(evidence.belongsToDraft).not.toHaveBeenCalled();
-    expect(records.get(draft.id).submission.answers).toEqual(answers);
+    await expect(submit(actor, command)).rejects.toMatchObject({
+      statusCode: 422, code: 'ASSESSMENT_PHOTOS_REQUIRED', errors: [{ field: 'odoPhotos' }],
+    });
+    expect(scoring.prepare).not.toHaveBeenCalled();
+    expect(drafts.updateIfCurrent).not.toHaveBeenCalled();
+    expect(records.get(draft.id)).toEqual(saved);
+  });
+
+  test('ignores photos of a question that is no longer asked', async () => {
+    const { submit, records } = fixture({ ...draft, answers: { ...completeAnswers, oldPhotos: ['old-1'] },
+      evidence: [{ id: 'old-1', fieldId: 'oldPhotos', phase: 'assessment' }] });
+    await expect(submit(actor, command)).resolves.toMatchObject({ status: 'SUBMITTED' });
+    expect(records.get(draft.id).submission).toMatchObject({ answers: completeAnswers, evidenceIds: ['photo-1'] });
   });
 
   test('blocks eligibility when a mandatory input outside the scored criteria is missing', async () => {
@@ -144,7 +151,8 @@ describe('Submit customer CPO assessment', () => {
   });
 
   test('keeps a null score when no criterion can be scored', async () => {
-    const { submit } = fixture({ ...draft, answers: {} });
+    const { submit, scoring } = fixture({ ...draft, answers: { odoPhotos: ['photo-1'] } });
+    scoring.prepare.mockResolvedValueOnce({ policy, results: {} });
     await expect(submit(actor, command)).resolves.toMatchObject({ assessment: {
       status: NEEDS_INFORMATION, score: null, completeness: 0,
       reasons: expect.arrayContaining(['NO_SCORED_CRITERIA']),

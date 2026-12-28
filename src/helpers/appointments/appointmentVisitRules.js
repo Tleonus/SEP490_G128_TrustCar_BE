@@ -7,7 +7,7 @@
  * Ref: .sdd/features/test-drive-booking/SPEC.md (Thuật ngữ, REQ-016, REQ-019, C4, C5, C7)
  */
 
-import { AppointmentStatus } from '../../constants/appConstants.js';
+import { AppointmentStatus, Roles } from '../../constants/appConstants.js';
 import {
   AUTO_CANCEL_PREFIX,
   CancellationType,
@@ -224,7 +224,7 @@ export const canTransition = (current, target, scheduledAt, now = new Date()) =>
 
 /**
  * A sales staff member sees the visits they are in charge of and the visits nobody is in charge
- * of yet (so none is left unseen); `viewerId` null = ADMIN, sees everything.
+ * of yet (so none is left unseen); `viewerId` null = MANAGER, sees everything.
  */
 export const visibleTo = (visit, viewerId) => {
   if (!viewerId) return true;
@@ -232,5 +232,5 @@ export const visibleTo = (visit, viewerId) => {
   return !assignee || String(assignee) === String(viewerId);
 };
 
-/** `null` for ADMIN (sees all visits), otherwise the user's id (sees own + unassigned visits). */
-export const visitViewerOf = (req) => ((req.userRoleNames ?? []).includes('ADMIN') ? null : req.userId ?? null);
+/** `null` for MANAGER (sees all visits), otherwise the user's id (sees own + unassigned visits). */
+export const visitViewerOf = (req) => ((req.userRoleNames ?? []).includes(Roles.MANAGER) ? null : req.userId ?? null);

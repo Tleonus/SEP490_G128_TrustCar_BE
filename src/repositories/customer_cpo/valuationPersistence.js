@@ -100,6 +100,15 @@ export function createValuationPersistence({ assessments, valuationAttempts, mak
       });
       return toAttempt(result);
     },
+    /** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-005 */
+    async findLatestEstimated({ assessmentId, ownerId, asOf }) {
+      if (!isId(assessmentId) || !isId(ownerId) || !Number.isSafeInteger(asOf)) {
+        throw new TypeError('Invalid valuation history scope.');
+      }
+      return toAttempt(await valuationAttempts.findOne({
+        assessmentId, ownerId, 'result.pricing.status': 'ESTIMATED', 'result.pricing.asOf': { $lte: asOf },
+      }, { sort: { 'result.pricing.asOf': -1, _id: -1 }, maxTimeMS: historyReadBudgetMs }));
+    },
     async startIfAbsent(scope, snapshot) {
       const filter = attemptFilter(scope);
       try {

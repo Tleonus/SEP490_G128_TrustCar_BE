@@ -18,9 +18,9 @@ const submit = 'inspection:submit';
 const { INSPECTION_READ: read, INSPECTION_WRITE: write, INSPECTION_ADMIN: manage } = Permissions;
 const actors = new Map([
   ['sales', { id: sales, roles: [Roles.SALES_STAFF], permissions: [read, submit] }],
-  ['inspector', { id: inspector, roles: [Roles.SALES_STAFF, Roles.INSPECTOR], permissions: [read, write, submit] }],
-  ['admin', { id: admin, roles: [Roles.SALES_STAFF, Roles.ADMIN], permissions: [read, write, submit, manage] }],
-  ['non-admin', { id: inspector, roles: [Roles.INSPECTOR], permissions: [read, write, manage] }],
+  ['inspector', { id: inspector, roles: [Roles.SALES_STAFF, Roles.INSPECTOR_STAFF], permissions: [read, write, submit] }],
+  ['admin', { id: admin, roles: [Roles.SALES_STAFF, Roles.MANAGER], permissions: [read, write, submit, manage] }],
+  ['non-admin', { id: inspector, roles: [Roles.INSPECTOR_STAFF], permissions: [read, write, manage] }],
 ]);
 
 function appFor(useCases) {

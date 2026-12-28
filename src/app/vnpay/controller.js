@@ -16,6 +16,7 @@ import { handleVnpayIpn } from './service.js';
 import { verifySignature } from '../../helpers/vnpay/vnpayService.js';
 import { getVnpayConfig, isIpAllowed } from '../../config/vnpay.js';
 import { sendSuccess, AppError } from '../../utils/apiResponse.js';
+import { Roles } from '../../constants/appConstants.js';
 import {
   DepositErrorCode,
   DepositStatus,
@@ -189,7 +190,7 @@ export const getVnpayPolicy = handle(async (req, res) => {
 export const assertDepositPayable = (deposit, user) => {
   if (!deposit) throw new AppError('Không tìm thấy lượt đặt cọc.', 404, DepositErrorCode.NOT_FOUND);
   const sameUser = String(deposit.userId) === String(user?._id);
-  const isStaff = user?.roleName === 'ADMIN' || user?.roleName === 'SALES_STAFF';
+  const isStaff = user?.roleName === Roles.MANAGER || user?.roleName === Roles.SALES_STAFF;
   if (!sameUser && !isStaff) {
     throw new AppError('Bạn không có quyền truy cập lượt đặt cọc này.', 403, DepositErrorCode.USER_MISMATCH);
   }

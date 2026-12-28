@@ -242,7 +242,7 @@ describe('POST /api/v1/auth/refresh', () => {
 // ════════════════════════════════════════════════════════════════════════════
 // SAME BEHAVIOUR FOR EVERY ACCOUNT TYPE — DoD #6, REQ-028
 // ════════════════════════════════════════════════════════════════════════════
-describe.each(['ADMIN', 'SALES_STAFF'])('full session lifecycle for role %s', (roleName) => {
+describe.each(['MANAGER', 'SALES_STAFF'])('full session lifecycle for role %s', (roleName) => {
   test('login → /me → logout → token rejected', async () => {
     const { email, password } = await h.createUser({ roleName });
 

@@ -326,7 +326,7 @@ export const claimableBy = (userId) => ({
 });
 
 /** Roles allowed to read the lead pipeline. */
-export const LEAD_READER_ROLES = Object.freeze([Roles.ADMIN, Roles.SALES_STAFF]);
+export const LEAD_READER_ROLES = Object.freeze([Roles.MANAGER, Roles.SALES_STAFF]);
 
 /**
  * KAN-97 — danh sách lead HOT đang mở cho sale.

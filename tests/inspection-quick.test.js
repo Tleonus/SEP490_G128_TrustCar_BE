@@ -21,7 +21,7 @@ const allTrue = {
 let admin;
 beforeEach(async () => {
   h.reset();
-  admin = await h.loginAs('ADMIN', ['ADMIN', 'INSPECTOR']);
+  admin = await h.loginAs('MANAGER', ['MANAGER', 'INSPECTOR_STAFF']);
 });
 
 const inspect = (carId, body, who = admin) =>
@@ -87,7 +87,7 @@ describe('POST /inspections/cars/:id/inspect (admin quick inspection)', () => {
 
   test('car with an open checklist draft → 409; car not inspectable → 400', async () => {
     const carId = h.createCar();
-    const inspector = await h.loginAs('INSPECTOR');
+    const inspector = await h.loginAs('INSPECTOR_STAFF');
     await api().post(`${BASE}/cars/${carId}/draft`).set('Authorization', inspector.auth).expect(201);
 
     expect((await inspect(carId, { criteria: allTrue, odo: 50000 })).body.code).toBe('INSPECTION_DRAFT_EXISTS');
@@ -95,8 +95,8 @@ describe('POST /inspections/cars/:id/inspect (admin quick inspection)', () => {
       .toBe('INVALID_CAR_STATUS');
   });
 
-  test('INSPECTOR can quick-inspect with or without photos', async () => {
-    const inspector = await h.loginAs('INSPECTOR');
+  test('INSPECTOR_STAFF can quick-inspect with or without photos', async () => {
+    const inspector = await h.loginAs('INSPECTOR_STAFF');
     const carId = h.createCar();
 
     const without = await inspect(carId, { criteria: allTrue, odo: 50000 }, inspector);
@@ -107,11 +107,11 @@ describe('POST /inspections/cars/:id/inspect (admin quick inspection)', () => {
     expect(withPhoto.body.data.inspectionRecord.source).toBe('ADMIN_QUICK');
   });
 
-  test('ADMIN with INSPECTOR may quick-inspect without photos', async () => {
+  test('MANAGER with INSPECTOR_STAFF may quick-inspect without photos', async () => {
     expect((await inspect(h.createCar(), { criteria: allTrue, odo: 50000 })).status).toBe(200);
   });
 
-  test.each(['CUSTOMER', 'SALES_STAFF', 'ADMIN'])('%s → 403', async (role) => {
+  test.each(['CUSTOMER', 'SALES_STAFF', 'MANAGER'])('%s → 403', async (role) => {
     const res = await inspect(h.createCar(), { criteria: allTrue, odo: 50000 }, await h.loginAs(role));
 
     expect(res.status).toBe(403);
@@ -137,10 +137,10 @@ describe('POST /inspections/cars/:id/inspect (admin quick inspection)', () => {
 describe('POST /inspections/cars/:id/upload-signature', () => {
   const sign = (carId, who) => api().post(`${BASE}/cars/${carId}/upload-signature`).set('Authorization', who.auth);
 
-  test('INSPECTOR and ADMIN get a signature bound to the car quick folder', async () => {
+  test('INSPECTOR_STAFF and MANAGER get a signature bound to the car quick folder', async () => {
     const carId = h.createCar();
 
-    for (const who of [await h.loginAs('INSPECTOR'), admin]) {
+    for (const who of [await h.loginAs('INSPECTOR_STAFF'), admin]) {
       // eslint-disable-next-line no-await-in-loop
       const res = await sign(carId, who);
       expect(res.status).toBe(200);
