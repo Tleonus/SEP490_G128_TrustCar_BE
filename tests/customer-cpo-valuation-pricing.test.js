@@ -1,5 +1,5 @@
 import { describe, expect, jest, test } from '@jest/globals';
-import { estimateValuationPricing, ValuationPriceKind } from '../src/domain/customer-cpo/valuationPricing.js';
+import { estimateValuationPricing, ValuationPriceKind } from '../src/app/customer_cpo/domain/valuationPricing.js';
 
 const { SHOWROOM_LISTING, COMPLETED_SALE, MARKET_ASKING, NEW_CAR_REFERENCE } = ValuationPriceKind;
 const day = 24 * 60 * 60 * 1000;

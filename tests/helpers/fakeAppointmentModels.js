@@ -89,16 +89,16 @@ const restore = (target, snapshot) => {
 /** Installs the fakes on the real model classes. */
 export const setupAppointmentFakes = async () => {
   const { jest } = await import('@jest/globals');
-  const { default: Appointment } = await import('../../src/models/Appointment.js');
-  const { default: Car } = await import('../../src/models/Car.js');
-  const { default: Customer } = await import('../../src/models/Customer.js');
-  const { default: User } = await import('../../src/models/User.js');
-  const { default: SystemSetting } = await import('../../src/models/system-setting.model.js');
-  const { default: ShowroomService } = await import('../../src/models/showroom-service.model.js');
-  const { default: ActivityLog } = await import('../../src/models/ActivityLog.js');
-  const { default: StaffAttendance } = await import('../../src/models/StaffAttendance.js');
-  const { getDefaultBaseSettings } = await import('../../src/config/baseSettings.js');
-  const staffing = await import('../../src/services/appointmentStaffing.js');
+  const { default: Appointment } = await import('../../src/app/appointments/model.js');
+  const { default: Car } = await import('../../src/app/cars/model.js');
+  const { default: Customer } = await import('../../src/app/customers/model.js');
+  const { default: User } = await import('../../src/app/users/model.js');
+  const { default: SystemSetting } = await import('../../src/app/base_settings/model.js');
+  const { default: ShowroomService } = await import('../../src/app/showroom_services/model.js');
+  const { default: ActivityLog } = await import('../../src/app/activity_logs/model.js');
+  const { default: StaffAttendance } = await import('../../src/app/staff_attendance/model.js');
+  const { getDefaultBaseSettings } = await import('../../src/app/base_settings/config.js');
+  const staffing = await import('../../src/app/appointments/appointmentStaffing.js');
   const staffingOff = async () => null;
   staffing.setStaffDirectory(staffingOff);
 
@@ -110,7 +110,7 @@ export const setupAppointmentFakes = async () => {
 
   // E-mail: every test that uses these fakes gets a recording sender, so the real provider
   // can never be reached. `mail.fail` / `mail.delayMs` simulate a broken or slow provider.
-  const mailService = await import('../../src/services/appointmentMailService.js');
+  const mailService = await import('../../src/app/appointments/services/appointmentMailService.js');
   const mail = { sent: [], fail: false, delayMs: 0 };
   mailService.setMailSender(async (message) => {
     if (mail.delayMs) await new Promise((resolve) => { setTimeout(resolve, mail.delayMs); });

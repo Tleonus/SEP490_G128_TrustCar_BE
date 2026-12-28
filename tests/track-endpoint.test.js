@@ -10,11 +10,11 @@ import { setupAuthHarness } from './helpers/fakeAuthModels.js';
 const h = await setupAuthHarness();
 
 // Spy sau khi app đã import xong các model qua auth harness.
-const { default: Car } = await import('../src/models/Car.js');
-const { default: VisitorSession } = await import('../src/models/visitor-session.model.js');
-const { default: InteractionEvent } = await import('../src/models/interaction-event.model.js');
-const { default: User } = await import('../src/models/User.js');
-const { signAccessToken } = await import('../src/utils/authTokens.js');
+const { default: Car } = await import('../src/app/cars/model.js');
+const { default: VisitorSession } = await import('../src/app/tracking/visitorSession.model.js');
+const { default: InteractionEvent } = await import('../src/app/tracking/model.js');
+const { default: User } = await import('../src/app/users/model.js');
+const { signAccessToken } = await import('../src/app/auth/tokens.js');
 const mongoose = (await import('mongoose')).default;
 const { jest } = await import('@jest/globals');
 const spy = jest.spyOn;

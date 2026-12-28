@@ -9,11 +9,11 @@ import { jest } from '@jest/globals';
 const find = jest.fn();
 const countDocuments = jest.fn();
 
-jest.unstable_mockModule('../src/models/Car.js', () => ({
+jest.unstable_mockModule('../src/app/cars/model.js', () => ({
   default: { find: (...args) => find(...args), countDocuments: (...args) => countDocuments(...args) },
 }));
 
-const { getAvailableCars } = await import('../src/services/publicCarService.js');
+const { getAvailableCars } = await import('../src/app/public_cars/service.js');
 
 const chain = (rows) => ({ sort: () => chain(rows), skip: () => chain(rows), limit: () => chain(rows), lean: async () => rows });
 

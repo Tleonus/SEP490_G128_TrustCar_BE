@@ -3,7 +3,7 @@
  * @description Joi DTO validation middleware factory.
  *
  * Usage:
- *   import { validate } from '../middlewares/validateMiddleware.js';
+ *   import { validate } from './validateMiddleware.js';
  *   router.post('/login', validate(loginSchema), authController.login);
  *
  * Validates req.body against the provided Joi schema. On failure, returns a

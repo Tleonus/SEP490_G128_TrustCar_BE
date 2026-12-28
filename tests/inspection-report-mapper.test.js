@@ -4,9 +4,9 @@
  * FULL / MINIMAL levels, allow-listed fields, initials and public image filtering.
  */
 
-import { getChecklist, PUBLIC_REPORT_SCOPE_NOTE } from '../src/config/inspectionChecklist.js';
-import { buildPublicReport, toInitials } from '../src/services/inspectionReportMapper.js';
-import { isPublicImageUrl } from '../src/services/inspectionMediaService.js';
+import { getChecklist, PUBLIC_REPORT_SCOPE_NOTE } from '../src/app/inspection/checklist.js';
+import { buildPublicReport, toInitials } from '../src/app/inspection_report/inspectionReportMapper.js';
+import { isPublicImageUrl } from '../src/app/inspection/inspectionMediaService.js';
 
 const CLOUD = 'trustcar-test';
 process.env.CLOUDINARY_CLOUD_NAME = CLOUD;

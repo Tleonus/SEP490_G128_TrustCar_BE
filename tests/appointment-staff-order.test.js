@@ -8,9 +8,9 @@
 
 import { jest } from '@jest/globals';
 import { setupAppointmentFakes } from './helpers/fakeAppointmentModels.js';
-import { groupIntoVisits } from '../src/services/appointmentVisitRules.js';
-import { isNewRequest, orderForStaff } from '../src/services/appointmentStaffOrder.js';
-import { default as ActivityLog } from '../src/models/ActivityLog.js';
+import { groupIntoVisits } from '../src/app/appointments/appointmentVisitRules.js';
+import { isNewRequest, orderForStaff } from '../src/app/appointments/appointmentStaffOrder.js';
+import { default as ActivityLog } from '../src/app/activity_logs/model.js';
 
 const fakes = await setupAppointmentFakes();
 jest.spyOn(ActivityLog, 'log').mockResolvedValue(undefined);

@@ -9,8 +9,8 @@
 import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
 import { setupAppointmentFakes } from './helpers/fakeAppointmentModels.js';
-import { listMyVisits, getMyVisit, cancelMyVisit } from '../src/services/appointmentCustomerService.js';
-import { default as ActivityLog } from '../src/models/ActivityLog.js';
+import { listMyVisits, getMyVisit, cancelMyVisit } from '../src/app/appointments/services/appointmentCustomerService.js';
+import { default as ActivityLog } from '../src/app/activity_logs/model.js';
 
 const fakes = await setupAppointmentFakes();
 const logSpy = jest.spyOn(ActivityLog, 'log').mockResolvedValue(undefined);
@@ -210,7 +210,7 @@ describe('cancel errors (REQ-017, AC-16, AC-24)', () => {
 
   it('reports the status error when somebody else changed the visit first (compare-and-set)', async () => {
     const rows = visitOf(1);
-    const { default: Appointment } = await import('../src/models/Appointment.js');
+    const { default: Appointment } = await import('../src/app/appointments/model.js');
     // Staff completes the visit between our read and our write: the guarded update matches nothing.
     Appointment.updateMany.mockImplementationOnce(async () => {
       rows[0].status = 'COMPLETED';

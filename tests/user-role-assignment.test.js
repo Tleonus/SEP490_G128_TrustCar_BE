@@ -7,10 +7,10 @@
 import { setupAuthHarness } from './helpers/fakeAuthModels.js';
 
 const h = await setupAuthHarness();
-const { updateUser } = await import('../src/services/userService.js');
-const { login } = await import('../src/services/authService.js');
-const { verifyTokenOfType, isTokenCurrent } = await import('../src/utils/authTokens.js');
-const { default: User } = await import('../src/models/User.js');
+const { updateUser } = await import('../src/app/users/service.js');
+const { login } = await import('../src/app/auth/service.js');
+const { verifyTokenOfType, isTokenCurrent } = await import('../src/app/auth/tokens.js');
+const { default: User } = await import('../src/app/users/model.js');
 
 const signIn = (email) => login({ email, password: 'TrustCar2026', ipAddress: '127.0.0.1' });
 

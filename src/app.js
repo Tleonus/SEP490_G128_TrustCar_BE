@@ -28,8 +28,8 @@ import morgan from 'morgan';
 
 // Route aggregator
 import apiRouter from './routes/index.js';
-import inventoryRoutes from './routes/inventoryRoutes.js';
-import shareCarRoutes from './routes/shareCarRoutes.js';
+import inventoryRoutes from './app/inventory/router.js';
+import shareCarRoutes from './app/share_car/router.js';
 
 // Error handlers (MUST be last in the chain)
 import { notFoundHandler, errorHandler } from './middlewares/errorMiddleware.js';

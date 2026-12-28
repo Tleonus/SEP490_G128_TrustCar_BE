@@ -12,17 +12,17 @@ import { setupAuthHarness } from './helpers/fakeAuthModels.js';
 
 const h = await setupAuthHarness();
 const { jest } = await import('@jest/globals');
-const { signAccessToken } = await import('../src/utils/authTokens.js');
-const { default: Car } = await import('../src/models/Car.js');
-const { default: SavedCar } = await import('../src/models/SavedCar.js');
-const { default: ActivityLog } = await import('../src/models/ActivityLog.js');
-const { default: PriceHistory } = await import('../src/models/PriceHistory.js');
+const { signAccessToken } = await import('../src/app/auth/tokens.js');
+const { default: Car } = await import('../src/app/cars/model.js');
+const { default: SavedCar } = await import('../src/app/wishlist/model.js');
+const { default: ActivityLog } = await import('../src/app/activity_logs/model.js');
+const { default: PriceHistory } = await import('../src/app/inventory/priceHistory.model.js');
 const {
   notifyPriceDropForCar,
   dispatchPriceDropAlertsSafely,
   MAX_WISHLIST_ITEMS,
-} = await import('../src/services/wishlistService.js');
-const { WISHLIST_CAR_PROJECTION } = await import('../src/repositories/wishlistRepository.js');
+} = await import('../src/app/wishlist/service.js');
+const { WISHLIST_CAR_PROJECTION } = await import('../src/app/wishlist/repository.js');
 const { ActivityEventType } = await import('../src/constants/appConstants.js');
 const activityLogSpy = jest.spyOn(ActivityLog, 'log').mockResolvedValue(undefined);
 

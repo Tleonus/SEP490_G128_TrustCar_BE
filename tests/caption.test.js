@@ -22,11 +22,11 @@ const carQuery = (car) => {
   return q;
 };
 
-jest.unstable_mockModule('../src/models/Car.js', () => ({
+jest.unstable_mockModule('../src/app/cars/model.js', () => ({
   default: { findById: (id) => carQuery(carStore.get(String(id))) },
 }));
 
-jest.unstable_mockModule('../src/models/content-item.model.js', () => ({
+jest.unstable_mockModule('../src/app/content/model.js', () => ({
   default: {
     findOne: (filter) => ({
       lean: async () => contentStore.find((c) => c.type === filter.type && c.title === filter.title) || null,
@@ -45,12 +45,12 @@ const llm = {
     return llm.reply;
   }),
 };
-jest.unstable_mockModule('../src/services/captionLlmClient.js', () => llm);
+jest.unstable_mockModule('../src/app/marketing/captionLlmClient.js', () => llm);
 
-const { buildCaptionFacts } = await import('../src/services/captionFacts.js');
-const { allowedNumbers, isGrounded, numbersIn } = await import('../src/services/captionGuard.js');
-const { buildTemplateCaptions } = await import('../src/services/captionTemplates.js');
-const captionService = await import('../src/services/captionService.js');
+const { buildCaptionFacts } = await import('../src/app/marketing/captionFacts.js');
+const { allowedNumbers, isGrounded, numbersIn } = await import('../src/app/marketing/captionGuard.js');
+const { buildTemplateCaptions } = await import('../src/app/marketing/captionTemplates.js');
+const captionService = await import('../src/app/marketing/caption.service.js');
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 

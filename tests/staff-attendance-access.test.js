@@ -11,8 +11,8 @@ import { setupAuthHarness } from './helpers/fakeAuthModels.js';
 
 const h = await setupAuthHarness();
 const { setupAppointmentFakes } = await import('./helpers/fakeAppointmentModels.js');
-const { signAccessToken } = await import('../src/utils/authTokens.js');
-const { vnDateKey } = await import('../src/services/appointmentSlotRules.js');
+const { signAccessToken } = await import('../src/app/auth/tokens.js');
+const { vnDateKey } = await import('../src/app/appointments/appointmentSlotRules.js');
 const fakes = await setupAppointmentFakes();
 
 const API = '/api/v1';

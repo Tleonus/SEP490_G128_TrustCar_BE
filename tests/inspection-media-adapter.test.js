@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import { v2 as cloudinary } from 'cloudinary';
 import { CarStatus, InspectionStatus, Permissions } from '../src/constants/appConstants.js';
-import { createInspectionMediaAdapter } from '../src/infra/inspection/inspectionMediaAdapter.js';
-import { createInspectionUploadSigning } from '../src/usecase/inspection/signInspectionUpload.js';
+import { createInspectionMediaAdapter } from '../src/app/inspection/infra/inspectionMediaAdapter.js';
+import { createInspectionUploadSigning } from '../src/app/inspection/usecase/signInspectionUpload.js';
 
 const inspectionId = 'abcdef000000000000000001';
 const carId = 'abcdef000000000000000002';

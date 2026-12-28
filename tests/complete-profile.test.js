@@ -10,7 +10,7 @@ import { default as request } from 'supertest';
 import { setupAuthHarness } from './helpers/fakeAuthModels.js';
 
 const h = await setupAuthHarness();
-const { signAccessToken, signRefreshToken } = await import('../src/utils/authTokens.js');
+const { signAccessToken, signRefreshToken } = await import('../src/app/auth/tokens.js');
 
 const call = (method, url, token) => {
   const req = request(h.app)[method](url).set('X-Forwarded-For', h.nextIp());

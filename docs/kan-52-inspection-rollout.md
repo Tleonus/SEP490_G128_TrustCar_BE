@@ -7,14 +7,14 @@ T021 chuẩn bị định nghĩa mẫu, bản xem trước chuyển đổi nháp
 1. Chốt môi trường, người thực hiện, cửa sổ triển khai và phương án khôi phục. Tạm khóa các tuyến kiểm định nội bộ tại điểm vào hệ thống và dừng hoặc rút tất cả instance cũ. Bước này tránh việc instance cũ tiếp tục phục vụ quyền ghi hoặc đồng bộ lại bảng quyền cũ.
 2. Sao lưu dữ liệu liên quan và xác minh khả năng khôi phục. Phạm vi gồm `inspectionrecords`, dữ liệu xe liên quan, Role mặc định, phiên bản và con trỏ mẫu, và dữ liệu audit. Ghi nhận chỉ mục đang dùng cùng bản mã trước triển khai.
 3. Cung cấp nội dung ELECTRIC được người phụ trách kiểm định duyệt. Dùng `createElectricInitialForm(groups)` để chuẩn hóa năm nhóm cố định và kiểm cấu hình câu hỏi. Mẫu GASOLINE dùng `createGasolineInitialForm()`, với toàn bộ hạng mục checklist xăng 1.0 và đáp án tương ứng. Fixture xe điện chỉ phục vụ kiểm thử.
-4. Xác minh MongoDB đích hỗ trợ các giao dịch nhiều tài liệu và hỗ trợ `$in` trong biểu thức lọc của partial index tại phiên bản và cấu hình đang dùng. Đối chiếu `openInspectionIndex` trong `src/models/InspectionRecord.js` với tài liệu [MongoDB Transactions](https://www.mongodb.com/docs/manual/core/transactions/) và [Partial Indexes](https://www.mongodb.com/docs/manual/core/index-partial/).
+4. Xác minh MongoDB đích hỗ trợ các giao dịch nhiều tài liệu và hỗ trợ `$in` trong biểu thức lọc của partial index tại phiên bản và cấu hình đang dùng. Đối chiếu `openInspectionIndex` trong `src/app/inspection/model.js` với tài liệu [MongoDB Transactions](https://www.mongodb.com/docs/manual/core/transactions/) và [Partial Indexes](https://www.mongodb.com/docs/manual/core/index-partial/).
 5. Xuất dữ liệu cho dry run. Phải có đủ hồ sơ ở cả `DRAFT` và `PENDING_APPROVAL`, xe liên quan, và các mẫu hiện hành theo con trỏ. Giữ kiểu Date của `updatedAt` và các trường định danh. Kiểm hồ sơ mở không có xe hoặc `carId` hợp lệ, cũng như revision mẫu được tham chiếu từ nháp đã gán.
 
 ## Mẫu ban đầu
 
 Mỗi định nghĩa phiên bản đầu gồm `templateKey`, `revision: 1`, `groups` và `retiredIds`. Khi seed theo C5, ghi đồng thời phiên bản bất biến, con trỏ hiện hành và nhật ký khởi tạo có người thực hiện. Cặp head và revision hiện hữu phải nhất quán. Với mẫu đã có, giữ con trỏ và phiên bản hiện hành. Nếu chỉ có một phía hoặc con trỏ trỏ tới dữ liệu thiếu, dừng và đối soát trước.
 
-Tên bảng và schema seed lấy theo các model tại `src/infra/inspection/formTemplateModel.js`. Khi duyệt lệnh đích, ghi rõ cách ghi audit cho lần đầu và giá trị `previousRevision` đại diện cho phiên bản chưa tồn tại. Tuyến cập nhật mẫu dành cho phiên bản đã có và đối chiếu với head hiện hành.
+Tên bảng và schema seed lấy theo các model tại `src/app/inspection/infra/formTemplateModel.js`. Khi duyệt lệnh đích, ghi rõ cách ghi audit cho lần đầu và giá trị `previousRevision` đại diện cho phiên bản chưa tồn tại. Tuyến cập nhật mẫu dành cho phiên bản đã có và đối chiếu với head hiện hành.
 
 ## Xem trước nâng cấp nháp
 

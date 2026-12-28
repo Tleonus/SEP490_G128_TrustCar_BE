@@ -4,7 +4,7 @@
  * These only exercise the validator in isolation; no HTTP/DB.
  */
 
-import { analyticsOverviewQuery } from '../src/routes/analyticsSchemas.js';
+import { analyticsOverviewQuery } from '../src/app/analytics/validator.js';
 
 const validate = (input) => analyticsOverviewQuery.validate(input, { convert: true });
 

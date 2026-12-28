@@ -15,7 +15,7 @@ export const makeCaller = (h) => (method, url, token) => {
 };
 
 const tokenOf = async (h, id) => {
-  const { signAccessToken } = await import('../../src/utils/authTokens.js');
+  const { signAccessToken } = await import('../../src/app/auth/tokens.js');
   return signAccessToken(await h.User.findById(id).select('+tokenVersion'));
 };
 

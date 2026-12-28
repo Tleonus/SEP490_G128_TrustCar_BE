@@ -5,8 +5,8 @@
  * @ears .sdd/features/test-drive-capacity-guard/SPEC.md#REQ-201
  */
 
-import { capacityFrom, getSlotCapacity } from '../src/services/appointmentCapacity.js';
-import { DEFAULT_SLOT_CAPACITY } from '../src/constants/appointmentRules.js';
+import { capacityFrom, getSlotCapacity } from '../src/app/appointments/appointmentCapacity.js';
+import { DEFAULT_SLOT_CAPACITY } from '../src/app/appointments/rules.js';
 
 const withGuests = (maxGuestsPerSlot) => ({ testDrive: { maxGuestsPerSlot } });
 

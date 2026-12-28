@@ -4,8 +4,8 @@
  */
 
 import { jest } from '@jest/globals';
-import Car from '../src/models/Car.js';
-import { getAvailableCars } from '../src/services/publicCarService.js';
+import Car from '../src/app/cars/model.js';
+import { getAvailableCars } from '../src/app/public_cars/service.js';
 
 test('public car list projection includes cpoCertificateId', async () => {
   const chain = { sort: () => chain, skip: () => chain, limit: () => chain, lean: async () => [] };

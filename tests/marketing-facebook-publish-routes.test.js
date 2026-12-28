@@ -17,11 +17,11 @@ const h = await setupAuthHarness();
 const url = '/api/v1/marketing/facebook/publish';
 const carId = '65f000000000000000000042';
 
-const { default: marketingRoutes } = await import('../src/routes/marketingRoutes.js');
+const { default: marketingRoutes } = await import('../src/app/marketing/router.js');
 const { errorHandler, notFoundHandler } = await import('../src/middlewares/errorMiddleware.js');
-const { signAccessToken } = await import('../src/utils/authTokens.js');
+const { signAccessToken } = await import('../src/app/auth/tokens.js');
 const { getFacebookConfig } = await import('../src/config/facebook.js');
-const { facebookPermalink } = await import('../src/services/facebookPublishService.js');
+const { facebookPermalink } = await import('../src/app/marketing/facebook.service.js');
 
 /** Creates a user with `role` and returns their access token. */
 const tokenFor = async (roleName) => {

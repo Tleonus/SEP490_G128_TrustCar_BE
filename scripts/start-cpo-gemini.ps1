@@ -19,8 +19,8 @@ try {
         $env:TRUSTCAR_CPO_VALUATION_POLICY_JSON = Get-Content -Encoding utf8 -Raw -LiteralPath $policyFile -ErrorAction Stop
     }
     $configurationStatus = @'
-import { createConfiguredGeminiValuationAnalysis } from './src/infra/customer-cpo/geminiValuationAnalysis.js';
-import { createValuationPolicy } from './src/infra/customer-cpo/valuationPolicy.js';
+import { createConfiguredGeminiValuationAnalysis } from './src/app/customer_cpo/infra/geminiValuationAnalysis.js';
+import { createValuationPolicy } from './src/app/customer_cpo/infra/valuationPolicy.js';
 
 const env = process.env;
 const status = {

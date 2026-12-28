@@ -11,7 +11,7 @@ import jwt from 'jsonwebtoken';
 import { setupAuthHarness } from './helpers/fakeAuthModels.js';
 
 const h = await setupAuthHarness();
-const { signAccessToken, signRefreshToken } = await import('../src/utils/authTokens.js');
+const { signAccessToken, signRefreshToken } = await import('../src/app/auth/tokens.js');
 const { optionalAuth } = await import('../src/middlewares/authMiddleware.js');
 
 const get  = (url) => request(h.app).get(url).set('X-Forwarded-For', h.nextIp());

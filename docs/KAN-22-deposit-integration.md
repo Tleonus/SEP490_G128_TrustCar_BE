@@ -10,7 +10,7 @@ Tài liệu module đặt cọc giữ xe. **Toàn bộ là file mới, không fi
 | Topology | **STANDALONE**, không hỗ trợ transaction nhiều document |
 | ERD | **Không có** bảng Deposit (30 bảng, không bảng nào chứa tiền cọc). `Sale Record` là bảng gần nhất nhưng chỉ ghi giao dịch bán **đã chốt** |
 | Collection `deposits` | **Chưa tồn tại** (28 collection hiện có) |
-| Model | `src/models/Deposit.js` (mới) |
+| Model | `src/app/deposits/model.js` (mới) |
 
 ### Tạo collection (cần bạn cho phép trước khi chạy)
 ```bash
@@ -77,7 +77,7 @@ PENDING_PAYMENT ───────────────> DEPOSIT_PAID ─�
 ## 4. Hết hạn 24h
 
 - Thời hạn lưu trong DB (`expiresAt`). Không dùng `setTimeout` làm cơ chế chính.
-- Job `src/jobs/depositExpiryJob.js` chạy 2 giây sau khi server khởi động, để xử lý các lượt hết hạn trong lúc server tắt. Sau đó job chạy mỗi `DEPOSIT_JOB_INTERVAL_MS` (60 giây).
+- Job `src/app/deposits/expiry.job.js` chạy 2 giây sau khi server khởi động, để xử lý các lượt hết hạn trong lúc server tắt. Sau đó job chạy mỗi `DEPOSIT_JOB_INTERVAL_MS` (60 giây).
 - Các API đọc cũng tự cho hết hạn khi cần, nên trạng thái đúng ngay lúc đồng hồ về 0.
 - Lượt `COMPLETED` không bị đụng tới.
 - Đối soát: nếu trạng thái xe bị đổi ngoài luồng này, lượt giữ được đóng và gắn cờ `reviewRequired`. Ví dụ: chốt đơn qua `/manage/cars/:id/status` của KAN-18.
@@ -162,8 +162,8 @@ import Deposit from './Deposit.js';
 ### 9.4 `src/constants/appConstants.js` (tùy chọn)
 Thêm `DEPOSIT_CREATED`, `DEPOSIT_PAYMENT_CONFIRMED`, `DEPOSIT_COMPLETED`, `DEPOSIT_CANCELLED`, `DEPOSIT_EXPIRED`, `DEPOSIT_REFUNDED` vào `ActivityEventType`, rồi dùng chúng trong `depositService.auditEntry`.
 
-### 9.5 `src/services/carService.js` – `updateCarStatus` (khuyến nghị)
+### 9.5 `src/app/cars/service.js` – `updateCarStatus` (khuyến nghị)
 Nhân viên vẫn có thể đổi tay RESERVED → AVAILABLE/SOLD. Module đã xử lý an toàn trường hợp này bằng đối soát và cờ `reviewRequired`. Nếu muốn chặt hơn, chặn RESERVED → AVAILABLE khi xe đang có Deposit `holdActive`, và khi chuyển SOLD thì gọi `depositService.completeDeposit`.
 
-### 9.6 `src/services/publicCarService.js` (tùy chọn)
+### 9.6 `src/app/public_cars/service.js` (tùy chọn)
 `getPublicCarDetail` chỉ trả xe AVAILABLE, nên trang chi tiết xe báo 404 khi xe RESERVED. FE đã có trang `/xe/:carKey/dat-coc` để hiển thị thay. Nếu muốn trang chi tiết gốc vẫn mở được xe RESERVED, đổi filter thành `status: { $in: [AVAILABLE, RESERVED] }`.

@@ -107,7 +107,7 @@ Khởi động server lần đầu sau deploy sẽ tự seed role này.
 
 ## 5. Thay đổi Inspection Routes
 
-### `src/routes/inspectionRoutes.js`
+### `src/app/inspection/router.js`
 
 Thay toàn bộ `restrictTo(...)` bằng `requirePermission(...)`:
 

@@ -12,9 +12,9 @@ export const API = '/api/v1/admin/activity-logs';
 
 export const setupActivityLogHttp = async () => {
   const h = await setupAuthHarness();
-  const { default: ActivityLog } = await import('../../src/models/ActivityLog.js');
+  const { default: ActivityLog } = await import('../../src/app/activity_logs/model.js');
   const { setupActivityLogFake } = await import('./fakeActivityLogModel.js');
-  const { signAccessToken } = await import('../../src/utils/authTokens.js');
+  const { signAccessToken } = await import('../../src/app/auth/tokens.js');
   const fake = await setupActivityLogFake(ActivityLog);
 
   let phone = 0;

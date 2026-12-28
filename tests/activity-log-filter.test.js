@@ -7,7 +7,7 @@
  */
 
 import mongoose from 'mongoose';
-import { buildFilter, dayRange, escapeRegex, sortDirection } from '../src/services/activityLogFilter.js';
+import { buildFilter, dayRange, escapeRegex, sortDirection } from '../src/app/activity_logs/activityLogFilter.js';
 
 const inRange = (iso, range) => {
   const t = new Date(iso).getTime();

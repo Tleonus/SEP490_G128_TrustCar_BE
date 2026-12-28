@@ -7,8 +7,8 @@
  */
 
 import { jest } from '@jest/globals';
-import { runWithRetry, classifyError, RetryKind } from '../src/services/appointmentTransaction.js';
-import { BOOKING_MAX_ATTEMPTS, CODE_COLLISION_MAX } from '../src/constants/appointmentRules.js';
+import { runWithRetry, classifyError, RetryKind } from '../src/app/appointments/appointmentTransaction.js';
+import { BOOKING_MAX_ATTEMPTS, CODE_COLLISION_MAX } from '../src/app/appointments/rules.js';
 
 const noSleep = async () => {};
 const run = (work) => runWithRetry(work, { sleep: noSleep });

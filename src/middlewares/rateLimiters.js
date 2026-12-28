@@ -20,7 +20,7 @@
 
 import rateLimit from 'express-rate-limit';
 import { Roles } from '../constants/appConstants.js';
-import { TokenType, verifyTokenOfType } from '../utils/authTokens.js';
+import { TokenType, verifyTokenOfType } from '../app/auth/tokens.js';
 import { extractToken } from './authMiddleware.js';
 import { sendError, WISHLIST_ERROR_CONTRACT } from '../utils/apiResponse.js';
 

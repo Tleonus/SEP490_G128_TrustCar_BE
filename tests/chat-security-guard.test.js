@@ -16,7 +16,7 @@ import {
   buildGuardRefusalReply,
   WHITELISTED_CHAT_CAR_PROJECTION,
   MAX_CHAT_QUERY_LIMIT,
-} from '../src/services/chatSecurityGuard.js';
+} from '../src/app/chat/chatSecurityGuard.js';
 
 describe('KAN-75: Prompt Injection Detection', () => {
   test.each([

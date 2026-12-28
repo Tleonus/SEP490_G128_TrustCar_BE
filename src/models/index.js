@@ -6,37 +6,37 @@
  * new modules can import them without keeping a second database package.
  */
 
-import ActivityLog from './ActivityLog.js';
-import EmailLog from './EmailLog.js';
-import Appointment from './Appointment.js';
-import Car from './Car.js';
-import CarModel from './CarModel.js';
-import Customer from './Customer.js';
-import Deposit from './Deposit.js';
-import VnpayIpnLog from './VnpayIpnLog.js';
-import InspectionRecord from './InspectionRecord.js';
-import Lead from './Lead.js';
-import PriceHistory from './PriceHistory.js';
-import Role from './Role.js';
-import SavedCar from './SavedCar.js';
-import User from './User.js';
+import ActivityLog from '../app/activity_logs/model.js';
+import EmailLog from '../app/email_logs/model.js';
+import Appointment from '../app/appointments/model.js';
+import Car from '../app/cars/model.js';
+import CarModel from '../app/cars/carModel.model.js';
+import Customer from '../app/customers/model.js';
+import Deposit from '../app/deposits/model.js';
+import VnpayIpnLog from '../app/vnpay/ipnLog.model.js';
+import InspectionRecord from '../app/inspection/model.js';
+import Lead from '../app/leads/model.js';
+import PriceHistory from '../app/inventory/priceHistory.model.js';
+import Role from '../app/roles/model.js';
+import SavedCar from '../app/wishlist/model.js';
+import User from '../app/users/model.js';
 
-import Brand from './brand.model.js';
-import ChatConversation from './chat-conversation.model.js';
-import ChatMessage from './chat-message.model.js';
-import ContentItem from './content-item.model.js';
-import Feedback from './feedback.model.js';
-import InteractionEvent from './interaction-event.model.js';
-import LeadActivity from './lead-activity.model.js';
-import LeadTask from './lead-task.model.js';
-import LeadVehicleInterest from './lead-vehicle-interest.model.js';
-import Permission from './permission.model.js';
-import RecommendationBatch from './recommendation-batch.model.js';
-import SaleRecord from './sale-record.model.js';
-import ShowroomService from './showroom-service.model.js';
-import SystemSetting from './system-setting.model.js';
-import ValuationRule from './valuation-rule.model.js';
-import VisitorSession from './visitor-session.model.js';
+import Brand from '../app/brands/model.js';
+import ChatConversation from '../app/live_chat/model.js';
+import ChatMessage from '../app/live_chat/message.model.js';
+import ContentItem from '../app/content/model.js';
+import Feedback from '../app/feedback/model.js';
+import InteractionEvent from '../app/tracking/model.js';
+import LeadActivity from '../app/leads/activity.model.js';
+import LeadTask from '../app/leads/task.model.js';
+import LeadVehicleInterest from '../app/leads/vehicleInterest.model.js';
+import Permission from '../app/roles/permission.model.js';
+import RecommendationBatch from '../app/recommendations/model.js';
+import SaleRecord from '../app/sales/model.js';
+import ShowroomService from '../app/showroom_services/model.js';
+import SystemSetting from '../app/base_settings/model.js';
+import ValuationRule from '../app/customer_cpo/model.js';
+import VisitorSession from '../app/tracking/visitorSession.model.js';
 
 export {
   ActivityLog,

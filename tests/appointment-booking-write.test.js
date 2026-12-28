@@ -13,9 +13,9 @@
 import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
 import { setupAppointmentFakes } from './helpers/fakeAppointmentModels.js';
-import { createVisit } from '../src/services/appointmentBookingService.js';
-import { allocateCodes } from '../src/services/appointmentWrite.js';
-import { default as ActivityLog } from '../src/models/ActivityLog.js';
+import { createVisit } from '../src/app/appointments/services/appointmentBookingService.js';
+import { allocateCodes } from '../src/app/appointments/appointmentWrite.js';
+import { default as ActivityLog } from '../src/app/activity_logs/model.js';
 
 const fakes = await setupAppointmentFakes();
 const logSpy = jest.spyOn(ActivityLog, 'log').mockResolvedValue(undefined);
@@ -149,7 +149,7 @@ describe('hold fields on the new rows (REQ-212, AC-14)', () => {
   });
 
   it('the staff booking path writes the same hold fields', async () => {
-    const { createVisitForCustomer } = await import('../src/services/appointmentStaffBookingService.js');
+    const { createVisitForCustomer } = await import('../src/app/appointments/services/appointmentStaffBookingService.js');
     const staff = new mongoose.Types.ObjectId();
     fakes.addUser({ _id: staff });
     const account = new mongoose.Types.ObjectId();

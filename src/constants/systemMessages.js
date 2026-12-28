@@ -10,7 +10,7 @@
  *   httpStatus: Recommended HTTP status code for this error
  *
  * Usage:
- *   import { SystemMessages as MSG } from '../constants/systemMessages.js';
+ *   import { SystemMessages as MSG } from './systemMessages.js';
  *   throw new AppError(MSG.MSG02.message, MSG.MSG02.httpStatus, MSG.MSG02.code);
  */
 

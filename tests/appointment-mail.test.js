@@ -9,10 +9,10 @@
 
 import { jest } from '@jest/globals';
 import { setupAppointmentFakes } from './helpers/fakeAppointmentModels.js';
-import { buildMail, formatVnText, MailEvent } from '../src/services/appointmentMailTemplates.js';
+import { buildMail, formatVnText, MailEvent } from '../src/app/appointments/appointmentMailTemplates.js';
 import {
   dispatchMail, describeVisit, carTitle, awaitPendingMail,
-} from '../src/services/appointmentMailService.js';
+} from '../src/app/appointments/services/appointmentMailService.js';
 
 const fakes = await setupAppointmentFakes();
 beforeEach(() => fakes.reset());

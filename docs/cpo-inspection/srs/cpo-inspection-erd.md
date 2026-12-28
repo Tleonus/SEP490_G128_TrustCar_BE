@@ -50,7 +50,7 @@ Inspector nộp mẫu **v2** có thêm tiêu chí thân vỏ. Xe A có phiếu �
 
 Bản soạn nằm trong `inspection_form_template_proposals`. Khi Inspector đứng tên nộp, backend tạo revision bất biến trong `inspection_form_template_revisions`, cập nhật `inspection_form_template_heads` và ghi sự kiện vào `activity_logs` trong cùng giao dịch. Phiếu cũ giữ cặp `templateKey + checklistVersion` để hiển thị CPO theo revision đã dùng.
 
-[Xem cách backend ghi dữ liệu công bố mẫu vào nhật ký chung](../../../src/infra/inspection/formTemplateRepository.js).
+[Xem cách backend ghi dữ liệu công bố mẫu vào nhật ký chung](../../../src/app/inspection/infra/formTemplateRepository.js).
 
 ## Luồng 3 · Khách tự đánh giá, định giá AI và yêu cầu tư vấn
 
@@ -310,7 +310,7 @@ erDiagram
 - **Khách đăng nhập.** `users.customer` đang nối tài khoản khách với `customers`; ERD giả định người tự đánh giá đăng nhập và hồ sơ thuộc `user.customer`. Nếu cần guest, phải thiết kế lưu liên hệ/đồng ý riêng thay vì để thiếu chủ sở hữu.
 - **CPO khi tái kiểm định không đạt.** Giữ `cars.cpoCertificateId` hiện tại đến khi có kết quả kiểm định mới đạt; nếu showroom muốn gỡ chứng nhận khi phiếu mới không đạt thì phải ghi rõ rule và tác động hiển thị.
 - **Tách kết quả khỏi phiếu.** KAN-15 hiện đọc `criteria`, `groups`, và kết quả cũ từ `inspectionrecords`. Mục tiêu cần dựng nội dung báo cáo từ `inspection_results` + revision mẫu, đồng thời giữ nhánh đọc legacy để không làm mất báo cáo các xe đã cấp CPO.
-- **Phiếu chờ duyệt và bản nháp cũ.** Phiếu dùng bảng câu hỏi giữ snapshot lúc nộp và dữ liệu lịch sử. Phiếu tiêu chí mới lưu revision đã dùng và kết quả riêng theo từng tiêu chí. [Hướng dẫn tương thích khi triển khai](../../kan-52-inspection-rollout.md) · [Schema InspectionRecord](../../../src/models/InspectionRecord.js) · [Schema Lead](../../../src/models/Lead.js) · [Schema Car](../../../src/models/Car.js)
+- **Phiếu chờ duyệt và bản nháp cũ.** Phiếu dùng bảng câu hỏi giữ snapshot lúc nộp và dữ liệu lịch sử. Phiếu tiêu chí mới lưu revision đã dùng và kết quả riêng theo từng tiêu chí. [Hướng dẫn tương thích khi triển khai](../../kan-52-inspection-rollout.md) · [Schema InspectionRecord](../../../src/app/inspection/model.js) · [Schema Lead](../../../src/app/leads/model.js) · [Schema Car](../../../src/app/cars/model.js)
 
 ### Ánh xạ tên entity tới collection MongoDB
 
@@ -333,7 +333,7 @@ erDiagram
 
 - **Status:** PENDING HUMAN REVIEW
 - **Recommendation:** Review mô hình 16 collection (10 hiện có được giữ/điều chỉnh, 6 mới) và 27 quan hệ. Giữ `heads` và `revisions` cho mẫu đã phát hành. Dùng `activity_logs` để ghi người công bố, thời điểm và phiên bản trước/sau. Tách kết quả theo tiêu chí và nối hồ sơ định giá tới CRM.
-- **Evidence:** Đối chiếu yêu cầu ba luồng với `src/models/InspectionRecord.js`, ba schema trong `src/infra/inspection/formTemplateModel.js`, `src/models/Car.js`, `Customer.js`, `User.js`, `Lead.js`, `CarModel.js` và `valuation-rule.model.js`. Chỉ cập nhật ERD để review; không sửa schema/code, SDD, API, hay database.
+- **Evidence:** Đối chiếu yêu cầu ba luồng với `src/app/inspection/model.js`, ba schema trong `src/app/inspection/infra/formTemplateModel.js`, `src/app/cars/model.js`, `Customer.js`, `User.js`, `Lead.js`, `CarModel.js` và `valuation-rule.model.js`. Chỉ cập nhật ERD để review; không sửa schema/code, SDD, API, hay database.
 - **Risks and assumptions:** User đăng nhập và có `user.customer`; revision mẫu là bất biến; `criterionId` là mã logic trong `groups`; báo cáo CPO cũ phải tiếp tục đọc được. Cách tính đạt, xử lý phiếu cũ và lead cho khách không đạt cần Human chốt.
 - **Required human decisions:** Duyệt hoặc yêu cầu sửa ERD này trước khi bắt đầu bất kỳ thay đổi database/code/SDD nào.
 
@@ -349,5 +349,5 @@ erDiagram
 - **Phạm vi:** Chỉ `docs/cpo-inspection/srs/cpo-inspection-erd.md` để người dùng review. Không sửa database/schema, migration, model, API, code, test, SPEC, PLAN hoặc TASKS.
 - **Bằng chứng:** Đọc model InspectionRecord, form template, Car, Customer, User, Lead, CarModel và ValuationRule; đối chiếu với ba luồng người dùng mô tả.
 - **Thay đổi:** ERD phản ánh collection/field thực tế, đánh dấu 6 collection mới, gom trường xe từ `cars`, giữ mã CPO theo cơ chế hiện tại, tách kết quả tiêu chí, lưu ảnh khách trong hồ sơ và lượt định giá, rồi nối hồ sơ với CRM.
-- **Kiểm chứng:** Rà số đếm 16 collection và 27 đường quan hệ, gồm đường từ revision đến `activity_logs`. Đối chiếu tên trường nhật ký với `src/models/ActivityLog.js`.
+- **Kiểm chứng:** Rà số đếm 16 collection và 27 đường quan hệ, gồm đường từ revision đến `activity_logs`. Đối chiếu tên trường nhật ký với `src/app/activity_logs/model.js`.
 - **Còn chờ:** Human review thiết kế và quyết định các điểm nêu trong mục “Điểm cần chốt khi review”.

@@ -1,10 +1,10 @@
 import { expect, jest, test } from '@jest/globals';
 import { ActivityEventType, CarStatus, InspectionStatus, Permissions, Roles } from '../src/constants/appConstants.js';
-import { CPO_CRITERIA, InspectionResult } from '../src/domain/inspection/criteria.js';
-import { QuestionType } from '../src/domain/inspection/formDefinition.js';
-import { listRecordImages } from '../src/services/inspectionSubmitRules.js';
-import { createApproveInspection } from '../src/usecase/inspection/approveInspection.js';
-import { createRejectInspection } from '../src/usecase/inspection/rejectInspection.js';
+import { CPO_CRITERIA, InspectionResult } from '../src/app/inspection/domain/criteria.js';
+import { QuestionType } from '../src/app/inspection/domain/formDefinition.js';
+import { listRecordImages } from '../src/app/inspection/inspectionSubmitRules.js';
+import { createApproveInspection } from '../src/app/inspection/usecase/approveInspection.js';
+import { createRejectInspection } from '../src/app/inspection/usecase/rejectInspection.js';
 
 const inspectionId = '000000000000000000000001';
 const carId = '000000000000000000000002';

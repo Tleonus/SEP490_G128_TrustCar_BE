@@ -1,8 +1,8 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { ActivityEventType, CarStatus, FuelType, InspectionStatus } from '../src/constants/appConstants.js';
-import { CPO_CRITERIA } from '../src/domain/inspection/criteria.js';
-import { createInspectionDraftUseCases } from '../src/usecase/inspection/manageDrafts.js';
-import { createFormTemplateUseCases } from '../src/usecase/inspection/manageTemplates.js';
+import { CPO_CRITERIA } from '../src/app/inspection/domain/criteria.js';
+import { createInspectionDraftUseCases } from '../src/app/inspection/usecase/manageDrafts.js';
+import { createFormTemplateUseCases } from '../src/app/inspection/usecase/manageTemplates.js';
 
 const carId = '000000000000000000000001';
 const inspectionId = '000000000000000000000002';

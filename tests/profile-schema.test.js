@@ -7,9 +7,9 @@
  * @ears .sdd/features/user-profile-settings/SPEC.md#REQ-013
  */
 
-import { validateBodyStrict } from '../src/routes/appointmentSchemas.js';
-import { updateProfileSchema, updateSettingsSchema, STREET_MAX, ADDRESS_PART_MAX } from '../src/routes/profileSchemas.js';
-import { todayInVietnam } from '../src/services/profileRules.js';
+import { validateBodyStrict } from '../src/app/appointments/validator.js';
+import { updateProfileSchema, updateSettingsSchema, STREET_MAX, ADDRESS_PART_MAX } from '../src/app/profile/validator.js';
+import { todayInVietnam } from '../src/app/profile/profileRules.js';
 
 /** Runs a body through the strict middleware; returns `{ error, body }` (error = the 422 answer, or null). */
 const run = (schema, body) => {

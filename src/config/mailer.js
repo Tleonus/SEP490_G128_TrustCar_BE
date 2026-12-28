@@ -8,14 +8,14 @@
  * to the Nodemailer SMTP transport configured via SMTP_* env vars.
  *
  * Usage:
- *   import { sendMail } from '../config/mailer.js';
+ *   import { sendMail } from './mailer.js';
  *   await sendMail({ to, subject, html, text });
  */
 
 import { MailerSend, EmailParams, Sender, Recipient } from 'mailersend';
 import nodemailer from 'nodemailer';
 import { renderEmailLayout } from '../utils/emailLayout.js';
-import { recordEmailAttempt } from '../services/emailLogService.js';
+import { recordEmailAttempt } from '../app/email_logs/service.js';
 
 // ── MailerSend Primary Transport ──────────────────────────────────────────────
 

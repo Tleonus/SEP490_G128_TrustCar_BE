@@ -8,9 +8,9 @@
 
 import {
   encodeStaffReason, parseStaffReason, labelOf, isReasonCode, isSystemMarker, isForbiddenForUser,
-} from '../src/services/appointmentCancelReason.js';
-import { normalizeReason, normalizeStaffCancel } from '../src/services/appointmentInput.js';
-import { CANCEL_REASON_LABELS } from '../src/constants/appointmentRules.js';
+} from '../src/app/appointments/appointmentCancelReason.js';
+import { normalizeReason, normalizeStaffCancel } from '../src/app/appointments/appointmentInput.js';
+import { CANCEL_REASON_LABELS } from '../src/app/appointments/rules.js';
 
 describe('encode / parse of a staff reason', () => {
   it('round-trips code and note; the note may be empty or contain "|"', () => {

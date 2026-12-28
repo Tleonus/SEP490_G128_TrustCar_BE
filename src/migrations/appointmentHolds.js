@@ -16,7 +16,7 @@
  * Ref: .sdd/features/test-drive-capacity-guard/SPEC.md (REQ-222, INV-5, AC-31…33), PLAN.md 3.5
  */
 
-import { leadRowOf, seatOf } from '../services/appointmentHolds.js';
+import { leadRowOf, seatOf } from '../app/appointments/appointmentHolds.js';
 
 const idOf = (value) => String(value);
 const timeOf = (row) => new Date(row.scheduledAt).getTime();

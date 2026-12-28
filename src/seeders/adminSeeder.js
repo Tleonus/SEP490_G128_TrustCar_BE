@@ -13,8 +13,8 @@
  * Ref: GBR-03 (Admin account provisioning)
  */
 
-import User from '../models/User.js';
-import Role from '../models/Role.js';
+import User from '../app/users/model.js';
+import Role from '../app/roles/model.js';
 import { Roles } from '../constants/appConstants.js';
 
 /**

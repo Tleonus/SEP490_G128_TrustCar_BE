@@ -10,12 +10,12 @@ const create = jest.fn();
 const find = jest.fn();
 const countDocuments = jest.fn();
 
-jest.unstable_mockModule('../src/models/EmailLog.js', () => ({
+jest.unstable_mockModule('../src/app/email_logs/model.js', () => ({
   default: { create: (...args) => create(...args), find: (...args) => find(...args), countDocuments: (...args) => countDocuments(...args) },
   EmailStatus: { SENT: 'SENT', FAILED: 'FAILED', SKIPPED: 'SKIPPED' },
 }));
 
-const { recordEmailAttempt, listEmailLogs, maskEmail } = await import('../src/services/emailLogService.js');
+const { recordEmailAttempt, listEmailLogs, maskEmail } = await import('../src/app/email_logs/service.js');
 
 const chain = (rows) => ({ sort: () => chain(rows), skip: () => chain(rows), limit: () => chain(rows), lean: async () => rows });
 

@@ -13,53 +13,52 @@
  *   /api/v1/profile         → Own profile and settings (any signed-in account; settings: CUSTOMER)
  *
  * Adding new feature routes:
- * 1. Create src/routes/featureRoutes.js
+ * 1. Create src/app/<feature>/router.js
  * 2. Import it here and mount under the appropriate path
  * 3. No other files need modification for route registration
  */
 
 import { Router } from 'express';
-import healthController  from '../controllers/healthController.js';
-import authRoutes        from './authRoutes.js';
-import userRoutes        from './userRoutes.js';
-import carRoutes         from './carRoutes.js';
-import publicCarRoutes   from './publicCarRoutes.js';
-import inventoryRoutes   from './inventoryRoutes.js';
-import inspectionRoutes  from './inspectionRoutes.js';
-import customerCarRoutes from './customerCarRoutes.js';
-import customerAppointmentRoutes from './customerAppointmentRoutes.js';
-import customerValuationRoutes from './customerValuationRoutes.js';
-import customerPurchaseRoutes from './customerPurchaseRoutes.js';
-import serviceAppointmentRoutes from './serviceAppointmentRoutes.js';
-import appointmentRoutes from './appointmentRoutes.js';
-import staffAttendanceRoutes from './staffAttendanceRoutes.js';
-import baseSettingsRoutes   from './baseSettingsRoutes.js';
-import publicSettingsRoutes from './publicSettingsRoutes.js';
-import wishlistRoutes       from './wishlistRoutes.js';
-import publicWishlistRoutes from './publicWishlistRoutes.js';
-import leadPublicRoutes     from './leadPublicRoutes.js';
-import leadRoutes           from './leadRoutes.js';
-import emailLogRoutes       from './emailLogRoutes.js';
-import activityLogRoutes    from './activityLogRoutes.js';
-import auditLogRoutes       from './auditLogRoutes.js';
-import marketingRoutes      from './marketingRoutes.js';
-import loanSettingsRoutes   from './loanSettingsRoutes.js';
-import publicChatRoutes     from './publicChatRoutes.js';
-import liveChatPublicRoutes from './liveChatPublicRoutes.js';
-import manageChatRoutes     from './manageChatRoutes.js';
-import profileRoutes        from './profileRoutes.js';
-import depositRoutes        from './depositRoutes.js';
-import { publicRouter as publicServiceRoutes, manageRouter as manageServiceRoutes } from './serviceRoutes.js';
-import { publicRouter as publicBlogRoutes, manageRouter as manageBlogRoutes } from './blogRoutes.js';
-import trackRoutes          from './trackRoutes.js';
-import vehicleHistoryRoutes from './vehicleHistoryRoutes.js';
-import analyticsRoutes      from './analyticsRoutes.js';  // KAN-100
+import healthRoutes      from '../app/health/router.js';
+import authRoutes        from '../app/auth/router.js';
+import userRoutes        from '../app/users/router.js';
+import carRoutes         from '../app/cars/router.js';
+import publicCarRoutes   from '../app/public_cars/router.js';
+import inventoryRoutes   from '../app/inventory/router.js';
+import inspectionRoutes  from '../app/inspection/router.js';
+import customerCarRoutes from '../app/car_compare/router.js';
+import customerAppointmentRoutes from '../app/appointments/customer.router.js';
+import customerValuationRoutes from '../app/customer_cpo/router.js';
+import customerPurchaseRoutes from '../app/customer_cpo/purchase.router.js';
+import serviceAppointmentRoutes from '../app/service_appointment/router.js';
+import appointmentRoutes from '../app/appointments/router.js';
+import staffAttendanceRoutes from '../app/staff_attendance/router.js';
+import baseSettingsRoutes   from '../app/base_settings/router.js';
+import publicSettingsRoutes from '../app/base_settings/public.router.js';
+import wishlistRoutes       from '../app/wishlist/router.js';
+import publicWishlistRoutes from '../app/wishlist/public.router.js';
+import leadPublicRoutes     from '../app/leads/public.router.js';
+import leadRoutes           from '../app/leads/router.js';
+import emailLogRoutes       from '../app/email_logs/router.js';
+import activityLogRoutes    from '../app/activity_logs/router.js';
+import auditLogRoutes       from '../app/activity_logs/audit.router.js';
+import marketingRoutes      from '../app/marketing/router.js';
+import loanSettingsRoutes   from '../app/loan_settings/router.js';
+import publicChatRoutes     from '../app/chat/router.js';
+import liveChatPublicRoutes from '../app/live_chat/router.js';
+import manageChatRoutes     from '../app/live_chat/manage.router.js';
+import profileRoutes        from '../app/profile/router.js';
+import depositRoutes        from '../app/deposits/router.js';
+import { publicRouter as publicServiceRoutes, manageRouter as manageServiceRoutes } from '../app/showroom_services/router.js';
+import { publicRouter as publicBlogRoutes, manageRouter as manageBlogRoutes } from '../app/blog/router.js';
+import trackRoutes          from '../app/tracking/router.js';
+import vehicleHistoryRoutes from '../app/vehicle_history/router.js';
+import analyticsRoutes      from '../app/analytics/router.js';  // KAN-100
 
 const router = Router();
 
 // ── Health Probes ──────────────────────────────────────────────────────────
-router.get('/health',       healthController.liveness);
-router.get('/health/ready', healthController.readiness);
+router.use('/health', healthRoutes);
 
 // ── Auth ──────────────────────────────────────────────────────────────────
 router.use('/auth', authRoutes);
@@ -101,7 +100,7 @@ router.use('/admin', activityLogRoutes);
 // ── Test-Drive Booking (Customer, Staff & Admin) ───────────────────────────
 
 // ── Lead Pipeline ─────────────────────────────────────────────────────────// Public intake first: it only owns POST /, so it must not shadow the
-// authenticated router's GET /:id. See leadPublicRoutes.js.
+// authenticated router's GET /:id. See ../app/leads/public.router.js.
 router.use('/leads', leadPublicRoutes);
 router.use('/leads', leadRoutes);
 // KAN-97: alias để FE /admin/sales (gọi /manage/leads) hết rơi về demo fallback.

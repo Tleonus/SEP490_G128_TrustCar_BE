@@ -1,8 +1,8 @@
 import { expect, jest, test } from '@jest/globals';
 import mongoose from 'mongoose';
 import { CarStatus, InspectionSource, InspectionStatus } from '../src/constants/appConstants.js';
-import { createInspectionReportRepository } from '../src/infra/inspection-report/inspectionReportRepository.js';
-import { createGetInspectionReport } from '../src/usecase/inspection-report/getInspectionReport.js';
+import { createInspectionReportRepository } from '../src/app/inspection_report/infra/inspectionReportRepository.js';
+import { createGetInspectionReport } from '../src/app/inspection_report/usecase/getInspectionReport.js';
 
 const carId = '64a713000000000000000001';
 const submitterId = '64a713000000000000000002';

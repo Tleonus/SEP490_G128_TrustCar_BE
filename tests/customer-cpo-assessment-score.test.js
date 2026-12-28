@@ -1,8 +1,8 @@
 import { describe, expect, test } from '@jest/globals';
-import { InspectionResult } from '../src/domain/inspection/criteria.js';
+import { InspectionResult } from '../src/app/inspection/domain/criteria.js';
 import {
   AssessmentVerification, PreliminaryAssessmentResult, scoreAssessment,
-} from '../src/domain/customer-cpo/assessmentScore.js';
+} from '../src/app/customer_cpo/domain/assessmentScore.js';
 
 const { PASS, FAIL, NOT_CHECKABLE } = InspectionResult;
 const { DECLARATION, EVIDENCE, IN_PERSON } = AssessmentVerification;

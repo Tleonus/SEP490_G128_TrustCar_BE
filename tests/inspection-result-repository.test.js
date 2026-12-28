@@ -1,6 +1,6 @@
 import { describe, expect, jest, test } from '@jest/globals';
-import InspectionResult from '../src/infra/inspection/inspectionResultModel.js';
-import { createInspectionResultRepository } from '../src/infra/inspection/inspectionResultRepository.js';
+import InspectionResult from '../src/app/inspection/infra/inspectionResultModel.js';
+import { createInspectionResultRepository } from '../src/app/inspection/infra/inspectionResultRepository.js';
 
 const inspectionId = '000000000000000000000123';
 const criterionId = 'BODYWORK';

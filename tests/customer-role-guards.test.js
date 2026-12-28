@@ -10,8 +10,8 @@ import { default as request } from 'supertest';
 import { setupAuthHarness } from './helpers/fakeAuthModels.js';
 
 const h = await setupAuthHarness();
-const { signAccessToken } = await import('../src/utils/authTokens.js');
-const { default: Role } = await import('../src/models/Role.js');
+const { signAccessToken } = await import('../src/app/auth/tokens.js');
+const { default: Role } = await import('../src/app/roles/model.js');
 const { Roles, ROLE_PERMISSIONS } = await import('../src/constants/appConstants.js');
 
 const as = (token) => ({ Authorization: `Bearer ${token}`, 'X-Forwarded-For': h.nextIp() });

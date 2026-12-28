@@ -7,7 +7,7 @@
  * @ears .sdd/features/test-drive-capacity-guard/SPEC.md#REQ-214
  */
 
-import { RELEASE_HOLDS, seatOf, pickVisitSeat, leadRowOf, holdFields } from '../src/services/appointmentHolds.js';
+import { RELEASE_HOLDS, seatOf, pickVisitSeat, leadRowOf, holdFields } from '../src/app/appointments/appointmentHolds.js';
 
 const open = (extra = {}) => ({ status: 'PENDING', isActive: true, ...extra });
 

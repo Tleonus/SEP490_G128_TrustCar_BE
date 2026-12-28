@@ -8,7 +8,7 @@
 
 import {
   evaluateBooking, violationToError, Violation,
-} from '../src/services/appointmentBookingRules.js';
+} from '../src/app/appointments/appointmentBookingRules.js';
 
 const NOW = new Date('2026-11-08T00:00:00Z');
 const SLOT = new Date('2026-11-10T03:00:00Z'); // 10:00 VN

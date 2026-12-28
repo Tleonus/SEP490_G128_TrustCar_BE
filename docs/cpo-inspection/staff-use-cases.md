@@ -32,5 +32,5 @@ Danh sách theo phân công ngày 27/11/2026. Một tài khoản có thể có n
 
 ## Ghi chú triển khai
 
-- **UC-31 đến UC-33.** **Kiểm định xe** là nơi chấm và nộp phiếu. **Mẫu kiểm định** là nơi quản lý cấu hình phiếu sử dụng. Backend chốt và đưa xe đạt lên danh mục ngay tại thao tác nộp. FE cần chuyển sang đọc kết quả của thao tác này. [Router kiểm định](../../src/interface/inspection/inspectionRouter.js)
+- **UC-31 đến UC-33.** **Kiểm định xe** là nơi chấm và nộp phiếu. **Mẫu kiểm định** là nơi quản lý cấu hình phiếu sử dụng. Backend chốt và đưa xe đạt lên danh mục ngay tại thao tác nộp. FE cần chuyển sang đọc kết quả của thao tác này. [Router kiểm định](../../src/app/inspection/interface/inspectionRouter.js)
 - **UC-34.** Danh sách và chi tiết chứng nhận dùng API CPO cho cả ba vai trò. Phiên bản lấy từ đúng phiếu đã cấp mã đang có trên xe. [Hợp đồng FE](frontend-handoff.md)

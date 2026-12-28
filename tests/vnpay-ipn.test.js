@@ -11,14 +11,14 @@
 
 import { jest } from '@jest/globals';
 import { setupVnpayFakes } from './helpers/fakeVnpayIpnModels.js';
-import { handleVnpayIpn } from '../src/services/vnpayIpnService.js';
-import { signParams } from '../src/services/vnpayService.js';
+import { handleVnpayIpn } from '../src/app/vnpay/ipn.service.js';
+import { signParams } from '../src/app/vnpay/service.js';
 import {
   DepositStatus,
   DepositPaymentStatus,
   IpnOutcome,
   PaymentProvider,
-} from '../src/constants/depositConstants.js';
+} from '../src/app/deposits/constants.js';
 
 const SECRET = 'TESTSECRET_4A6D5F8C2B9E1A7D';
 

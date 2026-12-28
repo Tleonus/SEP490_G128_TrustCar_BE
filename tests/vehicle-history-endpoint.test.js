@@ -5,7 +5,7 @@
 
 import request from 'supertest';
 import { setupInspectionHarness } from './helpers/fakeInspectionModels.js';
-import { buildHistoryVerifyHash } from '../src/services/vehicleHistoryService.js';
+import { buildHistoryVerifyHash } from '../src/app/vehicle_history/service.js';
 
 const h = await setupInspectionHarness();
 const api = () => request(h.app);

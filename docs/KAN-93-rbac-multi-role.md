@@ -23,8 +23,8 @@ Hệ thống hiện tại cho phép mỗi User đúng **một** role (field `rol
 
 | File | Điểm liên quan |
 |---|---|
-| `src/models/User.js` | `role: ObjectId ref Role` (single), `roleName: String` (denorm) |
-| `src/models/Role.js` | `name` enum `Roles`, `permissions: [String]` |
+| `src/app/users/model.js` | `role: ObjectId ref Role` (single), `roleName: String` (denorm) |
+| `src/app/roles/model.js` | `name` enum `Roles`, `permissions: [String]` |
 | `src/constants/appConstants.js` | `Roles`, `Permissions`, `ROLE_PERMISSIONS`, `StaffRoles` |
 | `src/middlewares/authMiddleware.js` | Attach `req.user`, `req.userRole = user.roleName`, populate `role` |
 | `src/middlewares/roleMiddleware.js` | `requirePermission` đọc `ROLE_PERMISSIONS[userRole]`; `requireRole` so `user.roleName` |
@@ -211,7 +211,7 @@ import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 dotenv.config();
 
-import User from '../src/models/User.js';
+import User from '../src/app/users/model.js';
 
 async function run() {
   await mongoose.connect(process.env.MONGODB_URI);
@@ -244,7 +244,7 @@ Chạy: `node -r dotenv/config scripts/migrate-user-roles.js`
 
 ## 8. Service: `updateUserRoles`
 
-Thêm vào `src/services/userService.js`:
+Thêm vào `src/app/users/service.js`:
 
 ```js
 export async function updateUserRoles(userId, roleIds) {

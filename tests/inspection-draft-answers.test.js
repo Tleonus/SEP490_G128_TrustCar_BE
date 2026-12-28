@@ -2,7 +2,7 @@ import { describe, expect, test } from '@jest/globals';
 import { FuelType } from '../src/constants/appConstants.js';
 import {
   mergeDraftAnswers, reconcileDraftAnswers, selectInspectionTemplate, trackTemplateIds,
-} from '../src/domain/inspection/draftAnswers.js';
+} from '../src/app/inspection/domain/draftAnswers.js';
 
 const textQuestion = (id, maxLength = 40) => ({
   id, label: 'Note', required: true, type: 'TEXT', config: { maxLength },

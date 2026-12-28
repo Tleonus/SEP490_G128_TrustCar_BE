@@ -8,7 +8,7 @@ import request from 'supertest';
 import { setupInspectionHarness } from './helpers/fakeInspectionModels.js';
 import {
   CRITERIA_REPORT_SCOPE_NOTE, getChecklist, PUBLIC_REPORT_SCOPE_NOTE,
-} from '../src/config/inspectionChecklist.js';
+} from '../src/app/inspection/checklist.js';
 import { pdfText } from './helpers/pdfText.js';
 
 const h = await setupInspectionHarness();

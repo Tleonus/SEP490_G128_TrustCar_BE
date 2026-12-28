@@ -15,8 +15,8 @@ const h = await setupAuthHarness();
 // Loaded after the harness on purpose (see car-compare-access.test.js).
 const { jest } = await import('@jest/globals');
 const { setupAppointmentFakes } = await import('./helpers/fakeAppointmentModels.js');
-const { signAccessToken } = await import('../src/utils/authTokens.js');
-const { vnDateKey } = await import('../src/services/appointmentSlotRules.js');
+const { signAccessToken } = await import('../src/app/auth/tokens.js');
+const { vnDateKey } = await import('../src/app/appointments/appointmentSlotRules.js');
 const fakes = await setupAppointmentFakes();
 
 const API = '/api/v1';

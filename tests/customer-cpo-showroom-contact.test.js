@@ -1,5 +1,5 @@
 import { describe, expect, jest, test } from '@jest/globals';
-import { createGetShowroomContact } from '../src/usecase/customer-cpo/getShowroomContact.js';
+import { createGetShowroomContact } from '../src/app/customer_cpo/usecase/getShowroomContact.js';
 
 function fixture(contact, allowsRequest = true) {
   const settings = { readContact: jest.fn(async () => contact) };

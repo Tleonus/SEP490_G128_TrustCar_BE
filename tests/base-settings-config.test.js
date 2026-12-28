@@ -1,4 +1,4 @@
-﻿import { getDefaultBaseSettings, toPublicBaseSettings } from '../src/config/baseSettings.js';
+﻿import { getDefaultBaseSettings, toPublicBaseSettings } from '../src/app/base_settings/config.js';
 
 describe('base settings configuration', () => {
   test('ships safe defaults for a fresh database', () => {

@@ -20,7 +20,7 @@ import { setupAuthHarness } from './helpers/fakeAuthModels.js';
 const h = await setupAuthHarness();
 // Loaded after the harness so its jest.unstable_mockModule paths bind to tests/helpers.
 const { jest } = await import('@jest/globals');
-const { default: Car } = await import('../src/models/Car.js');
+const { default: Car } = await import('../src/app/cars/model.js');
 
 const oid = () => new mongoose.Types.ObjectId().toString();
 // Each request gets its own client IP so the global rate limiter stays out of the way.

@@ -12,7 +12,7 @@ import {
   __loginFailureCount,
   LOGIN_FAILURE_THRESHOLD,
   LOGIN_FAILURE_WINDOW_MS,
-} from '../src/services/loginAttemptTracker.js';
+} from '../src/app/auth/loginAttemptTracker.js';
 
 beforeEach(() => __resetAllLoginFailuresForTests());
 

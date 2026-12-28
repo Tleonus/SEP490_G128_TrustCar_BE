@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { matches } from './helpers/fakeAppointmentQuery.js';
 import { runMigration, parseArgs } from '../scripts/migrate-appointment-holds.js';
-import { default as Appointment } from '../src/models/Appointment.js';
+import { default as Appointment } from '../src/app/appointments/model.js';
 
 const DB = 'trustcar_prod';
 const T1 = new Date('2026-11-10T03:00:00Z');

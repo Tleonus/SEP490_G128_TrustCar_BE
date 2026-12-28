@@ -5,8 +5,8 @@
  */
 
 import mongoose from 'mongoose';
-import PriceHistory from '../src/models/PriceHistory.js';
-import Car from '../src/models/Car.js';
+import PriceHistory from '../src/app/inventory/priceHistory.model.js';
+import Car from '../src/app/cars/model.js';
 
 const objectId = () => new mongoose.Types.ObjectId();
 

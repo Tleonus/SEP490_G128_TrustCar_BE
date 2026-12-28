@@ -6,7 +6,7 @@
  */
 
 import mongoose from 'mongoose';
-import { hideSecrets, HIDDEN, toDetail, toListItem } from '../src/services/activityLogMapper.js';
+import { hideSecrets, HIDDEN, toDetail, toListItem } from '../src/app/activity_logs/activityLogMapper.js';
 
 const oid = () => new mongoose.Types.ObjectId();
 const doc = (extra = {}) => ({

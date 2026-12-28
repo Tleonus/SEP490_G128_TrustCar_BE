@@ -16,8 +16,8 @@
  * - optionalAuth: Same as verifyToken but does not fail if no token is present.
  */
 
-import User from '../models/User.js';
-import { TokenType, verifyTokenOfType, isTokenCurrent } from '../utils/authTokens.js';
+import User from '../app/users/model.js';
+import { TokenType, verifyTokenOfType, isTokenCurrent } from '../app/auth/tokens.js';
 import { AppError } from '../utils/apiResponse.js';
 import { SystemMessages as MSG } from '../constants/systemMessages.js';
 import { ROLE_PERMISSIONS } from '../constants/appConstants.js';

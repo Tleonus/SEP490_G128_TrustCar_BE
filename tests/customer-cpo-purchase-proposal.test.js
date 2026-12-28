@@ -1,9 +1,9 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { Permissions, ROLE_PERMISSIONS, Roles } from '../src/constants/appConstants.js';
-import { ValuationPriceKind } from '../src/domain/customer-cpo/valuationPricing.js';
-import { createPurchaseProposalPolicy } from '../src/infra/customer-cpo/purchaseProposalPolicy.js';
-import { createPurchaseProposalRepository } from '../src/infra/customer-cpo/purchaseProposalRepository.js';
-import { createComputePurchaseProposal } from '../src/usecase/customer-cpo/computePurchaseProposal.js';
+import { ValuationPriceKind } from '../src/app/customer_cpo/domain/valuationPricing.js';
+import { createPurchaseProposalPolicy } from '../src/app/customer_cpo/infra/purchaseProposalPolicy.js';
+import { createPurchaseProposalRepository } from '../src/app/customer_cpo/infra/purchaseProposalRepository.js';
+import { createComputePurchaseProposal } from '../src/app/customer_cpo/usecase/computePurchaseProposal.js';
 
 const asOf = Date.parse('2026-11-30T12:00:00Z');
 const actor = { id: 'admin-1', permissions: [Permissions.CUSTOMER_CPO_PURCHASE_PROPOSAL] };

@@ -181,7 +181,7 @@ VNPAY_TIMEOUT_MINUTES=15   # Khách phải hoàn tất trong 15 phút ở trang 
 VNPAY_RECONCILE_INTERVAL_MS=300000  # 5 phút
 ```
 
-`src/config/vnpay.js` đọc env, expose qua `getVnpayConfig()` tương tự `getDepositSettings()`. **Khi chưa có `VNPAY_TMN_CODE` + `VNPAY_HASH_SECRET`**, endpoint `POST /deposits/:id/vnpay-url` trả `503 VNPAY_NOT_CONFIGURED` để fallback về flow MANUAL — không crash server.
+`src/app/vnpay/config.js` đọc env, expose qua `getVnpayConfig()` tương tự `getDepositSettings()`. **Khi chưa có `VNPAY_TMN_CODE` + `VNPAY_HASH_SECRET`**, endpoint `POST /deposits/:id/vnpay-url` trả `503 VNPAY_NOT_CONFIGURED` để fallback về flow MANUAL — không crash server.
 
 **Secret handling:**
 - `VNPAY_HASH_SECRET` KHÔNG BAO GIỜ log, không trả về API, không commit. Thêm vào `.gitignore` check + pre-commit hook `git-secrets` nếu có thời gian.
@@ -195,12 +195,12 @@ VNPAY_RECONCILE_INTERVAL_MS=300000  # 5 phút
 
 | File | Mục đích | Line count ước tính |
 |---|---|---|
-| `src/config/vnpay.js` | Config loader + validate env | 60 |
-| `src/services/vnpayService.js` | Build payment URL, verify signature, call `vnp_querydr` | 180 |
-| `src/services/vnpayIpnService.js` | Process IPN (state transition + log) | 200 |
-| `src/controllers/vnpayController.js` | Handle 3 endpoint HTTP | 90 |
+| `src/app/vnpay/config.js` | Config loader + validate env | 60 |
+| `src/app/vnpay/service.js` | Build payment URL, verify signature, call `vnp_querydr` | 180 |
+| `src/app/vnpay/ipn.service.js` | Process IPN (state transition + log) | 200 |
+| `src/app/vnpay/controller.js` | Handle 3 endpoint HTTP | 90 |
 | `src/routes/vnpayRoutes.js` | Mount routes | 50 |
-| `src/models/VnpayIpnLog.js` | Collection idempotency log | 50 |
+| `src/app/vnpay/ipnLog.model.js` | Collection idempotency log | 50 |
 | `src/jobs/vnpayReconcileJob.js` | Self-heal gọi queryDR mỗi 5 phút | 120 |
 | `tests/services/vnpayService.test.js` | Unit test HMAC + URL building | 150 |
 | `tests/routes/vnpayIpn.test.js` | Integration test IPN đủ 7 outcome | 250 |
@@ -209,10 +209,10 @@ VNPAY_RECONCILE_INTERVAL_MS=300000  # 5 phút
 
 | File | Sửa gì |
 |---|---|
-| `src/models/Deposit.js` | Thêm 6 field schema (mục 2.1) |
-| `src/services/depositService.js` | Thêm option `paymentProvider` cho `createDeposit`; hàm mới `createVnpayPaymentIntent(depositId)` |
-| `src/routes/depositRoutes.js` | Thêm Joi `paymentProvider: Joi.string().valid('MANUAL','VNPAY').default('MANUAL')` |
-| `src/constants/depositConstants.js` | Thêm enum `PaymentProvider = { MANUAL, VNPAY }`; error codes mới `VNPAY_NOT_CONFIGURED`, `VNPAY_ALREADY_PAID`, `VNPAY_AMOUNT_MISMATCH` |
+| `src/app/deposits/model.js` | Thêm 6 field schema (mục 2.1) |
+| `src/app/deposits/service.js` | Thêm option `paymentProvider` cho `createDeposit`; hàm mới `createVnpayPaymentIntent(depositId)` |
+| `src/app/deposits/router.js` | Thêm Joi `paymentProvider: Joi.string().valid('MANUAL','VNPAY').default('MANUAL')` |
+| `src/app/deposits/constants.js` | Thêm enum `PaymentProvider = { MANUAL, VNPAY }`; error codes mới `VNPAY_NOT_CONFIGURED`, `VNPAY_ALREADY_PAID`, `VNPAY_AMOUNT_MISMATCH` |
 | `src/routes/index.js` | Mount `/deposits/vnpay-*` trước `/deposits/:id` để tránh conflict |
 | `src/server.js` | Start `vnpayReconcileJob` sau khi Mongo connected |
 | `.env.example` | Thêm block VNPay |

@@ -22,7 +22,7 @@ Thêm luồng **đặt lịch dịch vụ** vào hệ thống:
 
 ## 2. Phân tích hiện trạng
 
-- `src/models/showroom-service.model.js` có sẵn với 5 field: `serviceName`, `description`, `estimatedDuration` (phút), `referencePrice` (VND), `status` (ACTIVE/INACTIVE). Chưa có controller/route/seed.
+- `src/app/showroom_services/model.js` có sẵn với 5 field: `serviceName`, `description`, `estimatedDuration` (phút), `referencePrice` (VND), `status` (ACTIVE/INACTIVE). Chưa có controller/route/seed.
 - `src/constants/appConstants.js` `AppointmentType` hiện có `TEST_DRIVE`, `VIEWING`, `MAINTENANCE`. **Chưa có `SERVICE`.** `src/models/extendedEnums.js` có 1 enum `AppointmentType` khác (VIEW_CAR/TEST_DRIVE/SERVICE/VALUATION) nhưng **không ai dùng trong Appointment** — chỉ seed cho ERD. Giữ nguyên, không đụng.
 - `Appointment.car` đang `required`. Phải cho optional khi `type === SERVICE`.
 - Luồng booking (`appointmentBookingService.js`, `appointmentHolds.js`, capacity) viết riêng cho test-drive dùng `AppointmentType.TEST_DRIVE`. Không chạm luồng đó; mở route SERVICE song song dùng chung helper `appointmentSlotRules.js` / `appointmentWrite.js` / `withTransaction.js`.
@@ -67,7 +67,7 @@ SERVICE_WRITE:  'service:write',   // create/update/deactivate gói dịch vụ
 
 ## 4. Thay đổi Model
 
-### 4.1 `src/models/showroom-service.model.js`
+### 4.1 `src/app/showroom_services/model.js`
 
 Model đã có đủ field cốt lõi. Bổ sung:
 
@@ -100,7 +100,7 @@ ShowroomServiceSchema.index({ status: 1, serviceName: 1 });
 
 **Lý do:** `code` giữ giá trị ổn định (không đổi khi admin sửa tên hiển thị) → `Appointment.serviceSnapshot` chụp được một mã rõ ràng; seed idempotent bằng `updateOne({ code }, …, { upsert: true })`.
 
-### 4.2 `src/models/Appointment.js`
+### 4.2 `src/app/appointments/model.js`
 
 Hai thay đổi:
 
@@ -239,7 +239,7 @@ Response dùng mapper riêng **không trả** `status`, `createdBy`, `updatedBy`
 
 ### 6.2 Manage — `/api/v1/manage/services`
 
-Route mới `src/routes/serviceRoutes.js`, mount vào `/manage/services`. Toàn bộ require `verifyToken`.
+Route mới `src/app/showroom_services/router.js`, mount vào `/manage/services`. Toàn bộ require `verifyToken`.
 
 | Method | Path | Permission | Mô tả |
 |---|---|---|---|
@@ -356,7 +356,7 @@ Tạo lịch SERVICE. Route mới trong `customerAppointmentRoutes.js`, controll
 
 ## 7. Joi Schemas
 
-### `src/routes/serviceSchemas.js` (mới)
+### `src/app/showroom_services/validator.js` (mới)
 
 ```js
 import Joi from 'joi';
@@ -511,7 +511,7 @@ Bảng hiện tại add filter chọn Type: `TEST_DRIVE / SERVICE / Tất cả`.
 | F3 | hook | `useServiceBooking` xử lý 3 bước, bước 3 submit đúng payload |
 | F4 | component | `AdminServicesPage` lọc theo `status`, soft-delete trả về INACTIVE row ẩn ở `/public/services` nhưng vẫn hiển thị ở admin |
 
-> Lưu ý harness BE: đăng ký mock cho `ShowroomService` từ `tests/helpers/fakeServiceModels.js` theo pattern `fakeAppointmentModels.js` (jest.unstable_mockModule đường dẫn `src/models/showroom-service.model.js` phải khai báo từ file trong `tests/helpers/`, không khai từ file test — xem [[backend-test-harness-quirks]]).
+> Lưu ý harness BE: đăng ký mock cho `ShowroomService` từ `tests/helpers/fakeServiceModels.js` theo pattern `fakeAppointmentModels.js` (jest.unstable_mockModule đường dẫn `src/app/showroom_services/model.js` phải khai báo từ file trong `tests/helpers/`, không khai từ file test — xem [[backend-test-harness-quirks]]).
 
 ---
 

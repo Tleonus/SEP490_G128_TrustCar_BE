@@ -3,7 +3,7 @@
  * @description KAN-98 — deterministic verify hash.
  */
 
-import { buildHistoryVerifyHash, HISTORY_HASH_LENGTH } from '../src/services/vehicleHistoryService.js';
+import { buildHistoryVerifyHash, HISTORY_HASH_LENGTH } from '../src/app/vehicle_history/service.js';
 
 const CAR = '65f000000000000000000001';
 const CERT = 'CPO-20261201-A1B2';

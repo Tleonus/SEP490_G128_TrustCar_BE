@@ -105,7 +105,7 @@ Inspector chọn nhiên liệu và bấm **Soạn mẫu mới** từ mẫu hiệ
 | `GET /certificates?search=&page=1&limit=20` | Ba vai trò nội bộ có quyền đọc. Trả `data[]` gồm thông tin xe, mã hiện hành, `inspectionId`, `hasVerificationQr` và `meta` phân trang. |
 | `GET /certificates/:carId` | Ba vai trò nội bộ có quyền đọc. Trả thông tin xe, ID phiếu đã cấp, loại mẫu, `templateRevision` và `verificationPath` nếu QR có hiệu lực. Dùng đường dẫn báo cáo và PDF công khai ở mục 6 cho xe đủ điều kiện hiển thị công khai. |
 
-FE xác nhận thao tác **Nộp phiếu** vì kết quả đạt sẽ đưa xe lên danh mục. Với phiếu xe lịch sử đang `PENDING_APPROVAL`, tuyến chuyển tiếp `PUT /:inspectionId/reject` đưa phiếu về nháp để kiểm định viên xem lại trước khi nộp. Tuyến mở bán riêng dành cho xe cũ đã ở `APPROVED_CPO`, do Inspector có quyền nộp thực hiện. [Router kiểm định](../../src/interface/inspection/inspectionRouter.js)
+FE xác nhận thao tác **Nộp phiếu** vì kết quả đạt sẽ đưa xe lên danh mục. Với phiếu xe lịch sử đang `PENDING_APPROVAL`, tuyến chuyển tiếp `PUT /:inspectionId/reject` đưa phiếu về nháp để kiểm định viên xem lại trước khi nộp. Tuyến mở bán riêng dành cho xe cũ đã ở `APPROVED_CPO`, do Inspector có quyền nộp thực hiện. [Router kiểm định](../../src/app/inspection/interface/inspectionRouter.js)
 
 ## 5. Phản hồi lỗi trên màn hình
 
@@ -122,7 +122,7 @@ FE xác nhận thao tác **Nộp phiếu** vì kết quả đạt sẽ đưa xe 
 
 ## 6. Giao diện dành cho khách
 
-**Báo cáo của xe showroom đã cấp CPO** đã có API công khai. `GET /api/v1/public/cars/:id/inspection-report` trả mã chứng nhận, ngày cấp, thông tin xe và danh sách tiêu chí đạt ở `data.groups`. Vẽ theo dữ liệu trả về, kể cả khi nhiều hơn năm mục. Ảnh và ghi chú kiểm định thuộc màn nội bộ. Bản JSON công khai hiện chưa có trường phiên bản để gắn nhãn “CPO vN”. Nút tải chứng nhận dùng `GET /api/v1/public/cars/:id/cpo-certificate.pdf`. [Hợp đồng báo cáo công khai](../../src/interface/inspection-report/inspectionReportHandler.js)
+**Báo cáo của xe showroom đã cấp CPO** đã có API công khai. `GET /api/v1/public/cars/:id/inspection-report` trả mã chứng nhận, ngày cấp, thông tin xe và danh sách tiêu chí đạt ở `data.groups`. Vẽ theo dữ liệu trả về, kể cả khi nhiều hơn năm mục. Ảnh và ghi chú kiểm định thuộc màn nội bộ. Bản JSON công khai hiện chưa có trường phiên bản để gắn nhãn “CPO vN”. Nút tải chứng nhận dùng `GET /api/v1/public/cars/:id/cpo-certificate.pdf`. [Hợp đồng báo cáo công khai](../../src/app/inspection_report/interface/inspectionReportHandler.js)
 
 **Tự đánh giá xe khách để bán** là luồng đã thiết kế trong ERD và đang chờ API nghiệp vụ khách hàng.
 

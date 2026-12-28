@@ -27,6 +27,6 @@ export const captionServiceMock = {
   OPTION_COUNT: 3,
 };
 
-jest.unstable_mockModule('../../src/services/captionService.js', () => captionServiceMock);
+jest.unstable_mockModule('../../src/app/marketing/caption.service.js', () => captionServiceMock);
 
 export default captionServiceMock;

@@ -12,10 +12,10 @@ import { setupAppointmentFakes } from './helpers/fakeAppointmentModels.js';
 import {
   findOpenAtSlot, findCustomerOpen, findOpenInRange, findVisitRowsByAnyId, loadVisitContext, findBookableCars,
   findOpenFuture, findUnsellableCars, findCustomerContact, findHiddenReschedules, searchCustomers,
-} from '../src/services/appointmentQueries.js';
-import { logAppointmentEvent, logRescheduled } from '../src/services/appointmentAudit.js';
-import { default as Appointment } from '../src/models/Appointment.js';
-import { default as ActivityLog } from '../src/models/ActivityLog.js';
+} from '../src/app/appointments/appointmentQueries.js';
+import { logAppointmentEvent, logRescheduled } from '../src/app/appointments/appointmentAudit.js';
+import { default as Appointment } from '../src/app/appointments/model.js';
+import { default as ActivityLog } from '../src/app/activity_logs/model.js';
 
 const fakes = await setupAppointmentFakes();
 beforeEach(() => fakes.reset());
@@ -165,7 +165,7 @@ describe('fake model capabilities added in 1.1.0', () => {
   it('supports $or and case-insensitive $regex', async () => {
     fakes.addCustomer({ fullName: 'Nguyễn Văn An', phone: '0901', email: 'an@example.com' });
     fakes.addCustomer({ fullName: 'Trần Bình', phone: '0902', email: 'binh@example.com' });
-    const { default: Customer } = await import('../src/models/Customer.js');
+    const { default: Customer } = await import('../src/app/customers/model.js');
     const like = { $regex: 'AN@', $options: 'i' };
     const found = await Customer.find({ $or: [{ fullName: like }, { email: like }] }).lean();
     expect(found.map((c) => c.fullName)).toEqual(['Nguyễn Văn An']);

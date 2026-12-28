@@ -32,9 +32,9 @@ Mở rộng "chứng nhận CPO 1 trang" thành **báo cáo lịch sử xe 3 tra
 |---|---|---|
 | PDF writer tự viết, không phụ thuộc thư viện | `src/utils/miniPdf.js` | Helvetica + WinAnsi; **chỉ 1 trang** (`/Count 1`, `/Kids [3 0 R]`) |
 | QR encoder tự viết (ISO/IEC 18004) | `src/utils/qrMatrix.js` | `makeQrMatrix(text, { ecc })` → `{ size, modules }` |
-| CPO certificate PDF 1 trang | `src/services/cpoCertificatePdf.js` | Mẫu layout, palette, `formatDate`, `drawQr`, `formatNumber` |
-| Public report mapper | `src/services/inspectionReportMapper.js` | allow-list field, `toInitials`, `ReportLevel` |
-| Public report service | `src/services/inspectionReportService.js` | chọn record chứng nhận theo `cpoCertificateId` |
+| CPO certificate PDF 1 trang | `src/app/inspection_report/cpoCertificatePdf.js` | Mẫu layout, palette, `formatDate`, `drawQr`, `formatNumber` |
+| Public report mapper | `src/app/inspection_report/inspectionReportMapper.js` | allow-list field, `toInitials`, `ReportLevel` |
+| Public report service | `src/app/inspection_report/service.js` | chọn record chứng nhận theo `cpoCertificateId` |
 | Route PDF hiện tại | `publicCarRoutes.js` → `/:id/cpo-certificate.pdf` | đặt **trước** `/:id` |
 | `PriceHistory` (embedded) | `Car.priceHistory[]` | `oldPrice/newPrice/dropAmount/reason/createdAt/changedBy` |
 | `InspectionRecord.odo` + `submittedAt` | | mỗi biên bản SUBMITTED là một mốc ODO thật |
@@ -50,7 +50,7 @@ Ba khoảng trống phải xử lý:
 
 ---
 
-## 3. Thay đổi Model — `src/models/Car.js`
+## 3. Thay đổi Model — `src/app/cars/model.js`
 
 Thêm 4 field phục vụ báo cáo (không phá dữ liệu cũ, tất cả có default):
 
@@ -89,7 +89,7 @@ CarSchema.index(
 );
 ```
 
-**Ai ghi `historyVerifyHash`:** `applyVerdictToCar()` trong `src/services/inspectionShared.js` — đây là **nơi duy nhất** đặt `cpoCertificateId`, nên cũng là nơi duy nhất hash đổi theo. Thêm 1 dòng trước `car.save({ session })`:
+**Ai ghi `historyVerifyHash`:** `applyVerdictToCar()` trong `src/app/inspection/inspectionShared.js` — đây là **nơi duy nhất** đặt `cpoCertificateId`, nên cũng là nơi duy nhất hash đổi theo. Thêm 1 dòng trước `car.save({ session })`:
 
 ```js
   car.cpoCertificateId = cpoCertificateId;
@@ -104,7 +104,7 @@ Xe bị REJECTED → hash null → QR cũ 404 ngay sau lần kiểm định lạ
 
 ---
 
-## 4. Hash verify — `src/services/vehicleHistoryService.js` (mới, phần thuần)
+## 4. Hash verify — `src/app/vehicle_history/service.js` (mới, phần thuần)
 
 ```js
 import crypto from 'crypto';
@@ -133,7 +133,7 @@ export const buildHistoryVerifyHash = (carId, certificateId) =>
 
 ## 5. Service tổng hợp báo cáo
 
-### `src/services/vehicleHistoryReport.js` (mới, PURE — không DB)
+### `src/app/vehicle_history/vehicleHistoryReport.js` (mới, PURE — không DB)
 
 Xây object báo cáo từ dữ liệu đã nạp sẵn; **allow-list từng field** giống `inspectionReportMapper` để không rò rỉ `floorPrice`, `vin`, `licensePlate`, `internalNotes`.
 
@@ -204,7 +204,7 @@ Khử trùng lặp theo `(ngày, giá trị)`; nếu chỉ có 1 mốc, mảng v
 - `WORKSHOP`: dựng từ `ActivityLog` có `eventType = CAR_STATUS_CHANGED` và `changes.after.status = 'MAINTENANCE'` → "Vào xưởng bảo dưỡng trước bán".
 - `DECLARED`: từ `car.serviceHistory[]` (chủ cũ khai, nhân viên nhập).
 
-### `src/services/vehicleHistoryService.js` — phần DB
+### `src/app/vehicle_history/service.js` — phần DB
 
 ```js
 export const getHistoryReport = async (idOrCode) => { … }
@@ -351,7 +351,7 @@ Controller trả JSON tóm tắt (§5). 404 `VERIFY_NOT_FOUND` cho hash sai, has
 
 ---
 
-## 8. PDF layout — `src/services/vehicleHistoryPdf.js` (mới)
+## 8. PDF layout — `src/app/vehicle_history/vehicleHistoryPdf.js` (mới)
 
 Dùng lại palette + helper của `cpoCertificatePdf.js` (export `NAVY/GOLD/...` hoặc copy hằng số; **không** import vòng).
 

@@ -1,5 +1,5 @@
-﻿import { updateBaseSettingsSchema } from '../src/routes/baseSettingsSchemas.js';
-import { getDefaultBaseSettings } from '../src/config/baseSettings.js';
+﻿import { updateBaseSettingsSchema } from '../src/app/base_settings/validator.js';
+import { getDefaultBaseSettings } from '../src/app/base_settings/config.js';
 
 describe('base settings validation', () => {
   test('accepts complete admin form payload', () => {

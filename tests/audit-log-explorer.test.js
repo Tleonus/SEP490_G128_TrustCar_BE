@@ -10,7 +10,7 @@ import { setupActivityLogHttp } from './helpers/activityLogHttp.js';
 const t = await setupActivityLogHttp();
 const { ActivityEventType } = await import('../src/constants/appConstants.js');
 const { AuditAction, actionOf, eventTypesOf } = await import('../src/constants/auditActions.js');
-const { buildFilter } = await import('../src/services/activityLogFilter.js');
+const { buildFilter } = await import('../src/app/activity_logs/activityLogFilter.js');
 
 const API = '/api/v1/manage/audit-logs';
 const oid = () => new mongoose.Types.ObjectId();

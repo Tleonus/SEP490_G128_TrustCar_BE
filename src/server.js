@@ -17,13 +17,13 @@ import 'dotenv/config'; // Load .env FIRST, before any module reads process.env
 import app, { corsOptions } from './app.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { configureCloudinary } from './config/cloudinary.js';
-import Role from './models/Role.js';
-import { getSlotCapacity } from './services/appointmentCapacity.js';
+import Role from './app/roles/model.js';
+import { getSlotCapacity } from './app/appointments/appointmentCapacity.js';
 import { seedAdminAccount } from './seeders/adminSeeder.js';
-import { startDepositExpiryJob, stopDepositExpiryJob } from './jobs/depositExpiryJob.js';
+import { startDepositExpiryJob, stopDepositExpiryJob } from './app/deposits/expiry.job.js';
 import { seedShowroomServices } from './seeders/showroomServiceSeeder.js';
-import { startLeadScoringJob, stopLeadScoringJob } from './jobs/leadScoringJob.js';
-import { initChatSocket, closeChatSocket } from './realtime/chatSocket.js';
+import { startLeadScoringJob, stopLeadScoringJob } from './app/leads/scoring.job.js';
+import { initChatSocket, closeChatSocket } from './app/live_chat/socket.js';
 import './models/index.js'; // Register the complete ERD model set before startup.
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -1,6 +1,6 @@
 import request from 'supertest';
-import { CPO_CRITERIA } from '../src/domain/inspection/criteria.js';
-import { PUBLIC_REPORT_SCOPE_NOTE } from '../src/config/inspectionChecklist.js';
+import { CPO_CRITERIA } from '../src/app/inspection/domain/criteria.js';
+import { PUBLIC_REPORT_SCOPE_NOTE } from '../src/app/inspection/checklist.js';
 import { setupInspectionHarness } from './helpers/fakeInspectionModels.js';
 
 const h = await setupInspectionHarness();

@@ -3,15 +3,15 @@
  * @description KAN-99 — in-memory stand-ins for Deposit, VnpayIpnLog and
  * ActivityLog so the IPN pipeline can be driven without a real MongoDB.
  *
- * Only the methods actually called by src/services/vnpayIpnService.js are
+ * Only the methods actually called by src/app/vnpay/ipn.service.js are
  * mocked. The real Mongoose models remain the ones imported by the service —
  * jest.spyOn replaces the method implementations in place.
  */
 
 import { jest } from '@jest/globals';
-import Deposit from '../../src/models/Deposit.js';
-import VnpayIpnLog from '../../src/models/VnpayIpnLog.js';
-import ActivityLog from '../../src/models/ActivityLog.js';
+import Deposit from '../../src/app/deposits/model.js';
+import VnpayIpnLog from '../../src/app/vnpay/ipnLog.model.js';
+import ActivityLog from '../../src/app/activity_logs/model.js';
 
 const clone = (value) => (value == null ? value : JSON.parse(JSON.stringify(value)));
 

@@ -57,7 +57,7 @@ Hai điểm cần biết trước khi code:
 
 **`Permissions`:** không thêm — dùng `LEAD_READ` sẵn có (ADMIN + SALES_STAFF).
 
-### `src/constants/leadScoringConstants.js` (mới)
+### `src/app/leads/scoring.constants.js` (mới)
 
 Toàn bộ trọng số + ngưỡng nằm một chỗ để dễ chỉnh và để test thuần không cần DB.
 
@@ -109,7 +109,7 @@ export const HOT_LEADS_MAX_LIMIT = 100;
 
 ## 4. Thay đổi Model
 
-### 4.1 `src/models/Lead.js` — thêm block scoring
+### 4.1 `src/app/leads/model.js` — thêm block scoring
 
 ```js
     // ── Lead Scoring (KAN-97) ─────────────────────────────────────────
@@ -147,7 +147,7 @@ export const HOT_LEADS_MAX_LIMIT = 100;
 LeadSchema.index({ scoreBand: 1, stage: 1, isActive: 1, score: -1 }, { name: 'hot_leads' });
 ```
 
-### 4.2 `src/models/interaction-event.model.js`
+### 4.2 `src/app/tracking/model.js`
 
 Thêm enum nhẹ cho `eventType` để chặn dữ liệu rác (vẫn cho phép event do hệ thống ghi):
 
@@ -307,7 +307,7 @@ Router tự kiểm `verifyToken + requireRole(ADMIN, SALES_STAFF)` nên không n
 
 ---
 
-## 7. Schema Joi — `src/routes/trackSchemas.js` (mới)
+## 7. Schema Joi — `src/app/tracking/validator.js` (mới)
 
 ```js
 import Joi from 'joi';
@@ -336,7 +336,7 @@ export const hotLeadsQuerySchema = Joi.object({
 
 ---
 
-## 8. Cron — `src/jobs/leadScoringJob.js` (mới)
+## 8. Cron — `src/app/leads/scoring.job.js` (mới)
 
 Copy khung của `depositExpiryJob.js`:
 

@@ -4,8 +4,8 @@
  * Uses the same Joi options as validateMiddleware.
  */
 
-import { updateLoanSettingsSchema } from '../src/routes/loanSettingsSchemas.js';
-import { getDefaultLoanSettings } from '../src/config/loanSettings.js';
+import { updateLoanSettingsSchema } from '../src/app/loan_settings/validator.js';
+import { getDefaultLoanSettings } from '../src/app/loan_settings/config.js';
 
 const OPTIONS = { abortEarly: false, allowUnknown: false, stripUnknown: true, convert: true };
 const check = (body) => updateLoanSettingsSchema.validate(body, OPTIONS);

@@ -100,10 +100,10 @@ Backend:
 | File | Thay đổi |
 |---|---|
 | `src/constants/appConstants.js` | Bỏ `inspection:submit` khỏi `SALES_STAFF`; bổ sung khối tài liệu phân vai trên `ROLE_PERMISSIONS` |
-| `src/interface/inspection/inspectionRouter.js` | `approve-sale` → `SALES_STAFF/ADMIN + car:status_change`; ghi chú ranh giới đọc biên bản |
-| `src/routes/inventoryRoutes.js` | Thêm `requireRole(ADMIN, SALES_STAFF)` + `car:update` |
-| `src/services/userService.js` | `countOtherActiveAdmins`, `assertAnotherAdminRemains`, `requireAdminRevocationReason`; áp cho `updateUserRoles`, `updateUser`, `deactivateUser`, `lockUser` |
-| `src/routes/userRoutes.js`, `src/controllers/userController.js` | Nhận `reason` khi đổi role |
+| `src/app/inspection/interface/inspectionRouter.js` | `approve-sale` → `SALES_STAFF/ADMIN + car:status_change`; ghi chú ranh giới đọc biên bản |
+| `src/app/inventory/router.js` | Thêm `requireRole(ADMIN, SALES_STAFF)` + `car:update` |
+| `src/app/users/service.js` | `countOtherActiveAdmins`, `assertAnotherAdminRemains`, `requireAdminRevocationReason`; áp cho `updateUserRoles`, `updateUser`, `deactivateUser`, `lockUser` |
+| `src/app/users/router.js`, `src/app/users/controller.js` | Nhận `reason` khi đổi role |
 | `src/constants/systemMessages.js` | `LAST_ADMIN` phủ cả trường hợp gỡ role |
 
 Frontend:

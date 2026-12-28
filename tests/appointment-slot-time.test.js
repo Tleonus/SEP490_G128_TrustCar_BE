@@ -18,7 +18,7 @@ import {
   vnDateKey,
   startOfVnDay,
   formatVnIso,
-} from '../src/services/appointmentSlotRules.js';
+} from '../src/app/appointments/appointmentSlotRules.js';
 
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;

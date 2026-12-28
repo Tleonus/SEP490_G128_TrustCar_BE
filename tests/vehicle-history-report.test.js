@@ -5,7 +5,7 @@
  * and asserts the allow-listed shape and the merge rules.
  */
 
-import { buildVehicleHistoryReport } from '../src/services/vehicleHistoryReport.js';
+import { buildVehicleHistoryReport } from '../src/app/vehicle_history/vehicleHistoryReport.js';
 
 const CAR_ID = '65f000000000000000000001';
 const baseCar = (overrides = {}) => ({

@@ -5,13 +5,13 @@
  */
 
 import mongoose from 'mongoose';
-import InspectionRecord, { withLifecycleDefaults } from '../src/models/InspectionRecord.js';
+import InspectionRecord, { withLifecycleDefaults } from '../src/app/inspection/model.js';
 import {
   CHECKLIST_VERSION,
   OVERVIEW_POSITIONS,
   getChecklist,
   findGroup,
-} from '../src/config/inspectionChecklist.js';
+} from '../src/app/inspection/checklist.js';
 
 const KAN14_CRITERIA = [
   'noMajorAccident',
@@ -130,11 +130,11 @@ describe('InspectionRecord schema', () => {
 import { v2 as cloudinary } from 'cloudinary';
 import {
   evaluateCPO, generateCpoCertificate, computeGroupResults, deriveCriteria,
-} from '../src/services/inspectionVerdict.js';
-import { collectSubmitViolations, listRecordImages } from '../src/services/inspectionSubmitRules.js';
+} from '../src/app/inspection/inspectionVerdict.js';
+import { collectSubmitViolations, listRecordImages } from '../src/app/inspection/inspectionSubmitRules.js';
 import {
   buildUploadSignature, inspectionFolder, isImageInFolder, isInspectionImageUrl, quickInspectionFolder,
-} from '../src/services/inspectionMediaService.js';
+} from '../src/app/inspection/inspectionMediaService.js';
 
 const CLOUD = 'trustcar-test';
 process.env.CLOUDINARY_CLOUD_NAME = CLOUD;

@@ -1,5 +1,5 @@
 import { describe, expect, jest, test } from '@jest/globals';
-import { createPreparePolicySeed } from '../src/usecase/customer-cpo/preparePolicySeed.js';
+import { createPreparePolicySeed } from '../src/app/customer_cpo/usecase/preparePolicySeed.js';
 
 const bundle = {
   version: 'sample-v1',

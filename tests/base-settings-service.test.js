@@ -6,9 +6,9 @@
  */
 
 import { jest } from '@jest/globals';
-import SystemSetting from '../src/models/system-setting.model.js';
-import { getDefaultBaseSettings } from '../src/config/baseSettings.js';
-import { updateBaseSettings } from '../src/services/baseSettingsService.js';
+import SystemSetting from '../src/app/base_settings/model.js';
+import { getDefaultBaseSettings } from '../src/app/base_settings/config.js';
+import { updateBaseSettings } from '../src/app/base_settings/service.js';
 
 const lean = (value) => ({ lean: async () => value });
 

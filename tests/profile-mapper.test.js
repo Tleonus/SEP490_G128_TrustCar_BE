@@ -6,7 +6,7 @@
  * @ears .sdd/features/user-profile-settings/SPEC.md#REQ-003
  */
 
-import { toProfileDto, toSettingsDto } from '../src/services/profileMapper.js';
+import { toProfileDto, toSettingsDto } from '../src/app/profile/profileMapper.js';
 
 const FORBIDDEN = [
   'password', 'tokenVersion', 'firebaseUid', 'avatar', 'notes', 'source', 'createdBy', 'updatedBy',

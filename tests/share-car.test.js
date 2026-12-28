@@ -12,12 +12,12 @@ import { jest } from '@jest/globals';
 
 const findOne = jest.fn();
 
-jest.unstable_mockModule('../src/models/Car.js', () => ({
+jest.unstable_mockModule('../src/app/cars/model.js', () => ({
   default: { findOne: (...args) => findOne(...args) },
 }));
 
-const { getSharePreview, sharePageUrl } = await import('../src/services/shareCarService.js');
-const { renderPreview, renderSharePage } = await import('../src/controllers/shareCarController.js');
+const { getSharePreview, sharePageUrl } = await import('../src/app/share_car/service.js');
+const { renderPreview, renderSharePage } = await import('../src/app/share_car/controller.js');
 
 const chain = (car) => ({ lean: async () => car });
 

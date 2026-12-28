@@ -1,9 +1,9 @@
 import { describe, expect, jest, test } from '@jest/globals';
-import { PreliminaryAssessmentResult } from '../src/domain/customer-cpo/assessmentScore.js';
-import { ValuationPriceKind } from '../src/domain/customer-cpo/valuationPricing.js';
-import { QuestionType } from '../src/domain/inspection/formDefinition.js';
-import { createCheckValuationEligibility } from '../src/usecase/customer-cpo/checkValuationEligibility.js';
-import { createEstimateSalePrice } from '../src/usecase/customer-cpo/estimateSalePrice.js';
+import { PreliminaryAssessmentResult } from '../src/app/customer_cpo/domain/assessmentScore.js';
+import { ValuationPriceKind } from '../src/app/customer_cpo/domain/valuationPricing.js';
+import { QuestionType } from '../src/app/inspection/domain/formDefinition.js';
+import { createCheckValuationEligibility } from '../src/app/customer_cpo/usecase/checkValuationEligibility.js';
+import { createEstimateSalePrice } from '../src/app/customer_cpo/usecase/estimateSalePrice.js';
 
 const { SHOWROOM_LISTING, COMPLETED_SALE, MARKET_ASKING, NEW_CAR_REFERENCE } = ValuationPriceKind;
 const actor = { id: 'user-1', customerId: 'customer-1' };

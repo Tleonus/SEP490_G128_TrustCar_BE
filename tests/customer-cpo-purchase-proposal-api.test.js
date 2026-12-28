@@ -2,10 +2,13 @@ import express from 'express';
 import request from 'supertest';
 import { describe, expect, jest, test } from '@jest/globals';
 import { Permissions, ROLE_PERMISSIONS, Roles } from '../src/constants/appConstants.js';
-import { PreliminaryAssessmentResult } from '../src/domain/customer-cpo/assessmentScore.js';
-import { createPurchaseProposalRouter } from '../src/interface/customer-cpo/purchaseProposalRouter.js';
-import { createCustomerPurchaseApplication } from '../src/routes/customerPurchaseRoutes.js';
-import apiRouter from '../src/routes/index.js';
+import { PreliminaryAssessmentResult } from '../src/app/customer_cpo/domain/assessmentScore.js';
+import { createPurchaseProposalRouter } from '../src/app/customer_cpo/interface/purchaseProposalRouter.js';
+import { createCustomerPurchaseApplication } from '../src/app/customer_cpo/purchase.router.js';
+
+// Mount the real API router without loading the unrelated Google sign-in SDK in Jest.
+jest.unstable_mockModule('firebase-admin/auth', () => ({ getAuth: jest.fn() }));
+const { default: apiRouter } = await import('../src/routes/index.js');
 
 const path = '/api/v1/staff/customer-cpo/purchase-proposals';
 const input = {
