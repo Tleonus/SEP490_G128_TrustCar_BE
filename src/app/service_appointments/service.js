@@ -23,7 +23,7 @@ import Customer from '../../models/Customer.js';
 import {
   ActivityEventType, AppointmentStatus, AppointmentType,
 } from '../../constants/appConstants.js';
-import { OPEN_STATUSES, SHOWROOM_LOCATION, VISIT_DURATION_MIN, SLOT_QUERY_MAX_DAYS } from '../../constants/appointmentRules.js';
+import { appointmentLocation, OPEN_STATUSES, SHOWROOM_LOCATION, VISIT_DURATION_MIN, SLOT_QUERY_MAX_DAYS } from '../../constants/appointmentRules.js';
 import { AppError, parsePagination, buildPaginationMeta } from '../../utils/apiResponse.js';
 import { withTransaction } from '../../utils/withTransaction.js';
 import { assertBookableTime, slotStartsForDate, windowReason, parseDateKey, formatVnIso } from '../../helpers/appointments/appointmentSlotRules.js';
@@ -97,7 +97,7 @@ export const toCustomerServiceAppointment = (row) => ({
   status: row.status,
   scheduledAt: formatVnIso(new Date(row.scheduledAt)),
   durationMinutes: row.durationMinutes ?? null,
-  location: row.location ?? null,
+  location: appointmentLocation(row.location),
   service: {
     id: row.service ? String(row.service) : null,
     code: row.serviceSnapshot?.code ?? null,

@@ -45,7 +45,7 @@ describe('happy path', () => {
     expect(row).toMatchObject({
       type: 'SERVICE', status: 'PENDING', car: null, durationMinutes: 90,
       serviceVehiclePlate: '51K-123.45', notes: 'Xe dính nhựa đường',
-      location: 'Showroom TrustCar, Quận 1, TP. Hồ Chí Minh',
+      location: 'Showroom TrustCar, Số 18 Hoàng Quán Chi, Cầu Giấy, Hà Nội',
     });
     expect(row.serviceSnapshot).toMatchObject({
       code: 'POLISH', serviceName: 'Đánh bóng sơn', referencePrice: 800_000, estimatedMinutes: 180,

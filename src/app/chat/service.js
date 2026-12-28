@@ -15,6 +15,7 @@ import Car from '../cars/model.js';
 import ChatConversation from './model.js';
 import ChatMessage from '../../models/chat-message.model.js';
 import { ConversationStatus, SenderType } from '../../constants/extendedEnums.js';
+import { SHOWROOM_LOCATION } from '../../constants/appointmentRules.js';
 import { BodyType, FuelType, Transmission } from '../../constants/appConstants.js';
 import { toPublicCar } from '../public_cars/service.js';
 import { getBaseSettings } from '../base_settings/service.js';
@@ -738,7 +739,7 @@ export const buildDeterministicReply = ({
   leadCode,
 }) => {
   const contact = showroom?.contact || {};
-  const showroomDisplay = contact.showroomDisplay || 'Showroom TrustCar, Quận 1, TP. Hồ Chí Minh';
+  const showroomDisplay = contact.showroomDisplay || SHOWROOM_LOCATION;
   const showroomHours = contact.showroomHours || '08:00 - 20:00 (Thứ 2 - Thứ 7)';
   const phoneDisplay = contact.phoneDisplay || '0856 098 686';
   const testDrive = showroom?.testDrive || { openTime: '09:00', closeTime: '17:00' };

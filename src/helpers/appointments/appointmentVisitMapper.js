@@ -10,7 +10,7 @@
 import {
   bookedAtOf, cancellationOf, deriveVisitStatus, isLateCancellation, visitCodeOf,
 } from './appointmentVisitRules.js';
-import { CancellationType } from '../../constants/appointmentRules.js';
+import { appointmentLocation, CancellationType } from '../../constants/appointmentRules.js';
 
 const idOf = (value) => (value == null ? null : String(value));
 const iso = (value) => (value ? new Date(value).toISOString() : null);
@@ -55,7 +55,7 @@ const commonFields = (visit) => {
     status: deriveVisitStatus(visit.rows),
     scheduledAt: iso(visit.scheduledAt),
     durationMinutes: first.durationMinutes ?? null,
-    location: first.location ?? null,
+    location: appointmentLocation(first.location),
     notes: first.notes ?? null,
     cancellationType: cancellation?.type ?? null,
     cancellationReason: cancellation?.reason ?? null,
