@@ -19,18 +19,22 @@ const conclusions = results;
 const invalid = () => sellRequestError('VALIDATION_ERROR');
 
 /**
- * Items of the showroom's current form, then those the first appraisal left for a closer look.
+ * Items of the showroom's current form, then those the first appraisal failed or left for a
+ * closer look, so they are checked again on the car itself.
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-050
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-143
  */
 export function buildInspectionItems(template, record) {
   const firstResults = new Map((latestQuote(record)?.checklist ?? []).map(item => [item.id, item]));
   const items = template.groups.map(({ key, label }) => ({ id: key, label }));
   const known = new Set(items.map(({ id }) => id));
   for (const { id, label, result } of firstResults.values()) {
-    if (result === ChecklistResult.NEEDS_VISIT && !known.has(id)) items.push({ id, label });
+    if (result !== ChecklistResult.PASS && !known.has(id)) items.push({ id, label });
   }
   return items.slice(0, MAX_INSPECTION_ITEMS)
-    .map(item => ({ ...item, firstResult: firstResults.get(item.id)?.result ?? null }));
+    .map(item => ({
+      ...item, firstResult: firstResults.get(item.id)?.result ?? null, firstNote: firstResults.get(item.id)?.note ?? null,
+    }));
 }
 
 function normalizeItems(items, input, complete) {

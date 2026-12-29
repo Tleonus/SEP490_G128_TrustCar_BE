@@ -98,7 +98,10 @@ export function sellRequestApi({ valuation = estimate, notify } = {}) {
 }
 
 export const review = version => ({
-  version, checklist: [{ id: 'ENGINE', label: 'Động cơ', result: 'PASS' }], range, note: 'Xe tốt',
+  version, range, checklist: [
+    { id: 'ENGINE', label: 'Động cơ', result: 'PASS' },
+    ...requiredPhotos.map(({ fieldId }) => ({ id: fieldId, label: fieldId, result: 'PASS' })),
+  ], note: 'Xe tốt',
 });
 
 /** Moves a new request to a quoted state through the public APIs. */

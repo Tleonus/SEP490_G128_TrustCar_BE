@@ -73,7 +73,7 @@ describe('claiming', () => {
     expect(results.find(item => item.status === 'rejected').reason).toMatchObject(conflict);
     const winner = results.find(item => item.status === 'fulfilled').value;
     expect(winner).toMatchObject({
-      status: 'IN_REVIEW', draft: { checklist: [{ id: 'ENGINE', label: 'Động cơ', result: null }], range: { minVnd: 400000001 } },
+      status: 'IN_REVIEW', draft: { checklist: [{ id: 'front', label: 'Ảnh đầu xe', result: null, note: null }], range: { minVnd: 400000001 } },
       history: [expect.anything(), expect.objectContaining({ action: 'CLAIM', actorName: winner.assignee.name, actorRole: 'INSPECTOR_STAFF' })],
     });
     await expect(actions.claim(manager, record.id, { version: 2 })).rejects.toMatchObject(conflict);
@@ -105,7 +105,9 @@ describe('reviewing and quoting', () => {
   });
 
   test.each([
-    ['an empty checklist', { checklist: [] }], ['a missing result', { checklist: [{ id: 'ENGINE', label: 'Động cơ' }] }],
+    ['an empty checklist', { checklist: [] }], ['a missing result', { checklist: [{ id: 'front', label: 'Ảnh đầu xe' }] }],
+    ['a photo left out', { checklist: [{ id: 'ENGINE', label: 'Động cơ', result: 'PASS' }] }],
+    ['a failed item without a note', { checklist: [{ id: 'front', label: 'Ảnh đầu xe', result: 'FAIL' }] }],
     ['a missing price', { range: { minVnd: 1 } }], ['reversed prices', { range: { minVnd: 2, maxVnd: 1 } }],
   ])('does not send with %s', async (_name, change) => {
     const record = await inReview();

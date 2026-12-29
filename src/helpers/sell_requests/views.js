@@ -7,7 +7,7 @@
 import { latestQuote, QUOTE_NOTICE } from './domain/quote.js';
 import { latestOffer, OFFER_NOTICE } from './domain/offer.js';
 import { SellRequestAction } from './domain/status.js';
-import { answersOf, assessmentGroups, photosOf } from './assessmentView.js';
+import { answersOf, assessmentGroups, photoReviewOf, photosOf } from './assessmentView.js';
 import { customerHandover, handoverHandlerOf, staffHandover } from './handoverViews.js';
 import { contractHandlerOf, customerContract, historyFor, staffContract } from './contractViews.js';
 
@@ -28,7 +28,7 @@ const vehicleOf = record => {
   return Object.fromEntries(vehicleFields.map(field => [field, answers[field] ?? null]));
 };
 const visitOf = ({ visit }) => (visit ? { scheduledAt: visit.scheduledAt } : null);
-const checklistOf = items => items.map(({ id, label, result }) => ({ id, label, result }));
+const checklistOf = items => items.map(({ id, label, result, note = null }) => ({ id, label, result, note }));
 const rangeOf = range => ({ minVnd: range?.minVnd ?? null, maxVnd: range?.maxVnd ?? null });
 
 function summary(record) {
@@ -70,6 +70,7 @@ function inspectionOf({ inspection }) {
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-007
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-016
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-020
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-142
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-068
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-096
  */
@@ -112,6 +113,7 @@ const suggestionOf = ({ valuationSnapshot: saved }) => saved && {
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-086
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-108
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-132
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-140
  */
 export function staffDetail(record, customerName = null, { withContract = false, withHandover = false } = {}) {
   const snapshot = record.assessmentSnapshot;
@@ -125,6 +127,7 @@ export function staffDetail(record, customerName = null, { withContract = false,
       answers: answersOf(snapshot),
       ...assessmentGroups(snapshot),
       ...photosOf(snapshot),
+      photoReview: photoReviewOf(snapshot),
     },
     suggestion: suggestionOf(record),
     draft: record.draft,

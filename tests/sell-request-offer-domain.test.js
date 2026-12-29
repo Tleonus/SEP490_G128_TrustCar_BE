@@ -17,10 +17,13 @@ describe('second appraisal', () => {
     const record = { quotes: [{ ...quote, checklist: [
       { id: 'ENGINE', label: 'Tên cũ', result: 'NEEDS_VISIT' }, { id: 'staff-1', label: 'Lốp', result: 'NEEDS_VISIT' },
       { id: 'staff-2', label: 'Kính', result: 'PASS' },
+      { id: 'photo_front', label: 'Đầu xe', result: 'FAIL', note: 'Lệch màu' },
     ] }] };
     expect(buildInspectionItems(template, record)).toEqual([
-      { id: 'ENGINE', label: 'Động cơ', firstResult: 'NEEDS_VISIT' }, { id: 'BRAKE', label: 'Phanh', firstResult: null },
-      { id: 'staff-1', label: 'Lốp', firstResult: 'NEEDS_VISIT' },
+      { id: 'ENGINE', label: 'Động cơ', firstResult: 'NEEDS_VISIT', firstNote: null },
+      { id: 'BRAKE', label: 'Phanh', firstResult: null, firstNote: null },
+      { id: 'staff-1', label: 'Lốp', firstResult: 'NEEDS_VISIT', firstNote: null },
+      { id: 'photo_front', label: 'Đầu xe', firstResult: 'FAIL', firstNote: 'Lệch màu' },
     ]);
   });
 

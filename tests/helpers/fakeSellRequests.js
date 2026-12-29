@@ -87,7 +87,9 @@ export const sellRequestRecord = (overrides = {}) => ({
   ...overrides,
 });
 
-export const reviewedChecklist = [{ id: 'ENGINE', label: 'Động cơ', result: 'PASS' }];
+export const reviewedChecklist = [
+  { id: 'front', label: 'Ảnh đầu xe', result: 'PASS', note: null }, { id: 'ENGINE', label: 'Động cơ', result: 'PASS', note: null },
+];
 
 /** A quoted request ready for the customer to answer. */
 export const quotedRecord = (overrides = {}) => sellRequestRecord({

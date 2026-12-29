@@ -92,23 +92,23 @@ describe('checklist', () => {
 
   test('starts from the assessment criteria without results', () => {
     expect(buildChecklist({ criteria: [{ id: 'ENGINE', label: 'Động cơ', onsite: false }] }))
-      .toEqual([{ id: 'ENGINE', label: 'Động cơ', result: null }]);
+      .toEqual([{ id: 'ENGINE', label: 'Động cơ', result: null, note: null }]);
   });
 
   test('falls back to condition questions, or to an empty list', () => {
     const fields = [{ id: 'make', label: 'Hãng', type: 'TEXT' }, { id: 'body', label: 'Thân vỏ', type: 'SINGLE_CHOICE' }];
-    expect(buildChecklist({ criteria: [], fields })).toEqual([{ id: 'body', label: 'Thân vỏ', result: null }]);
+    expect(buildChecklist({ criteria: [], fields })).toEqual([{ id: 'body', label: 'Thân vỏ', result: null, note: null }]);
     expect(buildChecklist()).toEqual([]);
   });
 
   test('a draft accepts unanswered items and drops unknown properties', () => {
     expect(normalizeChecklist([{ ...item, label: ' Động cơ ', result: null, secret: 1 }]))
-      .toEqual([{ id: 'ENGINE', label: 'Động cơ', result: null }]);
+      .toEqual([{ id: 'ENGINE', label: 'Động cơ', result: null, note: null }]);
     expect(normalizeChecklist([])).toEqual([]);
   });
 
   test.each(['PASS', 'FAIL', 'NEEDS_VISIT'])('accepts the result %s', result => {
-    expect(normalizeChecklist([{ ...item, result }], { complete: true })[0].result).toBe(result);
+    expect(normalizeChecklist([{ ...item, result, note: 'Lý do' }], { complete: true })[0].result).toBe(result);
   });
 
   test.each([
@@ -118,6 +118,28 @@ describe('checklist', () => {
     ['too many items', Array.from({ length: 51 }, (_, index) => ({ ...item, id: `i${index}` }))],
   ])('rejects %s', (_name, items) => {
     expect(() => normalizeChecklist(items)).toThrow(invalid);
+  });
+
+  test('photos the customer sent replace the showroom criteria', () => {
+    const photoItems = [{ id: 'photo_front', label: 'Đầu xe', photoIds: ['p1'] }];
+    expect(buildChecklist({ criteria: [{ id: 'ENGINE', label: 'Động cơ' }] }, photoItems))
+      .toEqual([{ id: 'photo_front', label: 'Đầu xe', result: null, note: null }]);
+  });
+
+  test('a finished checklist covers every photo item, under its own name', () => {
+    const photoItems = [{ id: 'photo_front', label: 'Đầu xe' }];
+    const front = { id: 'photo_front', label: 'Tên khác', result: 'PASS' };
+    expect(() => normalizeChecklist([item], { complete: true, photoItems })).toThrow(invalid);
+    expect(normalizeChecklist([item], { photoItems })).toHaveLength(1);
+    expect(normalizeChecklist([item, front], { complete: true, photoItems })[1].label).toBe('Đầu xe');
+  });
+
+  test('a failed item needs a note only when the result is sent', () => {
+    const failed = { ...item, result: 'FAIL', note: '  ' };
+    expect(normalizeChecklist([failed])[0].note).toBeNull();
+    expect(() => normalizeChecklist([failed], { complete: true })).toThrow(invalid);
+    expect(normalizeChecklist([{ ...failed, note: ' Lệch màu ' }], { complete: true })[0].note).toBe('Lệch màu');
+    expect(() => normalizeChecklist([{ ...item, note: 'x'.repeat(1001) }])).toThrow(invalid);
   });
 
   test('a finished checklist needs at least one item and every result', () => {

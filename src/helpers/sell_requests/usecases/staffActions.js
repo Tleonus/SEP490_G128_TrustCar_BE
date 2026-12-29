@@ -10,6 +10,7 @@ import { buildChecklist, normalizeChecklist } from '../domain/checklist.js';
 import { nextQuoteVersion, normalizeNote, normalizeRange } from '../domain/quote.js';
 import { DELIVERY_STATUSES } from '../domain/handover.js';
 import { visitDayRange } from '../domain/visitTime.js';
+import { photoItemsOf } from '../assessmentView.js';
 import { deliverySummary } from '../handoverViews.js';
 import { staffSummary } from '../views.js';
 import { createContractActions } from './contractActions.js';
@@ -67,13 +68,14 @@ export function createStaffSellRequestActions({
     /**
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-009
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-010
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-139
      */
     async claim(actor, id, { version }) {
       if (!canHandle(actor.roles)) throw sellRequestError('FORBIDDEN');
       const { record, status } = await open(actor, id, CLAIM, version);
       const suggested = record.valuationSnapshot?.range;
       const range = normalizeRange(suggested?.minVnd > 0 ? suggested : null);
-      const draft = { checklist: buildChecklist(record.assessmentSnapshot), note: null, range };
+      const draft = { checklist: buildChecklist(record.assessmentSnapshot, photoItemsOf(record.assessmentSnapshot)), note: null, range };
       return present(await apply(actor, record, CLAIM, {
         set: { status, assignee: person(actor), draft }, at: timestamp(),
       }));
@@ -82,7 +84,8 @@ export function createStaffSellRequestActions({
     /** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-011 */
     async saveReview(actor, id, { version, checklist, note, range }) {
       const { record } = await open(actor, id, SAVE_REVIEW, version);
-      const draft = { checklist: normalizeChecklist(checklist), note: normalizeNote(note), range: normalizeRange(range) };
+      const photoItems = photoItemsOf(record.assessmentSnapshot);
+      const draft = { checklist: normalizeChecklist(checklist, { photoItems }), note: normalizeNote(note), range: normalizeRange(range) };
       return present(await apply(actor, record, SAVE_REVIEW, { set: { draft }, at: timestamp() }));
     },
 
@@ -90,13 +93,14 @@ export function createStaffSellRequestActions({
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-013
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-014
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-015
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-141
      */
     async quote(actor, id, { version, checklist, note, range }) {
       const { record, status } = await open(actor, id, QUOTE, version);
       const at = timestamp();
       const quote = {
         version: nextQuoteVersion(record),
-        checklist: normalizeChecklist(checklist, { complete: true }),
+        checklist: normalizeChecklist(checklist, { complete: true, photoItems: photoItemsOf(record.assessmentSnapshot) }),
         range: normalizeRange(range, { complete: true }),
         note: normalizeNote(note), quotedBy: person(actor), quotedAt: at,
       };

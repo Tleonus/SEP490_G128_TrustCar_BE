@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { PHOTO_CATALOG } from '../src/helpers/customer_cpo/domain/photoCatalog.js';
 import { withFormCatalog } from '../src/helpers/customer_cpo/domain/formCatalog.js';
+import { photoGuideOf } from '../src/helpers/sell_requests/domain/photoGuide.js';
 import { createStaffSellRequestActions } from '../src/helpers/sell_requests/usecases/staffActions.js';
 import { staffDetail } from '../src/helpers/sell_requests/views.js';
 import { createSellRequestRepository } from '../src/repositories/sell_requests/sellRequestRepository.js';
@@ -97,5 +99,41 @@ describe('Inspection form for the second appraisal', () => {
   });
   test('stays the usual one for every other type', async () => {
     expect(await arrive('HYBRID', { GASOLINE: form('ENGINE'), ELECTRIC: form('BATTERY') })).toEqual(['ENGINE']);
+  });
+});
+
+describe('Photos the first appraisal judges', () => {
+  const extra = [asset('p3', 'photo_front'), asset('p4', 'photo_driver_floor'), asset('p5', 'photo_door_frame')];
+  const review = change => staffDetail(stored({ evidence: [...snapshot().evidence, ...extra], ...change })).assessment.photoReview;
+
+  test('groups photos in the order of the form and names other parts as the customer did', () => {
+    expect(review().map(({ id, label, photoIds }) => [id, label, photoIds])).toEqual([
+      ['photo_front', 'Đầu xe', ['p1', 'p3']], ['photo_driver_floor', 'Sàn và chân ghế lái', ['p4']],
+      ['photo_door_frame', 'Khung cửa bên lái', ['p5']], ['photo_other_2', 'Mâm trước phải', ['p2']],
+    ]);
+    expect(review().every(({ lookFor }) => lookFor.length > 0)).toBe(true);
+  });
+
+  test('puts beside a photo only what the customer said about that part', () => {
+    const submission = { ...snapshot().submission, answers: {
+      note_condition_1: 'Chưa va chạm', note_condition_1_body: 'Sơn lại cản', note_condition_2: 'Từng ngập nhẹ',
+    } };
+    const [front, floor, door, other] = review({ submission, fields: fields.filter(({ retired }) => !retired) });
+    expect(front.reported).toEqual([{ label: 'Thân vỏ', result: null, note: 'Sơn lại cản' }]);
+    expect(floor.reported.map(({ note }) => note)).toEqual(['Từng ngập nhẹ']);
+    expect(door.reported.map(({ note }) => note)).toEqual(['Chưa va chạm', 'Sơn lại cản']);
+    expect(other.reported).toEqual([]);
+  });
+
+  test('still finds the comments of a form sent while ratings were asked', () => {
+    const [front, floor] = review();
+    expect(front.reported).toEqual([{ label: labels[0], result: 'Tốt', note: null }]);
+    expect(floor.reported).toEqual([{ label: labels[1], result: 'Có vấn đề', note: 'Từng ngập nhẹ' }]);
+  });
+
+  test('is empty without photos, and every catalog photo has its own pointers', () => {
+    expect(review({ evidence: [] })).toEqual([]);
+    const other = photoGuideOf('photo_other_1');
+    for (const { id } of PHOTO_CATALOG) expect(photoGuideOf(id)).not.toBe(other);
   });
 });
