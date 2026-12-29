@@ -108,6 +108,20 @@ export function createSellRequestRepository({ requests, makeCode = randomCode })
 
     listByOwner: (ownerId, paging) => findPage({ ownerId }, paging),
 
+    async listLatestByOwner(ownerId, limit) {
+      const rows = await requests.find({ ownerId }, { sort: { updatedAt: -1, _id: -1 }, limit, maxTimeMS: readBudgetMs }).toArray();
+      return rows.map(toRequest);
+    },
+
+    /**
+     * Reading is not a change of the request, so its version stays the same.
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-178
+     */
+    async markNotificationsRead(ownerId, until) {
+      if (!isId(ownerId)) throw new TypeError('Invalid sell request scope.');
+      await requests.updateMany({ ownerId }, { $max: { notificationsReadAt: until } });
+    },
+
     /**
      * With `visitDay`, one day of visits in the order of the appointments.
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-045

@@ -3,7 +3,7 @@ import {
   CONTRACT_STATUSES, nextStatus, OPEN_SELL_REQUEST_STATUSES, SellRequestAction as A, SellRequestStatus as S,
 } from '../src/helpers/sell_requests/domain/status.js';
 import { buildChecklist, normalizeChecklist } from '../src/helpers/sell_requests/domain/checklist.js';
-import { nextQuoteVersion, normalizeNote, normalizeRange } from '../src/helpers/sell_requests/domain/quote.js';
+import { nextQuoteVersion, normalizeNote, normalizePrice } from '../src/helpers/sell_requests/domain/quote.js';
 import { requireBeforeVisit, requireVisitDay, requireVisitPassed, resolveVisitTime, visitDayRange } from '../src/helpers/sell_requests/domain/visitTime.js';
 import { getDefaultBaseSettings } from '../src/config/baseSettings.js';
 
@@ -11,10 +11,13 @@ const invalid = expect.objectContaining({ code: 'VALIDATION_ERROR', statusCode: 
 const conflict = expect.objectContaining({ code: 'SELL_REQUEST_STATE_CONFLICT', statusCode: 409 });
 
 describe('sell request transitions', () => {
+  const alreadyClaimed = expect.objectContaining({ code: 'SELL_REQUEST_ALREADY_CLAIMED', statusCode: 409 });
   const alreadySigned = expect.objectContaining({ code: 'CONTRACT_ALREADY_SIGNED', statusCode: 409 });
   const signed = [S.CONTRACT_SIGNED, S.AWAITING_HANDOVER, S.HANDOVER_REVIEW, S.CONSIGNMENT_ACTIVE];
   const afterConsigning = [S.CONTRACT_REVIEW, S.CONTRACT_APPROVED, ...signed];
   const allowed = {
+    [A.EDIT]: { [S.SUBMITTED]: S.SUBMITTED },
+    [A.REQUEST_REAPPRAISAL]: { [S.QUOTED]: S.IN_REVIEW },
     [A.CLAIM]: { [S.SUBMITTED]: S.IN_REVIEW },
     [A.SAVE_REVIEW]: { [S.IN_REVIEW]: S.IN_REVIEW },
     [A.QUOTE]: { [S.IN_REVIEW]: S.QUOTED, [S.QUOTED]: S.QUOTED },
@@ -64,9 +67,10 @@ describe('sell request transitions', () => {
       .toEqual(['PURCHASE_APPROVED', 'REJECTED', 'RETURNED', 'WITHDRAWN']);
   });
 
-  const refusal = (action, status) => (
-    [A.WITHDRAW, A.STOP_CONTRACT].includes(action) && signed.includes(status) ? alreadySigned : conflict
-  );
+  const refusal = (action, status) => {
+    if (action === A.EDIT && status !== S.WITHDRAWN) return alreadyClaimed;
+    return [A.WITHDRAW, A.STOP_CONTRACT].includes(action) && signed.includes(status) ? alreadySigned : conflict;
+  };
   const cases = Object.keys(allowed).flatMap(action => Object.values(S).map(status => [action, status]));
 
   test.each(cases)('%s from %s', (action, status) => {
@@ -88,31 +92,34 @@ describe('sell request transitions', () => {
 });
 
 describe('checklist', () => {
-  const item = { id: 'ENGINE', label: 'Động cơ', result: 'PASS' };
+  const item = { id: 'ENGINE', label: 'Động cơ', score: 8 };
 
   test('starts from the assessment criteria without results', () => {
     expect(buildChecklist({ criteria: [{ id: 'ENGINE', label: 'Động cơ', onsite: false }] }))
-      .toEqual([{ id: 'ENGINE', label: 'Động cơ', result: null, note: null }]);
+      .toEqual([{ id: 'ENGINE', label: 'Động cơ', score: null, result: null, note: null }]);
   });
 
   test('falls back to condition questions, or to an empty list', () => {
     const fields = [{ id: 'make', label: 'Hãng', type: 'TEXT' }, { id: 'body', label: 'Thân vỏ', type: 'SINGLE_CHOICE' }];
-    expect(buildChecklist({ criteria: [], fields })).toEqual([{ id: 'body', label: 'Thân vỏ', result: null, note: null }]);
+    expect(buildChecklist({ criteria: [], fields })).toEqual([{ id: 'body', label: 'Thân vỏ', score: null, result: null, note: null }]);
     expect(buildChecklist()).toEqual([]);
   });
 
   test('a draft accepts unanswered items and drops unknown properties', () => {
-    expect(normalizeChecklist([{ ...item, label: ' Động cơ ', result: null, secret: 1 }]))
-      .toEqual([{ id: 'ENGINE', label: 'Động cơ', result: null, note: null }]);
+    expect(normalizeChecklist([{ ...item, label: ' Động cơ ', score: null, secret: 1 }]))
+      .toEqual([{ id: 'ENGINE', label: 'Động cơ', score: null, result: null, note: null }]);
     expect(normalizeChecklist([])).toEqual([]);
   });
 
-  test.each(['PASS', 'FAIL', 'NEEDS_VISIT'])('accepts the result %s', result => {
-    expect(normalizeChecklist([{ ...item, result, note: 'Lý do' }], { complete: true })[0].result).toBe(result);
+  test.each([[{ score: 10 }, 'PASS'], [{ score: 5 }, 'PASS'], [{ score: 4 }, 'FAIL'], [{ score: null, result: 'NEEDS_VISIT' }, 'NEEDS_VISIT']])('%j becomes %s', (input, result) => {
+    expect(normalizeChecklist([{ ...item, ...input, note: 'Lý do' }], { complete: true })[0]).toMatchObject({ score: input.score, result });
   });
 
   test.each([
-    ['not a list', null], ['an unknown result', [{ ...item, result: 'MAYBE' }]],
+    ['not a list', null], ['an unknown result', [{ ...item, score: null, result: 'MAYBE' }]],
+    ['a result chosen by hand', [{ ...item, score: null, result: 'PASS' }]], ['a score and a visit', [{ ...item, result: 'NEEDS_VISIT' }]],
+    ['a score of 0', [{ ...item, score: 0 }]], ['a score of 11', [{ ...item, score: 11 }]], ['half a point', [{ ...item, score: 7.5 }]],
+    ['a score as text', [{ ...item, score: '7' }]],
     ['a repeated id', [item, item]], ['an empty label', [{ ...item, label: ' ' }]],
     ['a long label', [{ ...item, label: 'x'.repeat(201) }]], ['a bad id', [{ ...item, id: 'a b' }]],
     ['too many items', Array.from({ length: 51 }, (_, index) => ({ ...item, id: `i${index}` }))],
@@ -123,19 +130,19 @@ describe('checklist', () => {
   test('photos the customer sent replace the showroom criteria', () => {
     const photoItems = [{ id: 'photo_front', label: 'Đầu xe', photoIds: ['p1'] }];
     expect(buildChecklist({ criteria: [{ id: 'ENGINE', label: 'Động cơ' }] }, photoItems))
-      .toEqual([{ id: 'photo_front', label: 'Đầu xe', result: null, note: null }]);
+      .toEqual([{ id: 'photo_front', label: 'Đầu xe', score: null, result: null, note: null }]);
   });
 
   test('a finished checklist covers every photo item, under its own name', () => {
     const photoItems = [{ id: 'photo_front', label: 'Đầu xe' }];
-    const front = { id: 'photo_front', label: 'Tên khác', result: 'PASS' };
+    const front = { id: 'photo_front', label: 'Tên khác', score: 7 };
     expect(() => normalizeChecklist([item], { complete: true, photoItems })).toThrow(invalid);
     expect(normalizeChecklist([item], { photoItems })).toHaveLength(1);
     expect(normalizeChecklist([item, front], { complete: true, photoItems })[1].label).toBe('Đầu xe');
   });
 
   test('a failed item needs a note only when the result is sent', () => {
-    const failed = { ...item, result: 'FAIL', note: '  ' };
+    const failed = { ...item, score: 4, note: '  ' };
     expect(normalizeChecklist([failed])[0].note).toBeNull();
     expect(() => normalizeChecklist([failed], { complete: true })).toThrow(invalid);
     expect(normalizeChecklist([{ ...failed, note: ' Lệch màu ' }], { complete: true })[0].note).toBe('Lệch màu');
@@ -144,24 +151,19 @@ describe('checklist', () => {
 
   test('a finished checklist needs at least one item and every result', () => {
     expect(() => normalizeChecklist([], { complete: true })).toThrow(invalid);
-    expect(() => normalizeChecklist([item, { ...item, id: 'BODY', result: null }], { complete: true })).toThrow(invalid);
+    expect(() => normalizeChecklist([item, { ...item, id: 'BODY', score: null }], { complete: true })).toThrow(invalid);
   });
 });
 
-describe('price range and quotes', () => {
-  test('a draft may be partial, a quote may not', () => {
-    expect(normalizeRange(undefined)).toEqual({ minVnd: null, maxVnd: null });
-    expect(normalizeRange({ minVnd: 5 })).toEqual({ minVnd: 5, maxVnd: null });
-    const same = { minVnd: 10000000, maxVnd: 10000000 };
-    expect(normalizeRange(same, { complete: true })).toEqual(same);
+describe('price and quotes', () => {
+  test('a draft may miss the price, a quote may not', () => {
+    expect(normalizePrice(undefined)).toBeNull();
+    expect(normalizePrice(5)).toBe(5);
+    expect(normalizePrice(10000000, { complete: true })).toBe(10000000);
   });
 
-  test.each([
-    null, { minVnd: 5e8 }, { maxVnd: 5e8 }, { minVnd: 0, maxVnd: 5e8 }, { minVnd: 5e8 + 0.5, maxVnd: 6e8 },
-    { minVnd: '500000000', maxVnd: 6e8 }, { minVnd: 6e8, maxVnd: 5e8 }, { minVnd: -1, maxVnd: 5e8 },
-    { minVnd: 9999999, maxVnd: 5e8 }, { minVnd: 5e8, maxVnd: 100000000001 },
-  ])('a quote rejects %j', range => {
-    expect(() => normalizeRange(range, { complete: true })).toThrow(invalid);
+  test.each([null, undefined, 0, -1, 5e8 + 0.5, '500000000', 9999999, 100000000001])('a quote rejects %j', price => {
+    expect(() => normalizePrice(price, { complete: true })).toThrow(invalid);
   });
 
   test('versions increase by one and stop at 20', () => {

@@ -34,6 +34,13 @@ export function fakeSellRequestCollection() {
     records.set(record._id, record);
   }
 
+  function apply(record, update) {
+    Object.assign(record, structuredClone(update.$set ?? {}));
+    for (const [field, value] of Object.entries(update.$push ?? {})) (record[field] ??= []).push(structuredClone(value));
+    for (const [field, value] of Object.entries(update.$inc ?? {})) record[field] += value;
+    for (const [field, value] of Object.entries(update.$max ?? {})) if (!(record[field] >= value)) record[field] = value;
+  }
+
   return {
     rows: () => structuredClone(all()),
     indexes: async () => [],
@@ -46,6 +53,7 @@ export function fakeSellRequestCollection() {
           .sort((a, b) => (read(a, path) < read(b, path) ? -direction : direction)).slice(skip, skip + limit));
       },
     }),
+    updateMany: async (filter, update) => select(filter).forEach(record => apply(record, update)),
     findOneAndUpdate: async (filter, update, { upsert = false } = {}) => {
       const [record] = select(filter);
       if (!record) {
@@ -53,9 +61,7 @@ export function fakeSellRequestCollection() {
         insert(structuredClone({ ...filter, ...update.$setOnInsert }));
         return structuredClone(records.get(filter._id));
       }
-      Object.assign(record, structuredClone(update.$set ?? {}));
-      for (const [field, value] of Object.entries(update.$push ?? {})) (record[field] ??= []).push(structuredClone(value));
-      for (const [field, value] of Object.entries(update.$inc ?? {})) record[field] += value;
+      apply(record, update);
       return structuredClone(record);
     },
   };
@@ -87,15 +93,17 @@ export const sellRequestRecord = (overrides = {}) => ({
   ...overrides,
 });
 
+/** As staff send it; what is stored also has the result. */
 export const reviewedChecklist = [
-  { id: 'front', label: 'Ảnh đầu xe', result: 'PASS', note: null }, { id: 'ENGINE', label: 'Động cơ', result: 'PASS', note: null },
+  { id: 'front', label: 'Ảnh đầu xe', score: 8, note: null }, { id: 'ENGINE', label: 'Động cơ', score: 7, note: null },
 ];
 
 /** A quoted request ready for the customer to answer. */
 export const quotedRecord = (overrides = {}) => sellRequestRecord({
   status: 'QUOTED', assignee: { id: 'inspector-1', name: 'Kiểm định Một' },
   quotes: [{
-    version: 1, checklist: reviewedChecklist, range: { minVnd: 410000000, maxVnd: 440000000 }, note: 'Xe tốt',
+    version: 1, checklist: reviewedChecklist.map(item => ({ ...item, result: 'PASS' })), priceVnd: 430000000, note: 'Xe tốt',
+    averageScore: 7.5, scoredCount: 2, needsVisitCount: 0,
     quotedBy: { id: 'inspector-1', name: 'Kiểm định Một' }, quotedAt: '2026-12-27T05:00:00.000Z',
   }],
   ...overrides,
@@ -107,12 +115,13 @@ export const inspectionTemplate = {
 };
 export const finishedInspection = {
   mileage: 42000, priceVnd: 425000000, note: 'Xe đúng mô tả',
-  items: [{ id: 'ENGINE', result: 'PASS', note: null }, { id: 'BRAKE', result: 'FAIL', note: 'Mòn má phanh' }],
+  items: [{ id: 'ENGINE', score: 8, note: null }, { id: 'BRAKE', score: 4, note: 'Mòn má phanh' }],
 };
+const judgedItems = finishedInspection.items.map(item => ({ ...item, result: item.score >= 5 ? 'PASS' : 'FAIL' }));
 const inspectionState = {
-  templateRevision: 3, arrivedAt: visitScheduledAt, items: inspectionTemplate.groups.map(({ key, label }) => ({ id: key, label, firstResult: null })),
+  templateRevision: 3, arrivedAt: visitScheduledAt, items: inspectionTemplate.groups.map(({ key, label }) => ({ id: key, label, firstResult: null, firstScore: null, firstNote: null })),
   photos: [{ id: 'visit-photo-1', itemId: 'BRAKE', publicId: 'private/visit-photo-1', format: 'jpeg' }],
-  draft: { ...finishedInspection, conclusion: null },
+  draft: { ...finishedInspection, items: judgedItems, conclusion: null },
 };
 
 export const scheduledRecord = (overrides = {}) => quotedRecord({
@@ -125,7 +134,8 @@ export const offeredRecord = (overrides = {}) => inspectingRecord({
   status: 'OFFERED', decision: null, purchase: null,
   offers: [{
     ...finishedInspection, version: 1, photoIds: ['visit-photo-1'], offeredAt: '2026-12-29T04:00:00.000Z',
-    items: finishedInspection.items.map((item, index) => ({ ...item, label: inspectionTemplate.groups[index].label })),
+    averageScore: 6,
+    items: judgedItems.map((item, index) => ({ ...item, label: inspectionTemplate.groups[index].label })),
     offeredBy: { id: 'inspector-1', name: 'Kiểm định Một' },
   }],
   ...overrides,

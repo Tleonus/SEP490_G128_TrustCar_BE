@@ -175,7 +175,7 @@ describe('Customer CPO live valuation adapters', () => {
 
     await expect(drafts.listSubmittedByOwner({ ownerId: 'owner-a', before, limit: 13 })).resolves.toEqual([]);
     expect(assessments.find).toHaveBeenCalledWith({
-      ownerId: 'owner-a', status: 'SUBMITTED', submittedAt: { $type: 'string' },
+      ownerId: 'owner-a', status: 'SUBMITTED', submittedAt: { $type: 'string' }, revisionOf: null,
       $or: [
         { submittedAt: { $lt: before.submittedAt } },
         { submittedAt: before.submittedAt, _id: { $lt: before.id } },

@@ -8,7 +8,7 @@ import { sellRequestError } from './status.js';
 
 export const MAX_DAYS_AHEAD = 30;
 
-const dayMs = 86400000;
+export const dayMs = 86400000;
 const vietnamOffsetMs = 7 * 3600000;
 
 /** Shifted so that the UTC getters read Vietnam wall-clock values. */
@@ -40,13 +40,26 @@ export function visitDayRange(date) {
   return { from: new Date(start).toISOString(), to: new Date(start + dayMs).toISOString() };
 }
 
-function isOpenAt(ms, { weeklySchedule = [], holidays = [] } = {}) {
-  const clock = vietnamClock(ms);
-  const day = weeklySchedule.find(item => item.dayOfWeek === clock.getUTCDay());
-  if (!day?.isOpen || !day.openTime || !day.closeTime) return false;
-  if (holidays.some(value => holidayKey(value) === dateKey(ms))) return false;
-  const time = clock.toISOString().slice(11, 16);
-  return time >= day.openTime && time < day.closeTime;
+/** Opening hours of the Vietnam day around `ms`, or null on a closed day or a holiday. */
+function openDayAt(ms, { weeklySchedule = [], holidays = [] } = {}) {
+  const day = weeklySchedule.find(item => item.dayOfWeek === vietnamClock(ms).getUTCDay());
+  if (!day?.isOpen || !day.openTime || !day.closeTime) return null;
+  return holidays.some(value => holidayKey(value) === dateKey(ms)) ? null : day;
+}
+
+function isOpenAt(ms, businessHours) {
+  const day = openDayAt(ms, businessHours);
+  const time = vietnamClock(ms).toISOString().slice(11, 16);
+  return day !== null && time >= day.openTime && time < day.closeTime;
+}
+
+/**
+ * Closing time of that Vietnam day as a UTC ISO string, or null when the showroom is closed.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-169
+ */
+export function closingTime(ms, businessHours) {
+  const day = openDayAt(ms, businessHours);
+  return day && new Date(Date.parse(`${dateKey(ms)}T${day.closeTime}:00.000Z`) - vietnamOffsetMs).toISOString();
 }
 
 /**

@@ -20,14 +20,18 @@ import { SELL_REQUEST_COLLECTION } from '../../migrations/sellRequestIndexes.js'
 import { getBaseSettings } from '../base_settings/service.js';
 
 export function createCustomerSellRequestApplication({
-  sellRequests, drafts, valuations, templates, businessHours, inspectionMedia, handoverMedia, notify, now = Date.now,
+  sellRequests, drafts, valuations, templates, businessHours, assessmentMedia, inspectionMedia, handoverMedia, notify, now = Date.now,
 }) {
   return {
-    submit: createSubmitSellRequest({ drafts, valuations, templates, sellRequests, now }),
-    ...createCustomerSellRequestActions({ sellRequests, businessHours, inspectionMedia, handoverMedia, notify, now }),
+    submit: createSubmitSellRequest({ drafts, valuations, templates, sellRequests, businessHours, now }),
+    ...createCustomerSellRequestActions({
+      sellRequests, drafts, valuations, templates, assessmentMedia, businessHours, inspectionMedia, handoverMedia, notify, now,
+    }),
   };
 }
 
+/** Photos the customer sends with the assessment. */
+const assessmentMedia = createCloudinaryValuationMedia({ cloudinary, timeoutMs: 15000 });
 /** Photos of the second appraisal; both APIs read them, only staff write them. */
 export const inspectionMedia = createCloudinaryValuationMedia({
   cloudinary, timeoutMs: 15000, folder: 'trustcar/sell-request-inspections',
@@ -76,7 +80,7 @@ export async function getRuntimeApplication() {
     valuationAttempts: db.collection('customer_vehicle_valuation_attempts'),
   });
   return createCustomerSellRequestApplication({
-    sellRequests, drafts, valuations: attempts, templates: runtimeTemplates, inspectionMedia, handoverMedia, notify: notifier.notify,
+    sellRequests, drafts, valuations: attempts, templates: runtimeTemplates, assessmentMedia, inspectionMedia, handoverMedia, notify: notifier.notify,
     businessHours: async () => (await getBaseSettings()).businessHours,
   });
 }

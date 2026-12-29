@@ -52,16 +52,17 @@ function fixture({ record = structuredClone(assessment), valuation = null } = {}
 }
 
 describe('Customer CPO sell request submission', () => {
-  test('accepts a submitted assessment that did not pass, with neither valuation nor desired price', async () => {
+  test('accepts a submitted assessment that did not pass, without a valuation', async () => {
     const { submit, sellRequests, record } = fixture();
-    await expect(submit(actor, { ...command, desiredPriceVnd: undefined })).resolves.toEqual(defaultReceipt);
+    await expect(submit(actor, command)).resolves.toEqual(defaultReceipt);
     expect(sellRequests.createIfAbsent).toHaveBeenCalledWith(scope, {
-      input: { assessmentId: command.assessmentId, contactPhone: '0900000001', desiredPriceVnd: null },
+      input: { assessmentId: command.assessmentId, contactPhone: '0900000001', desiredPriceVnd: 500000000 },
       assessmentSnapshot: {
         templateKey: assessment.templateKey, revision: assessment.revision, submittedAt: assessment.submittedAt,
         submission: assessment.submission, evidence: requiredPhotos, ...form,
       },
       valuationSnapshot: null,
+      reviewDueAt: null, reappraisals: [],
       receivedBy: actor.id,
       receivedAt,
       updatedAt: receivedAt,
@@ -141,7 +142,7 @@ describe('Customer CPO sell request submission', () => {
 
   test.each([
     { contactPhone: '0910000002' },
-    { desiredPriceVnd: null },
+    { desiredPriceVnd: 510000000 },
     { assessmentId: 'assessment-2' },
   ])('returns a conflict if the same reference is used with different customer data', async changes => {
     const { submit, drafts, records, sellRequests } = fixture();
@@ -203,7 +204,7 @@ describe('Customer CPO sell request submission', () => {
 
   test.each([
     { assessmentId: null }, { requestRef: ' ' }, { contactPhone: 'contact@example.com' },
-    { desiredPriceVnd: 0 }, { desiredPriceVnd: '500000000' },
+    { desiredPriceVnd: 0 }, { desiredPriceVnd: null }, { desiredPriceVnd: 9999999 }, { desiredPriceVnd: '500000000' },
   ])('rejects invalid input without passing it to a port', async changes => {
     const { submit, drafts, sellRequests } = fixture();
     await expect(submit(actor, { ...command, ...changes })).rejects.toMatchObject({ code: 'VALIDATION_ERROR', statusCode: 422 });

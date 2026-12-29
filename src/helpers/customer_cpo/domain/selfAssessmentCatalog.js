@@ -9,11 +9,12 @@ import { QuestionType } from '../../inspections/domain/formDefinition.js';
 const { TEXT, SINGLE_CHOICE, IMAGE } = QuestionType;
 const NAME_LENGTH = 80;
 const NOTE_LENGTH = 500;
+const PHOTO_NOTE_LENGTH = 300;
 const OTHER_PHOTOS_PER_PART = 2;
 const SLOTS = Object.freeze([1, 2, 3, 4, 5]);
 
 export const FieldGroup = Object.freeze({
-  VEHICLE: 'VEHICLE', SELF: 'SELF', SELF_OTHER: 'SELF_OTHER', PHOTO_OTHER: 'PHOTO_OTHER',
+  VEHICLE: 'VEHICLE', SELF: 'SELF', SELF_OTHER: 'SELF_OTHER', PHOTO_OTHER: 'PHOTO_OTHER', PHOTO: 'PHOTO',
 });
 
 /** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-128 */
@@ -91,5 +92,14 @@ export const OTHER_PHOTOS = Object.freeze(SLOTS.flatMap(slot => {
       guidance: 'Chụp rõ bộ phận, thấy cả phần xung quanh để biết vị trí. Không để lộ giấy tờ cá nhân.',
       illustration: 'other', ...place('photos'),
     }),
+    text(`note_photo_other_${slot}`, `Ghi chú ảnh bộ phận khác ${slot}`, PHOTO_NOTE_LENGTH, { ...place('note'), about: `photo_other_${slot}` }),
   ];
 }));
+
+/**
+ * What the customer wants to say about one photo item. Always optional.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-155
+ */
+export const photoNoteOf = ({ id, label }) => text(`note_${id}`, `Ghi chú ảnh: ${label}`, PHOTO_NOTE_LENGTH, {
+  group: FieldGroup.PHOTO, part: 'note', about: id,
+});

@@ -7,7 +7,7 @@
 import { FieldGroup } from '../customer_cpo/domain/selfAssessmentCatalog.js';
 import { photoGuideOf } from './domain/photoGuide.js';
 
-const { VEHICLE, SELF, SELF_OTHER, PHOTO_OTHER } = FieldGroup;
+const { VEHICLE, SELF, SELF_OTHER, PHOTO, PHOTO_OTHER } = FieldGroup;
 const optionLabel = (field, value) => field.config?.options?.find(option => option.id === value)?.label ?? value;
 const isBlank = value => value === undefined || value === null;
 
@@ -104,6 +104,11 @@ export function photosOf({ fields = [], evidence = [], submission }) {
   };
 }
 
+/** What the customer wrote about a photo item, by the id of that item. */
+const photoNotesOf = ({ fields = [], submission }) => new Map(fields
+  .filter(({ group, part }) => part === 'note' && [PHOTO, PHOTO_OTHER].includes(group))
+  .map(field => [field.about, shownAnswer(field, submission?.answers ?? {})]));
+
 /**
  * One item for each part the customer photographed; the first appraisal judges these.
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-139
@@ -121,12 +126,14 @@ export function photoItemsOf(snapshot) {
 /**
  * The photo items with what to look at and what the customer said about the same part.
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-140
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-156
  */
 export function photoReviewOf(snapshot) {
+  const notes = photoNotesOf(snapshot);
   const comments = (assessmentGroups(snapshot).criteria ?? []).filter(({ assessed }) => assessed);
   return photoItemsOf(snapshot).map(item => {
     const { lookFor, comments: about } = photoGuideOf(item.id);
     const reported = comments.filter(({ label }) => about.includes(label));
-    return { ...item, lookFor, reported: reported.map(({ label, result, note }) => ({ label, result, note })) };
+    return { ...item, lookFor, customerNote: notes.get(item.id) ?? null, reported: reported.map(({ label, result, note }) => ({ label, result, note })) };
   });
 }

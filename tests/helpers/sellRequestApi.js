@@ -15,7 +15,7 @@ import { fakeSellRequestCollection, finishedInspection, inspectionTemplate, requ
 
 export const now = Date.parse('2026-12-28T03:00:00.000Z');
 export const visitAt = '2026-12-29T03:00:00.000Z';
-export const range = { minVnd: 410000000, maxVnd: 440000000 };
+export const priceVnd = 430000000;
 export const CUSTOMER = '/api/v1/customer/sell-requests';
 export const STAFF = '/api/v1/staff/sell-requests';
 
@@ -45,7 +45,7 @@ const estimate = {
 };
 
 /** The two real routers over an in-memory collection, signed in by the `x-test-user` header. */
-export function sellRequestApi({ valuation = estimate, notify } = {}) {
+export function sellRequestApi({ valuation = estimate, notify, drafts: ownDrafts, fields = [...PHOTO_CATALOG] } = {}) {
   let clock = now;
   const files = new Map();
   const inspectionMedia = {
@@ -54,7 +54,7 @@ export function sellRequestApi({ valuation = estimate, notify } = {}) {
   };
   const requests = fakeSellRequestCollection();
   const repository = createSellRequestRepository({ requests });
-  const drafts = { findByOwner: async (id, ownerId) => (ownerId !== 'customer-1' || !id.startsWith('assessment-') ? null : {
+  const drafts = ownDrafts ?? { findByOwner: async (id, ownerId) => (ownerId !== 'customer-1' || !id.startsWith('assessment-') ? null : {
     id, ownerId, status: id === 'assessment-draft' ? 'DRAFT' : 'SUBMITTED', templateKey: 'GASOLINE', revision: 1,
     submittedAt: '2026-12-26T03:00:00.000Z',
     // `assessment-old` was submitted before photos became mandatory.
@@ -64,8 +64,8 @@ export function sellRequestApi({ valuation = estimate, notify } = {}) {
   }) };
   const customerApplication = createCustomerSellRequestApplication({
     sellRequests: repository, drafts, valuations: { findLatestEstimated: async () => valuation },
-    templates: { describe: async () => ({ fields: [...PHOTO_CATALOG], criteria: [{ id: 'ENGINE', label: 'Động cơ' }] }) },
-    businessHours: async () => getDefaultBaseSettings().businessHours, now: () => clock, inspectionMedia, handoverMedia: inspectionMedia, notify,
+    templates: { describe: async () => ({ fields, criteria: [{ id: 'ENGINE', label: 'Động cơ' }] }) },
+    businessHours: async () => getDefaultBaseSettings().businessHours, now: () => clock, assessmentMedia: inspectionMedia, inspectionMedia, handoverMedia: inspectionMedia, notify,
   });
   const staffApplication = createStaffSellRequestActions({
     sellRequests: repository, now: () => clock, notify, inspectionMedia, contractMedia: inspectionMedia,
@@ -98,9 +98,9 @@ export function sellRequestApi({ valuation = estimate, notify } = {}) {
 }
 
 export const review = version => ({
-  version, range, checklist: [
-    { id: 'ENGINE', label: 'Động cơ', result: 'PASS' },
-    ...requiredPhotos.map(({ fieldId }) => ({ id: fieldId, label: fieldId, result: 'PASS' })),
+  version, priceVnd, checklist: [
+    { id: 'ENGINE', label: 'Động cơ', score: 8 },
+    ...requiredPhotos.map(({ fieldId }) => ({ id: fieldId, label: fieldId, score: 7 })),
   ], note: 'Xe tốt',
 });
 

@@ -50,7 +50,7 @@ describe('sell request e-mail', () => {
     const { ownerId, requestRef, ...data } = sellRequestRecord({ status: 'IN_REVIEW', assignee: { id: 'm', name: 'M' } });
     const { id } = await repository.createIfAbsent({ ownerId, requestRef }, data);
     await actions.quote({ id: 'm', name: 'M', roles: ['MANAGER'] }, id, {
-      version: 1, checklist: reviewedChecklist, range: { minVnd: 410000000, maxVnd: 440000000 },
+      version: 1, checklist: reviewedChecklist, priceVnd: 430000000,
     });
     await mail.settle();
     expect(await repository.findById(id)).toMatchObject({ status: 'QUOTED', quotes: [{ version: 1 }], history: [{}, { action: 'QUOTE' }] });

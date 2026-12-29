@@ -1,6 +1,6 @@
 /**
  * @file helpers/sell_requests/domain/quote.js
- * @description Reference price range and quote versions of a sell request. Money is whole VND.
+ * @description The showroom's reference price and quote versions of a sell request. Money is whole VND.
  */
 
 import { isMarketPrice } from './fieldRules.js';
@@ -13,20 +13,15 @@ export const QUOTE_NOTICE = 'Giá tham khảo, chưa phải cam kết mua.';
 export const isPrice = value => Number.isSafeInteger(value) && value > 0;
 
 /**
- * A draft may miss one or both prices; a quote may not.
+ * The one price the showroom has in mind. A draft may miss it; a quote may not.
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-011
- * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-014
- * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-148
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-153
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-158
  */
-export function normalizeRange(range, { complete = false } = {}) {
-  const minVnd = range?.minVnd ?? null;
-  const maxVnd = range?.maxVnd ?? null;
-  const isValid = complete ? isMarketPrice : value => value === null || isPrice(value);
-  const wrong = Object.entries({ minVnd, maxVnd }).filter(([, value]) => !isValid(value)).map(([field]) => field);
-  if (complete && wrong.length === 0 && minVnd > maxVnd) wrong.push('maxVnd');
-  if (wrong.length > 0) throw sellRequestError('VALIDATION_ERROR', wrong);
-  return { minVnd, maxVnd };
+export function normalizePrice(priceVnd = null, { complete = false } = {}) {
+  const isValid = complete ? isMarketPrice(priceVnd) : priceVnd === null || isPrice(priceVnd);
+  if (!isValid) throw sellRequestError('VALIDATION_ERROR', ['priceVnd']);
+  return priceVnd;
 }
 
 export function normalizeNote(note) {

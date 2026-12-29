@@ -8,6 +8,7 @@
 import { emailButton, frontendUrl } from '../../utils/emailLayout.js';
 
 const messages = Object.freeze({
+  CLAIMED: { subject: 'Showroom đã tiếp nhận hồ sơ', text: 'Showroom đã tiếp nhận và đang thẩm định lần 1 cho hồ sơ' },
   QUOTED: { subject: 'Đã có kết quả thẩm định', text: 'Showroom đã có kết quả thẩm định lần 1 cho hồ sơ' },
   REJECTED: { subject: 'Hồ sơ bán xe đã có phản hồi', text: 'Showroom đã phản hồi hồ sơ' },
   OFFERED: { subject: 'Đã có giá mua xe', text: 'Showroom đã thẩm định xe và gửi giá mua cho hồ sơ' },
@@ -25,6 +26,7 @@ const messages = Object.freeze({
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-070
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-097
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-119
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-176
  */
 export function buildSellRequestMail(event, { id, code }) {
   const { subject, text } = messages[event];

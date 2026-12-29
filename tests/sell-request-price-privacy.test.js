@@ -23,7 +23,7 @@ describe('the customer never sees the system price', () => {
     const inspector = as('inspector');
     const steps = [
       () => inspector.post(`${STAFF}/${submitted.id}/claim`, { version: 1 }),
-      () => inspector.put(`${STAFF}/${submitted.id}/review`, { ...review(2), range: { minVnd: 400000001, maxVnd: 450000001 } }),
+      () => inspector.put(`${STAFF}/${submitted.id}/review`, { ...review(2), priceVnd: 400000001 }),
       () => inspector.post(`${STAFF}/${submitted.id}/quote`, review(3)),
       () => as('customer').post(`${CUSTOMER}/${submitted.id}/withdraw`, { version: 4 }),
     ];

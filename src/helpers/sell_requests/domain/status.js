@@ -29,12 +29,14 @@ export const SellRequestStatus = Object.freeze({
 
 export const SellRequestAction = Object.freeze({
   SUBMIT: 'SUBMIT',
+  EDIT: 'EDIT',
   CLAIM: 'CLAIM',
   SAVE_REVIEW: 'SAVE_REVIEW',
   QUOTE: 'QUOTE',
   REJECT: 'REJECT',
   REASSIGN: 'REASSIGN',
   ACCEPT: 'ACCEPT',
+  REQUEST_REAPPRAISAL: 'REQUEST_REAPPRAISAL',
   RESCHEDULE: 'RESCHEDULE',
   WITHDRAW: 'WITHDRAW',
   ARRIVE: 'ARRIVE',
@@ -95,12 +97,14 @@ export const OPEN_SELL_REQUEST_STATUSES = Object.freeze([
 
 /** `to: null` keeps the current state. */
 const transitions = Object.freeze({
+  [SellRequestAction.EDIT]: { from: [SUBMITTED], to: null },
   [SellRequestAction.CLAIM]: { from: [SUBMITTED], to: IN_REVIEW },
   [SellRequestAction.SAVE_REVIEW]: { from: [IN_REVIEW], to: null },
   [SellRequestAction.QUOTE]: { from: [IN_REVIEW, QUOTED], to: QUOTED },
   [SellRequestAction.REJECT]: { from: [IN_REVIEW], to: REJECTED },
   [SellRequestAction.REASSIGN]: { from: claimedStatuses, to: null },
   [SellRequestAction.ACCEPT]: { from: [QUOTED], to: VISIT_SCHEDULED },
+  [SellRequestAction.REQUEST_REAPPRAISAL]: { from: [QUOTED], to: IN_REVIEW },
   [SellRequestAction.RESCHEDULE]: { from: [VISIT_SCHEDULED, VISIT_MISSED], to: VISIT_SCHEDULED },
   [SellRequestAction.WITHDRAW]: { from: [SUBMITTED, ...claimedStatuses, ...unsignedContractStatuses], to: WITHDRAWN },
   [SellRequestAction.ARRIVE]: { from: [VISIT_SCHEDULED], to: INSPECTING },
@@ -152,6 +156,8 @@ const errors = Object.freeze({
   SELL_REQUEST_ALREADY_OPEN: [409, 'Phiếu này đang có một hồ sơ bán xe chưa kết thúc.'],
   SELL_REQUEST_REFERENCE_CONFLICT: [409, 'Mã gửi đã được dùng cho hồ sơ khác.'],
   SELL_REQUEST_STATE_CONFLICT: [409, 'Hồ sơ đã thay đổi. Vui lòng tải lại.'],
+  SELL_REQUEST_ALREADY_CLAIMED: [409, 'Showroom đã tiếp nhận hồ sơ nên không sửa được nữa.'],
+  REAPPRAISAL_LIMIT_REACHED: [409, 'Hồ sơ đã dùng hết lượt thẩm định lại. Vui lòng liên hệ showroom.'],
   QUOTE_VERSION_CHANGED: [409, 'Showroom đã cập nhật báo giá. Vui lòng xem lại trước khi đồng ý.'],
   OFFER_VERSION_CHANGED: [409, 'Showroom đã cập nhật giá mua. Vui lòng xem lại trước khi trả lời.'],
   VISIT_TIME_MISMATCH: [409, 'Chưa tới thời điểm xác nhận theo lịch hẹn.'],
@@ -183,10 +189,12 @@ export const isOpenStatus = status => OPEN_SELL_REQUEST_STATUSES.includes(status
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-094
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-116
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-118
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-166
  */
 export function nextStatus(action, current) {
   const rule = transitions[action];
   if (!rule?.from.includes(current)) {
+    if (action === SellRequestAction.EDIT && current !== WITHDRAWN) throw sellRequestError('SELL_REQUEST_ALREADY_CLAIMED');
     const signed = endingActions.includes(action) && signedContractStatuses.includes(current);
     throw sellRequestError(signed ? 'CONTRACT_ALREADY_SIGNED' : 'SELL_REQUEST_STATE_CONFLICT');
   }

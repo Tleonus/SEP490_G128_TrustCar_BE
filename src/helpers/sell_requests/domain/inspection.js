@@ -5,17 +5,16 @@
  * here turns failed items into a verdict.
  */
 
-import { ChecklistResult } from './checklist.js';
 import { isMarketPrice, isMileage } from './fieldRules.js';
 import { isPrice, latestQuote, normalizeNote } from './quote.js';
+import { ChecklistResult, judge } from './score.js';
 import { sellRequestError } from './status.js';
 
 export const MAX_INSPECTION_ITEMS = 100;
 export const MAX_PHOTOS_PER_ITEM = 3;
 export const MAX_INSPECTION_PHOTOS = 60;
 
-const results = new Set([ChecklistResult.PASS, ChecklistResult.FAIL]);
-const conclusions = results;
+const conclusions = new Set([ChecklistResult.PASS, ChecklistResult.FAIL]);
 const invalid = field => sellRequestError('VALIDATION_ERROR', [field]);
 
 /**
@@ -33,7 +32,8 @@ export function buildInspectionItems(template, record) {
   }
   return items.slice(0, MAX_INSPECTION_ITEMS)
     .map(item => ({
-      ...item, firstResult: firstResults.get(item.id)?.result ?? null, firstNote: firstResults.get(item.id)?.note ?? null,
+      ...item, firstResult: firstResults.get(item.id)?.result ?? null, firstScore: firstResults.get(item.id)?.score ?? null,
+      firstNote: firstResults.get(item.id)?.note ?? null,
     }));
 }
 
@@ -42,16 +42,18 @@ function normalizeItems(items, input, complete) {
   const given = new Map(input.map(item => [item?.id, item]));
   if ([...given.keys()].some(id => !items.some(item => item.id === id))) throw invalid('items');
   return items.map(({ id }) => {
-    const result = given.get(id)?.result ?? null;
+    const judged = judge(given.get(id) ?? {});
     const note = normalizeNote(given.get(id)?.note);
-    if (result === null ? complete : !results.has(result)) throw invalid('items');
-    if (complete && result === ChecklistResult.FAIL && !note) throw invalid('items');
-    return { id, result, note };
+    if (!judged || (complete && judged.result === null)) throw invalid('items');
+    if (complete && judged.result === ChecklistResult.FAIL && !note) throw invalid('items');
+    return { id, ...judged, note };
   });
 }
 
 /**
  * A draft may be partial; `complete` is what an offer needs.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-160
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-162
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-051
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-053
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-055

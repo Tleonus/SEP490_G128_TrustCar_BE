@@ -37,7 +37,7 @@ beforeEach(() => {
 describe('draft of the second appraisal', () => {
   test('may be partial and is not sent to the customer', async () => {
     const { id } = await create(inspectingRecord());
-    await actions.saveInspection(inspector, id, { version: 1, conclusion: 'FAIL', items: [{ id: 'BRAKE', result: 'FAIL' }] });
+    await actions.saveInspection(inspector, id, { version: 1, conclusion: 'FAIL', items: [{ id: 'BRAKE', score: 4 }] });
     expect(await repository.findById(id)).toMatchObject({
       status: 'INSPECTING', version: 2,
       inspection: { photos: [{ id: 'visit-photo-1' }], draft: { mileage: null, conclusion: 'FAIL', items: [{ result: null }, { result: 'FAIL' }] } },

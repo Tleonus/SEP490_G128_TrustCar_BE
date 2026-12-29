@@ -100,7 +100,9 @@ export function createValuationEvidence({ assessments, drafts, templates, polici
     /**
      * Takes a photo off a draft, then deletes the stored file. The draft is written first, so a
      * storage failure can only leave an unused file behind, never a draft pointing to nothing.
+     * A photo taken over from a sent request is still used there, so its file stays.
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-044
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-167
      */
     async remove({ assessmentId, ownerId, evidenceId }) {
       const draft = await readOwned(assessmentId, ownerId);
@@ -116,7 +118,7 @@ export function createValuationEvidence({ assessments, drafts, templates, polici
         },
       );
       if (outcome.matchedCount !== 1) throw failure('ASSESSMENT_DRAFT_CONFLICT', 409);
-      await media.remove(item).catch(() => console.error(`Customer photo ${evidenceId} was not deleted from storage.`));
+      if (!item.shared) await media.remove(item).catch(() => console.error(`Customer photo ${evidenceId} was not deleted from storage.`));
       return { id: evidenceId, fieldId: item.fieldId };
     },
     async read({ assessmentId, ownerId, evidenceId }) {

@@ -41,7 +41,7 @@ function memoryCollection() {
       if (Object.hasOwn(value, '$ne')) return field !== value.$ne && field !== undefined;
       if (Object.hasOwn(value, '$type')) return typeof field === value.$type;
     }
-    return field === value;
+    return value === null ? field == null : field === value;
   });
   const matching = filter => {
     const record = records.get(filter._id);

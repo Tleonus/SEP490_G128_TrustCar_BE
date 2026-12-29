@@ -8,7 +8,7 @@ const template = { groups: [{ key: 'ENGINE', label: 'Động cơ', required: tru
 const items = [{ id: 'ENGINE', label: 'Động cơ' }, { id: 'BRAKE', label: 'Phanh' }];
 const complete = {
   mileage: 42000, priceVnd: 500000000, note: ' Xe tốt ',
-  items: [{ id: 'BRAKE', result: 'FAIL', note: 'Mòn má phanh' }, { id: 'ENGINE', result: 'PASS' }],
+  items: [{ id: 'BRAKE', score: 4, note: 'Mòn má phanh' }, { id: 'ENGINE', score: 5 }],
 };
 
 describe('second appraisal', () => {
@@ -17,20 +17,20 @@ describe('second appraisal', () => {
     const record = { quotes: [{ ...quote, checklist: [
       { id: 'ENGINE', label: 'Tên cũ', result: 'NEEDS_VISIT' }, { id: 'staff-1', label: 'Lốp', result: 'NEEDS_VISIT' },
       { id: 'staff-2', label: 'Kính', result: 'PASS' },
-      { id: 'photo_front', label: 'Đầu xe', result: 'FAIL', note: 'Lệch màu' },
+      { id: 'photo_front', label: 'Đầu xe', score: 3, result: 'FAIL', note: 'Lệch màu' },
     ] }] };
     expect(buildInspectionItems(template, record)).toEqual([
-      { id: 'ENGINE', label: 'Động cơ', firstResult: 'NEEDS_VISIT', firstNote: null },
-      { id: 'BRAKE', label: 'Phanh', firstResult: null, firstNote: null },
-      { id: 'staff-1', label: 'Lốp', firstResult: 'NEEDS_VISIT', firstNote: null },
-      { id: 'photo_front', label: 'Đầu xe', firstResult: 'FAIL', firstNote: 'Lệch màu' },
+      { id: 'ENGINE', label: 'Động cơ', firstResult: 'NEEDS_VISIT', firstScore: null, firstNote: null },
+      { id: 'BRAKE', label: 'Phanh', firstResult: null, firstScore: null, firstNote: null },
+      { id: 'staff-1', label: 'Lốp', firstResult: 'NEEDS_VISIT', firstScore: null, firstNote: null },
+      { id: 'photo_front', label: 'Đầu xe', firstResult: 'FAIL', firstScore: 3, firstNote: 'Lệch màu' },
     ]);
   });
 
   test('a draft may be partial and keeps the order of the form', () => {
-    expect(normalizeInspection(items, { items: [{ id: 'BRAKE', result: 'FAIL' }] })).toEqual({
+    expect(normalizeInspection(items, { items: [{ id: 'BRAKE', score: 1 }] })).toEqual({
       mileage: null, priceVnd: null, conclusion: null, note: null,
-      items: [{ id: 'ENGINE', result: null, note: null }, { id: 'BRAKE', result: 'FAIL', note: null }],
+      items: [{ id: 'ENGINE', score: null, result: null, note: null }, { id: 'BRAKE', score: 1, result: 'FAIL', note: null }],
     });
   });
 
@@ -41,15 +41,16 @@ describe('second appraisal', () => {
   });
 
   test.each([
-    ['a missing result', { items: [complete.items[0]] }], ['an unexplained failure', { items: [{ id: 'BRAKE', result: 'FAIL' }, complete.items[1]] }],
+    ['a missing score', { items: [complete.items[0]] }], ['an unexplained low score', { items: [{ id: 'BRAKE', score: 4 }, complete.items[1]] }],
     ['no mileage', { mileage: null }], ['no price', { priceVnd: null }], ['a zero price', { priceVnd: 0 }], ['a broken price', { priceVnd: 1.5 }],
   ])('an offer is refused with %s', (_name, change) => {
     expect(() => normalizeInspection(items, { ...complete, ...change }, { complete: true })).toThrow(invalid);
   });
 
   test.each([
-    ['an unknown item', { items: [{ id: 'other', result: 'PASS' }] }], ['a repeated item', { items: [complete.items[1], complete.items[1]] }],
-    ['the first-round result', { items: [{ id: 'ENGINE', result: 'NEEDS_VISIT' }] }], ['a negative mileage', { mileage: -1 }],
+    ['an unknown item', { items: [{ id: 'other', score: 8 }] }], ['a repeated item', { items: [complete.items[1], complete.items[1]] }],
+    ['the first-round result', { items: [{ id: 'ENGINE', result: 'NEEDS_VISIT' }] }], ['a result chosen by hand', { items: [{ id: 'ENGINE', result: 'PASS' }] }], ['a score of 11', { items: [{ id: 'ENGINE', score: 11 }] }],
+    ['a negative mileage', { mileage: -1 }],
     ['an unknown conclusion', { conclusion: 'MAYBE' }], ['no list', { items: null }], ['an empty item', { items: [null] }],
   ])('even a draft refuses %s', (_name, change) => {
     expect(() => normalizeInspection(items, { ...complete, ...change })).toThrow(invalid);
@@ -71,7 +72,7 @@ describe('purchase offer', () => {
 
   test('copies the result, labels and photos into a new version, up to 20', () => {
     expect(buildOffer({ inspection }, result, meta)).toMatchObject({
-      version: 1, priceVnd: 500000000, photoIds: ['p1'], items: [{ id: 'ENGINE', label: 'Động cơ' }, {}], ...meta,
+      version: 1, priceVnd: 500000000, averageScore: 4.5, photoIds: ['p1'], items: [{ id: 'ENGINE', label: 'Động cơ' }, {}], ...meta,
     });
     expect(buildOffer({ inspection, offers: [{ version: 1 }] }, result, meta).version).toBe(2);
     expect(() => buildOffer({ inspection, offers: [{ version: 20 }] }, result, meta)).toThrow(invalid);

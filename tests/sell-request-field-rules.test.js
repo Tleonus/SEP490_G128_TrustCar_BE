@@ -3,7 +3,7 @@ import { buildSignature, normalizeTerms } from '../src/helpers/sell_requests/dom
 import { normalizeHandover } from '../src/helpers/sell_requests/domain/handover.js';
 import { normalizeInspection } from '../src/helpers/sell_requests/domain/inspection.js';
 import { buildPayment } from '../src/helpers/sell_requests/domain/payment.js';
-import { normalizeRange } from '../src/helpers/sell_requests/domain/quote.js';
+import { normalizePrice } from '../src/helpers/sell_requests/domain/quote.js';
 import { approvedRecord, contractTerms, signedRecord } from './helpers/contractRecords.js';
 import { finishedInspection } from './helpers/fakeSellRequests.js';
 import { handoverContent } from './helpers/handoverRecords.js';
@@ -73,11 +73,10 @@ describe('a handover record', () => {
 
 describe('prices and mileage of both appraisals', () => {
   test('name the wrong price', () => {
-    const quote = given => wrongFields(() => normalizeRange(given, { complete: true }));
-    expect(quote({ minVnd: 1, maxVnd: 5e8 })).toEqual(['minVnd']);
-    expect(quote({ minVnd: 1, maxVnd: 9e15 })).toEqual(['minVnd', 'maxVnd']);
-    expect(quote({ minVnd: 6e8, maxVnd: 5e8 })).toEqual(['maxVnd']);
-    expect(normalizeRange({ minVnd: 1, maxVnd: 2 })).toEqual({ minVnd: 1, maxVnd: 2 });
+    const quote = given => wrongFields(() => normalizePrice(given, { complete: true }));
+    for (const price of [null, 1, 520, 9e15]) expect(quote(price)).toEqual(['priceVnd']);
+    expect(quote(520000000)).toEqual([]);
+    expect(normalizePrice(1)).toBe(1);
   });
 
   test('name the wrong value of the second appraisal', () => {
