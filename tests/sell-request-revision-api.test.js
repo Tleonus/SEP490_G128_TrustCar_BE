@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { createAssessmentHistory } from '../src/helpers/customer_cpo/usecases/assessmentHistory.js';
 import { createValuationEvidence } from '../src/helpers/customer_cpo/valuationEvidence.js';
 import { createValuationPersistence } from '../src/repositories/customer_cpo/valuationPersistence.js';
 import { requiredPhotoAnswers, requiredPhotos } from './helpers/fakeSellRequests.js';
@@ -81,6 +82,30 @@ describe('correcting a request nobody has taken', () => {
     expect((await sendCopy(id, copy)).body.data.version).toBe(2);
     expect((await api.submit()).id).toBe(id);
     expect((await inspector.get(`${STAFF}/${id}`)).body.data.assessment.answers).toContainEqual({ id: 'model', label: 'model', value: 'CX-8' });
+  });
+
+  test('the first assessment still belongs to the corrected request until it is closed', async () => {
+    const row = assessments.rows.get('assessment-1');
+    const drafts = { listSubmittedByOwner: async () => [{ ...row, id: 'assessment-1' }, { ...row, id: 'assessment-other' }] };
+    const history = createAssessmentHistory({ drafts, attempts: {}, openRequests: api.repository.findOpenByAssessments });
+    const actor = { id: 'user-1', customerId: 'customer-1' };
+    const linked = async () => (await history.list(actor)).items.map(({ openRequest }) => openRequest);
+    expect(await linked()).toEqual([null, null]);
+
+    const { id, code } = await api.submit();
+    expect(await linked()).toEqual([{ id, code }, null]);
+    const copy = (await openCopy(id)).body.data.assessmentId;
+    finish(copy, { model: 'CX-8' });
+    await sendCopy(id, copy);
+    expect(await linked()).toEqual([{ id, code }, null]);
+    expect(await history.openRequestOf(actor, copy)).toEqual({ id, code });
+    expect(await history.openRequestOf({ id: 'user-2', customerId: 'customer-2' }, copy)).toBeNull();
+
+    const again = () => customer.post(CUSTOMER, { assessmentId: 'assessment-1', requestRef: 'ref-2', contactPhone: phone, desiredPriceVnd: 500000000 });
+    expect(outcome(await again())).toEqual([409, 'SELL_REQUEST_ALREADY_OPEN']);
+    await customer.post(`${CUSTOMER}/${id}/withdraw`, { version: 2 });
+    expect(await linked()).toEqual([null, null]);
+    expect((await again()).status).toBe(201);
   });
 
   test('loses to the showroom taking the request, which stays as it was sent', async () => {

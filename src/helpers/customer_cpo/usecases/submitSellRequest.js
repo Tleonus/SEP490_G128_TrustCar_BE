@@ -1,4 +1,4 @@
-import { SellRequestAction, SellRequestStatus } from '../../sell_requests/domain/status.js';
+import { SellRequestAction, sellRequestError, SellRequestStatus } from '../../sell_requests/domain/status.js';
 import { findReviewDueAt } from '../../sell_requests/domain/reviewDeadline.js';
 import { contentOf, isId, readContent, sameContent, sellError, unavailable } from './sellRequestContent.js';
 
@@ -43,6 +43,7 @@ function receiptFor(record, scope, input) {
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-157
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-168
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-169
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-180
  */
 export function createSubmitSellRequest({ drafts, valuations, templates, sellRequests, businessHours, now = Date.now }) {
   return async function submitSellRequest(actor, command) {
@@ -68,6 +69,14 @@ export function createSubmitSellRequest({ drafts, valuations, templates, sellReq
 
     // A corrected copy only ever replaces the request it was made from.
     if (draft.revisionOf) throw sellError('SELL_REQUEST_REFERENCE_CONFLICT', 409, 'Bản sửa chỉ dùng cho hồ sơ đang sửa.');
+
+    // The unique index covers the current assessment; this covers the one a corrected request started from.
+    if ((await fromStore(() => sellRequests.findOpenByAssessments(ownerId, [assessmentId]))).length > 0) {
+      // The same submission may have been stored since the check above.
+      const stored = await fromStore(() => sellRequests.find(scope));
+      if (stored) return receiptFor(stored, scope, input);
+      throw sellRequestError('SELL_REQUEST_ALREADY_OPEN');
+    }
 
     const asOf = now();
     const content = await contentOf(draft, { templates, valuations, asOf });

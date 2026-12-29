@@ -42,6 +42,7 @@ function fixture({ record = structuredClone(assessment), valuation = null } = {}
       return structuredClone(records.get(ref));
     }),
     countSince: jest.fn(async () => 0),
+    findOpenByAssessments: jest.fn(async () => []),
   };
   return {
     submit: createSubmitSellRequest({

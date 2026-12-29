@@ -13,6 +13,7 @@ export const requiredPhotoAnswers = Object.fromEntries(requiredPhotos.map(({ id,
 const read = (record, path) => path.split('.').reduce((value, field) => value?.[field], record);
 
 const matches = (record, filter) => Object.entries(filter).every(([path, expected]) => {
+  if (path === '$or') return expected.some(item => matches(record, item));
   const value = read(record, path);
   if (expected?.$in) return expected.$in.includes(value);
   if (expected?.$elemMatch) return (value ?? []).some(item => matches(item, expected.$elemMatch));
@@ -48,6 +49,7 @@ export function fakeSellRequestCollection() {
     countDocuments: async filter => select(filter).length,
     find: (filter, { skip = 0, limit, sort }) => ({
       toArray: async () => {
+        if (!sort) return structuredClone(select(filter));
         const [[path, direction]] = Object.entries(sort);
         return structuredClone(select(filter)
           .sort((a, b) => (read(a, path) < read(b, path) ? -direction : direction)).slice(skip, skip + limit));

@@ -106,6 +106,25 @@ export function createSellRequestRepository({ requests, makeCode = randomCode })
       return toRequest(await requests.findOne({ _id: id, ownerId }));
     },
 
+    /**
+     * The open requests made from these assessments. A corrected request still counts for the
+     * assessment it was first sent with.
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-180
+     */
+    async findOpenByAssessments(ownerId, assessmentIds) {
+      if (!isId(ownerId) || !assessmentIds.every(isId)) throw new TypeError('Invalid sell request scope.');
+      if (assessmentIds.length === 0) return [];
+      const rows = await requests.find({
+        ownerId, open: true,
+        $or: ['input', 'firstInput'].map(field => ({ [`${field}.assessmentId`]: { $in: assessmentIds } })),
+      }, {
+        projection: { code: 1, 'input.assessmentId': 1, 'firstInput.assessmentId': 1 }, maxTimeMS: readBudgetMs,
+      }).toArray();
+      return rows.map(({ _id, code, input, firstInput }) => ({
+        id: _id, code, assessmentIds: [input.assessmentId, firstInput?.assessmentId].filter(Boolean),
+      }));
+    },
+
     listByOwner: (ownerId, paging) => findPage({ ownerId }, paging),
 
     async listLatestByOwner(ownerId, limit) {

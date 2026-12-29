@@ -226,6 +226,7 @@ describe('Customer vehicle assessment API', () => {
         id: 'assessment-2', templateKey: 'GASOLINE', submittedAt: '2026-11-30T08:00:00.000Z',
         assessmentStatus: PreliminaryAssessmentResult.NEEDS_INFORMATION,
         vehicle: { make: answers.make, model: 'Model Two', year: answers.year, mileage: answers.mileage },
+        openRequest: null,
       }],
       nextCursor: expect.any(String),
     });
