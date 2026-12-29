@@ -152,12 +152,14 @@ describe('price range and quotes', () => {
   test('a draft may be partial, a quote may not', () => {
     expect(normalizeRange(undefined)).toEqual({ minVnd: null, maxVnd: null });
     expect(normalizeRange({ minVnd: 5 })).toEqual({ minVnd: 5, maxVnd: null });
-    expect(normalizeRange({ minVnd: 5, maxVnd: 5 }, { complete: true })).toEqual({ minVnd: 5, maxVnd: 5 });
+    const same = { minVnd: 10000000, maxVnd: 10000000 };
+    expect(normalizeRange(same, { complete: true })).toEqual(same);
   });
 
   test.each([
-    null, { minVnd: 5 }, { maxVnd: 5 }, { minVnd: 0, maxVnd: 5 }, { minVnd: 1.5, maxVnd: 5 },
-    { minVnd: '1', maxVnd: 5 }, { minVnd: 6, maxVnd: 5 }, { minVnd: -1, maxVnd: 5 },
+    null, { minVnd: 5e8 }, { maxVnd: 5e8 }, { minVnd: 0, maxVnd: 5e8 }, { minVnd: 5e8 + 0.5, maxVnd: 6e8 },
+    { minVnd: '500000000', maxVnd: 6e8 }, { minVnd: 6e8, maxVnd: 5e8 }, { minVnd: -1, maxVnd: 5e8 },
+    { minVnd: 9999999, maxVnd: 5e8 }, { minVnd: 5e8, maxVnd: 100000000001 },
   ])('a quote rejects %j', range => {
     expect(() => normalizeRange(range, { complete: true })).toThrow(invalid);
   });

@@ -22,13 +22,21 @@ const holidayKey = value => (value.length === 10 ? value : dateKey(Date.parse(va
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
+const startOfDay = date => (datePattern.test(date ?? '') ? Date.parse(`${date}T00:00:00.000Z`) - vietnamOffsetMs : NaN);
+
+/** False for days such as `2026-02-31`. */
+export function isRealDay(date) {
+  const start = startOfDay(date);
+  return Number.isFinite(start) && dateKey(start) === date;
+}
+
 /**
  * The UTC instants a Vietnam calendar day starts and ends at.
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-045
  */
 export function visitDayRange(date) {
-  const start = datePattern.test(date ?? '') ? Date.parse(`${date}T00:00:00.000Z`) - vietnamOffsetMs : NaN;
-  if (!Number.isFinite(start) || dateKey(start) !== date) throw sellRequestError('VALIDATION_ERROR');
+  if (!isRealDay(date)) throw sellRequestError('VALIDATION_ERROR');
+  const start = startOfDay(date);
   return { from: new Date(start).toISOString(), to: new Date(start + dayMs).toISOString() };
 }
 

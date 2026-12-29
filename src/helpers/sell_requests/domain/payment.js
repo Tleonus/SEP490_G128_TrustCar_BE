@@ -23,12 +23,14 @@ function referenceOf(method, value) {
 /**
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-087
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-088
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-151
  */
 export function buildPayment(record, { amountVnd, method, receivedOn, reference }, { id, recordedBy, recordedAt, now }) {
   if (!Object.hasOwn(PaymentMethod, method ?? '')) throw sellRequestError('VALIDATION_ERROR', ['method']);
   if (amountVnd !== approvedContract(record).terms.payableVnd) throw sellRequestError('PAYMENT_AMOUNT_MISMATCH');
+  const day = requirePastDay(receivedOn, { from: record.contract.signature.signedOn, now, field: 'receivedOn' });
   return {
-    id, amountVnd, method, receivedOn: requirePastDay(receivedOn, now, 'receivedOn'), reference: referenceOf(method, reference),
+    id, amountVnd, method, receivedOn: day, reference: referenceOf(method, reference),
     recordedBy, recordedAt, voidedBy: null, voidedAt: null, voidReason: null,
   };
 }

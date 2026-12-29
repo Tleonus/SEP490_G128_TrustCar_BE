@@ -3,7 +3,7 @@ import { signedRecord } from './contractRecords.js';
 export const receiver = { id: 'delivery-1', name: 'Giao nhận' };
 /** Invented values only; they match `contractTerms`. */
 export const handoverContent = {
-  receivedAt: '2026-12-30T03:30:00.000Z', plate: '30A-000.01', vin: 'TESTVIN0001', engineNumber: 'TESTENGINE01', mileage: 42010,
+  receivedAt: '2026-12-30T03:30:00.000Z', plate: '30A-000.01', vin: 'TESTVN00000000001', engineNumber: 'TESTENGINE01', mileage: 42010,
   keyCount: 2, fuel: 'HALF', registrationPaper: 'ORIGINAL', inspectionPaper: 'COPY', insurancePaper: 'NONE',
   condition: 'Xước nhẹ cản sau', accessories: null,
 };

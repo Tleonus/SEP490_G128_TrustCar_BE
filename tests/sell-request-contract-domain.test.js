@@ -9,19 +9,19 @@ import { approvedRecord, contractTerms, showroom, signedRecord } from './helpers
 
 const invalidFields = (...errors) => expect.objectContaining({ code: 'VALIDATION_ERROR', statusCode: 422, errors });
 const code = value => expect.objectContaining({ code: value });
-const complete = change => () => normalizeTerms({ ...contractTerms, ...change }, { complete: true });
+const complete = change => () => normalizeTerms({ ...contractTerms, ...change }, { complete: true, now });
 const at = '2026-12-31T20:00:00.000Z';
 const now = Date.parse(at); // 03:00 on 1 January 2027 in Vietnam
 
 describe('contract terms', () => {
   test('cleans text and keeps every value', () => {
-    const terms = normalizeTerms({ ...contractTerms, ownerName: '  Khách   Một ', plate: ' 30a-000.01 ', variant: ' ', extraTerms: ' Dòng 1\nDòng 2 ' }, { complete: true });
+    const terms = normalizeTerms({ ...contractTerms, ownerName: '  Khách   Một ', plate: ' 30a-000.01 ', variant: ' ', extraTerms: ' Dòng 1\nDòng 2 ' }, { complete: true, now });
     expect(terms).toEqual({ ...contractTerms, ownerName: 'Khách Một', plate: '30A-000.01', variant: null, extraTerms: 'Dòng 1\nDòng 2' });
   });
 
   test('a draft may be empty, a contract names every missing field', () => {
     expect(Object.values(normalizeTerms({})).every(value => value === null)).toBe(true);
-    expect(() => normalizeTerms({ ...contractTerms, plate: '', feeVnd: null }, { complete: true })).toThrow(invalidFields('plate', 'feeVnd'));
+    expect(() => normalizeTerms({ ...contractTerms, plate: '', feeVnd: null }, { complete: true, now })).toThrow(invalidFields('plate', 'feeVnd'));
   });
 
   test.each([

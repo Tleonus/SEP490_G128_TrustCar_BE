@@ -98,8 +98,8 @@ describe('reviewing and quoting', () => {
     const record = await inReview();
     const first = await actions.quote(inspector, record.id, { version: 1, checklist: reviewedChecklist, range, note: 'tốt' });
     expect(first).toMatchObject({ status: 'QUOTED', draft: null, quotes: [{ version: 1, range, quotedBy: { id: inspector.id } }] });
-    const second = await actions.quote(manager, record.id, { version: 2, checklist: reviewedChecklist, range: { minVnd: 1, maxVnd: 2 } });
-    expect(second.quotes).toEqual([first.quotes[0], expect.objectContaining({ version: 2, range: { minVnd: 1, maxVnd: 2 } })]);
+    const second = await actions.quote(manager, record.id, { version: 2, checklist: reviewedChecklist, range: { minVnd: 10000000, maxVnd: 20000000 } });
+    expect(second.quotes).toEqual([first.quotes[0], expect.objectContaining({ version: 2, range: { minVnd: 10000000, maxVnd: 20000000 } })]);
     expect(notify.mock.calls.map(([job]) => job.event)).toEqual(['QUOTED', 'QUOTED']);
     await expect(actions.saveReview(inspector, record.id, { version: 3, checklist: [] })).rejects.toMatchObject(conflict);
   });
@@ -108,7 +108,7 @@ describe('reviewing and quoting', () => {
     ['an empty checklist', { checklist: [] }], ['a missing result', { checklist: [{ id: 'front', label: 'Ảnh đầu xe' }] }],
     ['a photo left out', { checklist: [{ id: 'ENGINE', label: 'Động cơ', result: 'PASS' }] }],
     ['a failed item without a note', { checklist: [{ id: 'front', label: 'Ảnh đầu xe', result: 'FAIL' }] }],
-    ['a missing price', { range: { minVnd: 1 } }], ['reversed prices', { range: { minVnd: 2, maxVnd: 1 } }],
+    ['a missing price', { range: { minVnd: 410000000 } }], ['reversed prices', { range: { minVnd: 440000000, maxVnd: 410000000 } }],
   ])('does not send with %s', async (_name, change) => {
     const record = await inReview();
     await expect(actions.quote(inspector, record.id, { version: 1, checklist: reviewedChecklist, range, ...change })).rejects.toMatchObject(invalid);

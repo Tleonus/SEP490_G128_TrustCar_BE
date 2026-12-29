@@ -74,8 +74,8 @@ describe('against the signed contract', () => {
   const results = content => compareHandover(record, { ...handoverContent, ...content }).map(({ result }) => result);
 
   test('ignores case, spaces, dots and dashes, but not other characters', () => {
-    expect(results({ plate: '30a 00001', vin: 'test-vin.0001' })).toEqual(['MATCH', 'MATCH', 'MATCH', 'MATCH']);
-    expect(results({ vin: 'TESTVIN0002', engineNumber: null, mileage: 41999 })).toEqual(['MATCH', 'MISMATCH', 'MISSING', 'LOWER']);
+    expect(results({ plate: '30a 00001', vin: 'testvn-0000000.0001' })).toEqual(['MATCH', 'MATCH', 'MATCH', 'MATCH']);
+    expect(results({ vin: 'TESTVN00000000002', engineNumber: null, mileage: 41999 })).toEqual(['MATCH', 'MISMATCH', 'MISSING', 'LOWER']);
   });
 
   test('a different number blocks, fewer kilometres do not', () => {

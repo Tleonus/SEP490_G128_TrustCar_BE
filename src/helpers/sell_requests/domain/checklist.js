@@ -40,9 +40,10 @@ export function buildChecklist({ criteria, fields } = {}, photoItems = []) {
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-014
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-141
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-142
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-153
  */
 export function normalizeChecklist(items, { complete = false, photoItems = [] } = {}) {
-  const invalid = () => sellRequestError('VALIDATION_ERROR');
+  const invalid = () => sellRequestError('VALIDATION_ERROR', ['checklist']);
   if (!Array.isArray(items) || items.length > MAX_CHECKLIST_ITEMS || (complete && items.length === 0)) throw invalid();
   const photoLabels = new Map(photoItems.map(({ id, label }) => [id, label]));
   const seen = new Set();
