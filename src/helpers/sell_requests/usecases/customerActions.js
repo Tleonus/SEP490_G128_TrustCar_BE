@@ -169,11 +169,11 @@ export function createCustomerSellRequestActions({
      * Only photos that belong to the offer the customer can see.
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-056
      */
-    async readInspectionPhoto(actor, id, photoId) {
+    async readInspectionPhoto(actor, id, photoId, size) {
       const record = await readOwned(actor, id);
       const photo = record.inspection?.photos.find(item => item.id === photoId);
       if (!photo || !latestOffer(record)?.photoIds.includes(photoId)) throw sellRequestError('SELL_REQUEST_NOT_FOUND');
-      return inspectionMedia.read(photo);
+      return inspectionMedia.read(photo, size);
     },
 
     /**
@@ -181,10 +181,10 @@ export function createCustomerSellRequestActions({
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-119
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-120
      */
-    async readHandoverPhoto(actor, id, photoId) {
+    async readHandoverPhoto(actor, id, photoId, size) {
       const photo = approvedHandover(await readOwned(actor, id))?.photos.find(item => item.id === photoId);
       if (!photo) throw sellRequestError('SELL_REQUEST_NOT_FOUND');
-      return handoverMedia.read(photo);
+      return handoverMedia.read(photo, size);
     },
 
     /** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-026 */

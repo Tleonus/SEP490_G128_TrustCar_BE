@@ -1,4 +1,5 @@
 import { describe, expect, jest, test } from '@jest/globals';
+import { photoSizeOf } from '../src/utils/photoSize.js';
 import { ValuationPriceKind } from '../src/helpers/customer_cpo/domain/valuationPricing.js';
 import { createCloudinaryValuationMedia } from '../src/helpers/customer_cpo/valuationEvidence.js';
 import { createInternalPriceRepository } from '../src/repositories/customer_cpo/internalPriceRepository.js';
@@ -195,6 +196,35 @@ describe('Customer CPO live valuation adapters', () => {
       projection: { 'snapshot.priceType': 1, result: 1 },
       sort: { 'result.pricing.asOf': -1, _id: -1 }, maxTimeMS: 800,
     });
+  });
+
+  test('reads a private photo through the signed CDN address, resized when a size is asked for', async () => {
+    const webp = Buffer.from('RIFF0000WEBPVP8 ');
+    const { v2: cloudinary } = await import('cloudinary');
+    cloudinary.config({ cloud_name: 'fixture', api_key: 'key', api_secret: 'secret' });
+    const fetchImpl = jest.fn(async () => ({ ok: true, headers: { get: () => String(webp.length) }, arrayBuffer: async () => Uint8Array.from(webp).buffer }));
+    const media = createCloudinaryValuationMedia({ cloudinary, timeoutMs: 500, fetchImpl });
+
+    expect(await media.read({ publicId: 'folder/photo-1', format: 'jpeg' }, 'thumb')).toEqual({ bytes: webp, contentType: 'image/webp' });
+    expect(await media.read({ publicId: 'folder/photo-1', format: 'webp' })).toEqual({ bytes: webp, contentType: 'image/webp' });
+    const [[thumb], [original]] = fetchImpl.mock.calls;
+    expect(thumb).toMatch(/^https:\/\/res\.cloudinary\.com\/fixture\/image\/authenticated\/s--[^/]+--\/c_limit,q_auto,w_480\/v1\/folder\/photo-1\.webp(\?|$)/);
+    expect(original).toMatch(/\/image\/authenticated\/s--[^/]+--\/v1\/folder\/photo-1\.webp(\?|$)/);
+  });
+
+  test('reads the original through the download API when the CDN cannot answer', async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const cloudinary = { url: () => 'https://cdn.example/photo', utils: { private_download_url: () => 'https://api.example/photo' } };
+    const fetchImpl = jest.fn(async url => (url.startsWith('https://cdn') ? { ok: false } : {
+      ok: true, headers: { get: () => null }, arrayBuffer: async () => Uint8Array.from(png).buffer,
+    }));
+    const media = createCloudinaryValuationMedia({ cloudinary, timeoutMs: 500, fetchImpl });
+    expect(await media.read({ publicId: 'photo-1', format: 'png' }, 'thumb')).toEqual({ bytes: png, contentType: 'image/png' });
+  });
+
+  test('keeps the original photo for an unknown size', () => {
+    expect(photoSizeOf({ size: 'thumb' })).toBe('thumb');
+    for (const query of [undefined, {}, { size: 'huge' }, { size: 'toString' }, { size: ['thumb'] }]) expect(photoSizeOf(query)).toBeUndefined();
   });
 
   test('stores authenticated images and retrieves them only through a signed private URL', async () => {

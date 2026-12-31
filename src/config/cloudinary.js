@@ -57,8 +57,9 @@ export const uploadToCloudinary = (fileBuffer, folder, publicId) => {
       resource_type:  'image',
       allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
       transformation: [
-        { quality: 'auto:good', fetch_format: 'auto' }, // Auto-optimize
-        { width: 1920, height: 1280, crop: 'limit' },   // Cap max dimensions
+        // Only cap the stored size. The browser already compressed the photo, and pages ask
+        // the CDN for the size and format they need, so a second lossy pass only costs time.
+        { width: 1920, height: 1920, crop: 'limit' },
       ],
     };
 

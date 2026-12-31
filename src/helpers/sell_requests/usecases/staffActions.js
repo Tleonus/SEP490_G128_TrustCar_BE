@@ -59,11 +59,11 @@ export function createStaffSellRequestActions({
       return present(await readFor(actor, id), actor);
     },
 
-    async readEvidence(_actor, id, evidenceId) {
+    async readEvidence(_actor, id, evidenceId, size) {
       const { assessmentSnapshot } = await read(id);
       const item = assessmentSnapshot.evidence?.find(asset => asset.id === evidenceId);
       if (!item) throw sellRequestError('SELL_REQUEST_NOT_FOUND');
-      return media.read(item);
+      return media.read(item, size);
     },
 
     /**

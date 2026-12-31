@@ -5,6 +5,7 @@
  */
 
 import { buildPaginationMeta, sendError, sendPaginated, sendSuccess } from '../../utils/apiResponse.js';
+import { photoSizeOf } from '../../utils/photoSize.js';
 import { isSellRequestErrorCode, sellRequestError } from '../../helpers/sell_requests/domain/status.js';
 import {
   acceptInput, closeInput, decisionInput, editInput, evidenceId, listQuery, readInput, reappraisalInput, requestId, revisionInput,
@@ -80,10 +81,10 @@ export function createCustomerSellRequestController({ getApplication }) {
     )),
     decide: handle(async (req, res) => send(res, await call(req, 'decide', idOf(req), validate(decisionInput, req.body)))),
     readInspectionPhoto: handle(async (req, res) => (
-      sendImage(res, await call(req, 'readInspectionPhoto', idOf(req), validate(evidenceId, req.params.photoId)))
+      sendImage(res, await call(req, 'readInspectionPhoto', idOf(req), validate(evidenceId, req.params.photoId), photoSizeOf(req.query)))
     )),
     readHandoverPhoto: handle(async (req, res) => (
-      sendImage(res, await call(req, 'readHandoverPhoto', idOf(req), validate(evidenceId, req.params.photoId)))
+      sendImage(res, await call(req, 'readHandoverPhoto', idOf(req), validate(evidenceId, req.params.photoId), photoSizeOf(req.query)))
     )),
     withdraw: handle(async (req, res) => send(res, await call(req, 'withdraw', idOf(req), validate(closeInput, req.body)))),
   };

@@ -153,8 +153,8 @@ export function createCustomerValuationApplication({
     async removeEvidence(actor, id, evidenceId) {
       return evidence.remove({ assessmentId: id, ownerId: actor.customerId, evidenceId });
     },
-    async readEvidence(actor, id, evidenceId) {
-      return evidence.read({ assessmentId: id, ownerId: actor.customerId, evidenceId });
+    async readEvidence(actor, id, evidenceId, size) {
+      return evidence.read({ assessmentId: id, ownerId: actor.customerId, evidenceId, size });
     },
     submit: (actor, command) => submit(actor, command),
     async getValuationForm(actor, assessmentId) {

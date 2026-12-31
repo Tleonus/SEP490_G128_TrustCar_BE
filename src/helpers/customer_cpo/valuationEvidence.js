@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { QuestionType } from '../inspections/domain/formDefinition.js';
+import { PHOTO_WIDTHS } from '../../utils/photoSize.js';
 
 const imageTypes = { jpeg: 'image/jpeg', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const failure = (code, statusCode) => Object.assign(new Error(code), { code, statusCode });
 
 function detectedFormat(bytes) {
@@ -16,6 +18,25 @@ export function createCloudinaryValuationMedia({
 }) {
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647) {
     throw new TypeError('Invalid customer evidence timeout.');
+  }
+
+  function cdnUrl(publicId, format, width) {
+    return cloudinary.url(publicId, {
+      resource_type: 'image', type: 'authenticated', sign_url: true, secure: true, format,
+      ...(width ? { transformation: [{ width, crop: 'limit', quality: 'auto' }] } : {}),
+    });
+  }
+
+  async function download(url, format, signal) {
+    const response = await fetchImpl(url, { signal, redirect: 'error' });
+    if (!response.ok) throw failure('ASSESSMENT_MEDIA_UNAVAILABLE', 503);
+    const length = Number(response.headers?.get?.('content-length'));
+    if (Number.isFinite(length) && length > MAX_IMAGE_BYTES) throw failure('ASSESSMENT_MEDIA_UNAVAILABLE', 503);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (!imageTypes[format] || bytes.length > MAX_IMAGE_BYTES || detectedFormat(bytes) !== format) {
+      throw failure('ASSESSMENT_MEDIA_UNAVAILABLE', 503);
+    }
+    return { bytes, contentType: imageTypes[format] };
   }
 
   return {
@@ -36,19 +57,25 @@ export function createCloudinaryValuationMedia({
         stream.end(bytes);
       });
     },
-    async read({ publicId, format }) {
-      const signed = cloudinary.utils.private_download_url(publicId, format, {
-        resource_type: 'image', type: 'authenticated', expires_at: Math.floor(Date.now() / 1000) + 60,
-      });
-      const response = await fetchImpl(signed, { signal: AbortSignal.timeout(timeoutMs), redirect: 'error' });
-      if (!response.ok) throw failure('ASSESSMENT_MEDIA_UNAVAILABLE', 503);
-      const length = Number(response.headers?.get?.('content-length'));
-      if (Number.isFinite(length) && length > 5 * 1024 * 1024) throw failure('ASSESSMENT_MEDIA_UNAVAILABLE', 503);
-      const bytes = Buffer.from(await response.arrayBuffer());
-      if (!imageTypes[format] || bytes.length > 5 * 1024 * 1024 || detectedFormat(bytes) !== format) {
-        throw failure('ASSESSMENT_MEDIA_UNAVAILABLE', 503);
+    /**
+     * Reads through the storage CDN. The signed address stays on this server and is never sent to
+     * the browser. If the CDN cannot answer, the original is read through the slower download API.
+     * @param {{ publicId: string, format: string }} item
+     * @param {'thumb'|'view'} [size] Leave out for the original photo.
+     */
+    async read({ publicId, format }, size) {
+      const width = PHOTO_WIDTHS[size];
+      const cdnFormat = width ? 'webp' : format;
+      // Half the time each, so a silent CDN still leaves room for the second way.
+      const patience = Math.ceil(timeoutMs / 2);
+      try {
+        return await download(cdnUrl(publicId, cdnFormat, width), cdnFormat, AbortSignal.timeout(patience));
+      } catch {
+        const signed = cloudinary.utils.private_download_url(publicId, format, {
+          resource_type: 'image', type: 'authenticated', expires_at: Math.floor(Date.now() / 1000) + 60,
+        });
+        return download(signed, format, AbortSignal.timeout(patience));
       }
-      return { bytes, contentType: imageTypes[format] };
     },
     async remove({ publicId }) {
       await cloudinary.uploader.destroy(publicId, { resource_type: 'image', type: 'authenticated', invalidate: true });
@@ -121,11 +148,11 @@ export function createValuationEvidence({ assessments, drafts, templates, polici
       if (!item.shared) await media.remove(item).catch(() => console.error(`Customer photo ${evidenceId} was not deleted from storage.`));
       return { id: evidenceId, fieldId: item.fieldId };
     },
-    async read({ assessmentId, ownerId, evidenceId }) {
+    async read({ assessmentId, ownerId, evidenceId, size }) {
       const draft = await readOwned(assessmentId, ownerId);
       const item = draft.evidence?.find(asset => asset.id === evidenceId);
       if (!item) throw failure('ASSESSMENT_EVIDENCE_NOT_FOUND', 404);
-      return media.read(item);
+      return media.read(item, size);
     },
   };
 }
