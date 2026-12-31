@@ -795,9 +795,10 @@ export const listDepositsForStaff = async ({ query }) => {
 /**
  * a) Finishes car releases interrupted after a deposit was closed (no-transaction mode).
  * b) Closes active holds whose car is no longer RESERVED by them – the car status was
- *    changed outside this flow (e.g. sold via the sales checkout, released manually) or a
+ *    changed outside this flow (e.g. released manually) or a
  *    create request stopped before reserving the car. Only holds older than the grace
  *    period are checked so in-flight requests are not touched. The car is never modified here.
+ * @ears .sdd/features/car-purchase/SPEC.md#REQ-030
  */
 export const reconcileHolds = async () => {
   const { jobBatchSize: limit, reconcileGraceMs } = getDepositSettings();
@@ -815,26 +816,16 @@ export const reconcileHolds = async () => {
 
     const now = new Date();
     const carStatus = car?.status ?? 'MISSING';
-    let set;
-    if (carStatus === CarStatus.SOLD && d.status === DepositStatus.DEPOSIT_PAID) {
-      // Normal case: the sale was closed through the sales checkout, which deducts the deposit.
-      set = {
-        status: DepositStatus.COMPLETED,
-        paymentStatus: DepositPaymentStatus.FULLY_PAID,
-        completedAt: now,
-        reviewRequired: true,
-        reviewNote: 'Xe đã chuyển SOLD qua quy trình chốt đơn – nhân viên đối soát với hợp đồng/Sale Record.',
-      };
-    } else {
-      set = {
-        status: DepositStatus.CANCELLED,
-        paymentStatus: paymentStatusOnClose(d),
-        cancelledAt: now,
-        cancelReason: `Trạng thái xe đã thay đổi ngoài luồng đặt cọc (${carStatus}).`,
-        reviewRequired: d.paymentStatus !== DepositPaymentStatus.UNPAID,
-        reviewNote: d.paymentStatus !== DepositPaymentStatus.UNPAID ? 'Khách đã thanh toán cọc – cần xử lý hoàn cọc.' : null,
-      };
-    }
+    const paid = d.paymentStatus !== DepositPaymentStatus.UNPAID;
+    // Whatever the car became, nobody verified the full payment here: a paid deposit waits for its refund.
+    const set = {
+      status: DepositStatus.CANCELLED,
+      paymentStatus: paymentStatusOnClose(d),
+      cancelledAt: now,
+      cancelReason: `Trạng thái xe đã thay đổi ngoài luồng đặt cọc (${carStatus}).`,
+      reviewRequired: paid,
+      reviewNote: paid ? `Khách đã thanh toán cọc, xe đang là ${carStatus}. Cần kiểm tra và xử lý hoàn cọc.` : null,
+    };
 
     const updated = await repo.transitionDeposit({
       id: d._id,
@@ -867,10 +858,11 @@ export const reconcileHolds = async () => {
  *
  * Side effects (one DB write): the generated `vnpTxnRef` is persisted on the
  * Deposit so `vnpayIpnService` can match the webhook back to the row. The
- * stamp is unique per non-empty value (partial unique index) — regenerating the
- * URL writes a fresh ref, which is fine because only the LATEST txnRef is
- * accepted by the IPN handler.
+ * stamp is unique per non-empty value (partial unique index). Regenerating the URL writes
+ * a fresh ref; the earlier ones are kept in `vnpayTxnRefs`, so a payment made on an older
+ * page is still recognised.
  *
+ * @ears .sdd/features/car-purchase/SPEC.md#REQ-031
  * @param {object} args
  * @param {object} args.user       JWT user (from verifyToken)
  * @param {string} args.depositId  ObjectId string
@@ -941,6 +933,7 @@ export const createVnpayPaymentIntent = async ({ user, depositId, ipAddress }) =
             paymentProvider: PaymentProvider.VNPAY,
             vnpayTxnRef: built.vnpTxnRef,
           },
+          $addToSet: { vnpayTxnRefs: { $each: [deposit.vnpayTxnRef, built.vnpTxnRef].filter(Boolean) } },
           $push: {
             history: historyEntry(
               DepositAction.VNPAY_URL_ISSUED,

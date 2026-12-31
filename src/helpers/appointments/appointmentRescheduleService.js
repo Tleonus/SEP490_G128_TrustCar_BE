@@ -115,7 +115,7 @@ const moveVisit = async ({ visit, scheduledAt, actor, userId, ipAddress, now, pr
   if (scheduledAt.getTime() === visit.scheduledAt.getTime()) throw violationToError({ kind: Violation.DUPLICATE_SLOT }, scheduledAt);
 
   const carIds = open.map((row) => String(row.car));
-  const cars = await assertCarsSellable(carIds, { userId, ipAddress });
+  const cars = await assertCarsSellable(carIds, { customerId: visit.customer, userId, ipAddress });
 
   const { capacity, staffing } = await getCapacityAt(scheduledAt);
   const written = await runWithRetry(() => withTransaction((session) =>

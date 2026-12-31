@@ -90,10 +90,24 @@ export const deleteUnreservedDeposit = (id) =>
 
 export const findDepositById = (id, session = null) => Deposit.findById(id, null, opts(session)).lean();
 
-export const findDepositByVnpayTxnRef = (txnRef) => Deposit.findOne({ vnpayTxnRef: txnRef }).lean();
+/**
+ * Any reference ever issued finds its deposit; older deposits only stored the last one.
+ * @ears .sdd/features/car-purchase/SPEC.md#REQ-031
+ */
+export const issuedTxnRef = (txnRef) => ({ $or: [{ vnpayTxnRef: txnRef }, { vnpayTxnRefs: txnRef }] });
+export const findDepositByVnpayTxnRef = (txnRef) => Deposit.findOne(issuedTxnRef(txnRef)).lean();
 
 export const findActiveHoldByCar = (carId, session = null) =>
   Deposit.findOne({ carId, holdActive: true }, null, opts(session)).lean();
+
+/**
+ * Deposits that explain why these cars are not for sale: the ones holding a car now, and the ones
+ * that sold it.
+ * @ears .sdd/features/car-purchase/SPEC.md#REQ-022
+ */
+export const findHoldsOfCars = (carIds) =>
+  Deposit.find({ carId: { $in: carIds }, $or: [{ holdActive: true }, { status: DepositStatus.COMPLETED }] })
+    .select('carId customerId status holdActive').lean();
 
 export const countActiveHoldsByCustomer = (customerId, session = null) =>
   Deposit.countDocuments({ customerId, holdActive: true }, opts(session));
@@ -156,7 +170,7 @@ export const writeAuditSafe = (entry) => ActivityLog.log(entry);
 export default {
   PUBLIC_CAR_FIELDS, carKeyFilter, findCarByKey, findCarById, reserveCarIfAvailable, releaseCarIfHeldBy,
   sellCarIfHeldBy, findActiveCustomer, touchCustomer, findCustomersByIds, createDeposit, deleteUnreservedDeposit,
-  findDepositById, findDepositByVnpayTxnRef, findActiveHoldByCar, countActiveHoldsByCustomer, transitionDeposit, revertDeposit,
+  findDepositById, findDepositByVnpayTxnRef, findActiveHoldByCar, findHoldsOfCars, countActiveHoldsByCustomer, transitionDeposit, revertDeposit,
   markCarReleased, findDueExpirations, findPendingReleases, findActiveHoldsOlderThan, listDeposits,
   writeAudit, writeAuditSafe,
 };

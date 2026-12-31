@@ -165,7 +165,7 @@ export const changeVisitStatus = async ({
   if (!canTransition(deriveVisitStatus(visit.rows), status, visit.scheduledAt, now)) throw fail(MSG.MSG81);
 
   const open = visit.rows.filter(isOpenRow);
-  if (status === AppointmentStatus.CONFIRMED) await assertCarsSellable(open.map((row) => row.car), { userId, ipAddress });
+  if (status === AppointmentStatus.CONFIRMED) await assertCarsSellable(open.map((row) => row.car), { customerId: visit.customer, userId, ipAddress });
 
   const update = await Appointment.updateMany(
     { _id: { $in: open.map((row) => row._id) }, status: { $in: OPEN_STATUSES }, isActive: true },

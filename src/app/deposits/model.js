@@ -41,6 +41,17 @@ const DepositHistorySchema = new Schema(
   { _id: false, versionKey: false },
 );
 
+const ExtraPaymentSchema = new Schema(
+  {
+    txnRef: { type: String, required: true, maxlength: 100 },
+    transactionNo: { type: String, required: true, maxlength: 50 },
+    amount: { type: Number, required: true, min: 1 },
+    bankCode: { type: String, maxlength: 20, default: null },
+    receivedAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
 const DepositSchema = new Schema(
   {
     depositCode: { type: String, required: true, trim: true, uppercase: true },
@@ -102,6 +113,10 @@ const DepositSchema = new Schema(
     // a MANUAL deposit never sets it (default null), and null is EXCLUDED by the partial
     // filter below, so any number of un-paid deposits can coexist.
     vnpayTxnRef: { type: String, trim: true, maxlength: 100, default: null },
+    // Every vnp_TxnRef ever issued for this deposit: the customer may pay on an older page.
+    vnpayTxnRefs: { type: [{ type: String, trim: true, maxlength: 100 }], default: undefined },
+    // Money received on top of the deposit (the same deposit paid twice); to be refunded.
+    extraPayments: { type: [ExtraPaymentSchema], default: undefined },
     // vnp_TransactionNo — VNPay's own transaction id, only known after a successful payment.
     vnpayTransactionNo: { type: String, trim: true, maxlength: 50, default: null },
     // vnp_BankCode — the bank the customer actually used (NCB, VCB, …). Used for display only.
