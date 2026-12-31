@@ -55,7 +55,7 @@ describe('answering an offer', () => {
     const update = repository.updateIfCurrent;
     repository.updateIfCurrent = async (...args) => {
       repository.updateIfCurrent = update;
-      await staff.offer(inspector, id, { version: 1, ...finishedInspection, priceVnd: 1000000 });
+      await staff.offer(inspector, id, { version: 1, ...finishedInspection, priceVnd: 400000000 });
       return update(...args);
     };
     await expect(actions.decide(customer, id, answer('SELL'))).rejects.toMatchObject(changed);

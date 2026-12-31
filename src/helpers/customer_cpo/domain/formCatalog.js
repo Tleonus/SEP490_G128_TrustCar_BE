@@ -5,12 +5,13 @@
  */
 
 import { QuestionType } from '../../inspections/domain/formDefinition.js';
-import { withPhotoCatalog } from './photoCatalog.js';
-import { commentIdsOf, describeCriterion, FieldGroup, OTHER_CRITERIA, OTHER_PHOTOS } from './selfAssessmentCatalog.js';
+import { PHOTO_CATALOG, withPhotoCatalog } from './photoCatalog.js';
+import { commentIdsOf, describeCriterion, FieldGroup, OTHER_CRITERIA, OTHER_PHOTOS, photoNoteOf } from './selfAssessmentCatalog.js';
 import { VEHICLE_CATALOG, VEHICLE_TYPE_FIELD, VEHICLE_TYPE_QUESTION } from './vehicleCatalog.js';
 
 const VEHICLE_BASICS = new Set(['make', 'model', 'variant', 'year', 'mileage']);
-const added = [VEHICLE_TYPE_QUESTION, ...VEHICLE_CATALOG, ...OTHER_CRITERIA, ...OTHER_PHOTOS];
+const PHOTO_NOTES = Object.freeze(PHOTO_CATALOG.map(photoNoteOf));
+const added = [VEHICLE_TYPE_QUESTION, ...VEHICLE_CATALOG, ...OTHER_CRITERIA, ...PHOTO_NOTES, ...OTHER_PHOTOS];
 
 /** Questions the showroom scores, by the id of their answer. */
 const criteriaByField = policy => new Map(Object.entries(policy.criteria ?? {})
@@ -22,6 +23,7 @@ const criteriaByField = policy => new Map(Object.entries(policy.criteria ?? {})
  * never needs a change on a server. A configured question with a catalog id gives way to it.
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-122
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-127
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-155
  */
 export function withFormCatalog(policy) {
   const withPhotos = withPhotoCatalog(policy);
@@ -36,7 +38,7 @@ export function withFormCatalog(policy) {
   const [questions, photos] = [configured.slice(0, firstPhoto), configured.slice(firstPhoto)];
   return {
     ...withPhotos,
-    fields: [VEHICLE_TYPE_QUESTION, ...questions, ...VEHICLE_CATALOG, ...OTHER_CRITERIA, ...photos, ...OTHER_PHOTOS],
+    fields: [VEHICLE_TYPE_QUESTION, ...questions, ...VEHICLE_CATALOG, ...OTHER_CRITERIA, ...photos, ...PHOTO_NOTES, ...OTHER_PHOTOS],
   };
 }
 

@@ -109,10 +109,10 @@ export function createInspectionActions({ tools, media, templates, notify, now, 
       return present(updated);
     },
 
-    async readInspectionPhoto(_actor, id, photoId) {
+    async readInspectionPhoto(_actor, id, photoId, size) {
       const photo = (await read(id)).inspection?.photos.find(item => item.id === photoId);
       if (!photo) throw sellRequestError('SELL_REQUEST_NOT_FOUND');
-      return media.read(photo);
+      return media.read(photo, size);
     },
 
     /**

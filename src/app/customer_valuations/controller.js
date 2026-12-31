@@ -5,6 +5,7 @@
  */
 
 import { sendError, sendSuccess } from '../../utils/apiResponse.js';
+import { photoSizeOf } from '../../utils/photoSize.js';
 import {
   createInput, editInput, estimateInput, historyQuery, key, requestError, submitInput, templateKey, validate,
 } from './validator.js';
@@ -97,7 +98,8 @@ export function createCustomerValuationController({ getApplication }) {
         validate(key, req.body?.fieldId), req.file), 201)
     )),
     readEvidence: handle(async (req, res) => {
-      const { bytes, contentType } = await invoke(req, 'readEvidence', ownedId(req), validate(key, req.params.evidenceId));
+      const { bytes, contentType } = await invoke(req, 'readEvidence', ownedId(req),
+        validate(key, req.params.evidenceId), photoSizeOf(req.query));
       res.type(contentType).set('X-Content-Type-Options', 'nosniff').send(bytes);
     }),
     removeEvidence: handle(async (req, res) => (

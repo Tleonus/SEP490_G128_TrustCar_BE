@@ -5,6 +5,7 @@
 
 import { sellRequestError } from '../../helpers/sell_requests/domain/status.js';
 import { handle, idOf, send, sendImage } from '../customer_sell_requests/controller.js';
+import { photoSizeOf } from '../../utils/photoSize.js';
 import {
   assigneeInput, closeInput, contractInput, evidenceId, paymentInput, signatureInput, validate, validateQuery, versionInput,
 } from './validator.js';
@@ -34,7 +35,7 @@ export function createContractHandlers({ call, change }) {
       return send(res, await call(req, 'removeContractPage', idOf(req), pageId, validateQuery(versionInput, req.query)));
     }),
     readContractPage: handle(async (req, res) => {
-      sendImage(res, await call(req, 'readContractPage', idOf(req), validate(evidenceId, req.params.pageId)));
+      sendImage(res, await call(req, 'readContractPage', idOf(req), validate(evidenceId, req.params.pageId), photoSizeOf(req.query)));
     }),
   };
 }

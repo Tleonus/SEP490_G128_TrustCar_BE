@@ -8,9 +8,9 @@
 import { isValidVietnamesePhone, normalizePhone } from '../../../utils/validators.js';
 import { sellRequestError } from './status.js';
 import { latestOffer } from './offer.js';
-import { MAX_MILEAGE } from './inspection.js';
+import { brokenRules, isMarketPrice, isModelYear, isOwnerName, MAX_MILEAGE, vehicleIdRules } from './fieldRules.js';
 import { isPrice } from './quote.js';
-import { dateKey, visitDayRange } from './visitTime.js';
+import { dateKey, isRealDay } from './visitTime.js';
 
 export const MAX_CONTRACT_VERSIONS = 20;
 export const MAX_CONTRACT_PAGES = 10;
@@ -73,16 +73,26 @@ export function readFields(input, fieldReaders, { complete, optional }) {
   return { values, wrong };
 }
 
+/** What the Manager gets must also look right; a draft keeps whatever is half typed. */
+const wrongShapes = (terms, now) => brokenRules(terms, {
+  ownerName: isOwnerName, year: year => isModelYear(year, now), minPriceVnd: isMarketPrice, ...vehicleIdRules,
+});
+
 /**
  * A draft may miss anything but may not hold unusable values; `complete` is what the Manager gets.
  * The error lists every field to correct.
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-074
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-076
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-083
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-146
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-152
  */
-export function normalizeTerms(input, { complete = false } = {}) {
+export function normalizeTerms(input, { complete = false, now } = {}) {
   const { values: terms, wrong } = readFields(input, readers, { complete, optional: optionalFields });
-  if (complete) wrong.push(...moneyErrors(terms).filter(field => !wrong.includes(field)));
+  if (complete) {
+    const found = new Set([...moneyErrors(terms), ...wrongShapes(terms, now)]);
+    wrong.push(...[...found].filter(field => !wrong.includes(field)));
+  }
   if (wrong.length > 0) throw sellRequestError('VALIDATION_ERROR', wrong);
   return terms;
 }
@@ -133,10 +143,13 @@ export function requirePageRoom({ pages }) {
   if (pages.length >= MAX_CONTRACT_PAGES) throw sellRequestError('VALIDATION_ERROR');
 }
 
-/** A calendar day in Vietnam that is not in the future. */
-export function requirePastDay(value, now, field) {
-  visitDayRange(value);
-  if (value > dateKey(now)) throw sellRequestError('VALIDATION_ERROR', [field]);
+/**
+ * A real calendar day in Vietnam, from `from` to today.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-151
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-153
+ */
+export function requirePastDay(value, { from, now, field }) {
+  if (!isRealDay(value) || value < from || value > dateKey(now)) throw sellRequestError('VALIDATION_ERROR', [field]);
   return value;
 }
 
@@ -148,7 +161,6 @@ export function buildSignature(record, { contractVersion, signedOn }, { by, at, 
   const approved = approvedContract(record);
   if (approved?.version !== contractVersion) throw sellRequestError('SELL_REQUEST_STATE_CONFLICT');
   if (record.contract.pages.length === 0) throw sellRequestError('CONTRACT_PAGES_REQUIRED');
-  requirePastDay(signedOn, now, 'signedOn');
-  if (signedOn < dateKey(Date.parse(approved.decidedAt))) throw sellRequestError('VALIDATION_ERROR', ['signedOn']);
+  requirePastDay(signedOn, { from: dateKey(Date.parse(approved.decidedAt)), now, field: 'signedOn' });
   return { version: contractVersion, signedOn, by, at };
 }

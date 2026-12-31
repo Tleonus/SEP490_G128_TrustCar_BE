@@ -30,7 +30,13 @@ describe('Self-assessment form catalog', () => {
     expect(fields.size).toBe(form.fields.length);
     expect(form.fields.length).toBeLessThanOrEqual(120);
     expect(form.fields.filter(({ group }) => group === 'SELF_OTHER')).toHaveLength(10);
-    expect(form.fields.filter(({ group }) => group === 'PHOTO_OTHER')).toHaveLength(10);
+    expect(form.fields.filter(({ group }) => group === 'PHOTO_OTHER')).toHaveLength(15);
+    const notes = form.fields.filter(({ group }) => group === 'PHOTO');
+    expect(notes).toHaveLength(18);
+    expect(notes[0]).toEqual({
+      id: 'note_photo_front', label: 'Ghi chú ảnh: Đầu xe', type: 'TEXT', required: false, config: { maxLength: 300 },
+      group: 'PHOTO', part: 'note', about: 'photo_front',
+    });
   });
 
   test('asks each type only for what fits it', async () => {

@@ -148,6 +148,14 @@ describe('the Manager decides', () => {
     await expect(actions.approveContract(otherManager, id, { version: 4 })).resolves.toMatchObject({ status: 'CONTRACT_APPROVED' });
   });
 
+  test('a version sent before the stricter rules is still approved and printed', async () => {
+    const old = approvedRecord({ vin: '123', plate: 'ABC', year: 1975, minPriceVnd: 9000000 });
+    old.contract.versions[0].status = 'PENDING';
+    const { id } = await create({ ...old, status: 'CONTRACT_REVIEW' });
+    await actions.approveContract(otherManager, id, { version: 1 });
+    expect(await actions.printContract(sales, id)).toMatchObject({ terms: { vin: '123', plate: 'ABC', year: 1975 } });
+  });
+
   test('only an approved version prints, and reopening withdraws it with its pages', async () => {
     const pending = await submitted();
     await expect(actions.printContract(sales, pending)).rejects.toMatchObject(code('SELL_REQUEST_STATE_CONFLICT'));

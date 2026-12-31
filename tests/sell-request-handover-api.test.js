@@ -55,7 +55,7 @@ describe('what delivery staff may see', () => {
       const [list, detail] = [await delivery.get(STAFF), await delivery.get(`${STAFF}/${id}`)];
       expect([list.body.meta.total, detail.status]).toEqual([1, 200]);
       expect(list.text + detail.text).not.toMatch(secrets);
-      expect(detail.body.data).toMatchObject({ customerName: 'Khách Một', contactPhone: '0900000001', vehicle: { plate: '30A-000.01', vin: 'TESTVIN0001' }, signedOn: '2026-12-29' });
+      expect(detail.body.data).toMatchObject({ customerName: 'Khách Một', contactPhone: '0900000001', vehicle: { plate: '30A-000.01', vin: 'TESTVN00000000001' }, signedOn: '2026-12-29' });
       const { contract, inspection } = await api.repository.findById(id);
       for (const path of [`contract/pages/${contract.pages[0].id}`, 'contract/print', `inspection/photos/${inspection.photos[0].id}`, 'evidence/file-photo_front']) {
         expect((await delivery.get(`${STAFF}/${id}/${path}`)).status).toBe(403);
@@ -106,16 +106,16 @@ describe('what delivery staff may see', () => {
 describe('other staff', () => {
   test('the contract handler reads the record, another salesperson and the inspector only that it happened', async () => {
     const api = sellRequestApi();
-    const id = await inHandoverReview(api, { vin: 'KHUNGKHAC', condition: 'ghi chú tình trạng' });
+    const id = await inHandoverReview(api, { vin: 'KHACVN00000000001', condition: 'ghi chú tình trạng' });
     await api.as('manager').post(urlOf(id, 'rejection'), { version: 24, reason: 'lý do trả lại' });
     const own = (await api.as('sales').get(`${STAFF}/${id}`)).body.data;
     expect(own.handover.versions[0]).toMatchObject({ status: 'REJECTED', reason: 'lý do trả lại' });
-    expect(own.handover.comparison[1]).toEqual({ field: 'vin', contract: 'TESTVIN0001', handover: 'KHUNGKHAC', result: 'MISMATCH' });
+    expect(own.handover.comparison[1]).toEqual({ field: 'vin', contract: 'TESTVN00000000001', handover: 'KHACVN00000000001', result: 'MISMATCH' });
     for (const user of ['otherSales', 'inspector']) {
       const { body, text } = await api.as(user).get(`${STAFF}/${id}`);
       expect(body.data).toMatchObject({ handover: null, contract: null, handoverHandler: { name: 'Giao xe' } });
       expect(body.data.history.at(-1)).toMatchObject({ action: 'REJECT_HANDOVER', reason: null, detail: null });
-      expect(text).not.toMatch(/lý do trả lại|KHUNGKHAC|ghi chú tình trạng/);
+      expect(text).not.toMatch(/lý do trả lại|KHACVN00000000001|ghi chú tình trạng/);
     }
   });
 

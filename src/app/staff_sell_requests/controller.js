@@ -7,6 +7,7 @@ import { sellRequestError } from '../../helpers/sell_requests/domain/status.js';
 import { createContractHandlers } from './contractController.js';
 import { createHandoverHandlers } from './handoverController.js';
 import { guard, handle, idOf, send, sendImage, sendPage } from '../customer_sell_requests/controller.js';
+import { photoSizeOf } from '../../utils/photoSize.js';
 import {
   arrivalInput, assigneeInput, closeInput, evidenceId, inspectionInput, offerInput, photoInput, reviewInput,
   staffListQuery, validate, validateQuery, versionInput,
@@ -34,7 +35,7 @@ export function createStaffSellRequestController({ getApplication }) {
     }),
     get: handle(async (req, res) => send(res, await call(req, 'get', idOf(req)))),
     readEvidence: handle(async (req, res) => {
-      sendImage(res, await call(req, 'readEvidence', idOf(req), validate(evidenceId, req.params.evidenceId)));
+      sendImage(res, await call(req, 'readEvidence', idOf(req), validate(evidenceId, req.params.evidenceId), photoSizeOf(req.query)));
     }),
     claim: change('claim', versionInput),
     reassign: change('reassign', assigneeInput),
@@ -56,7 +57,7 @@ export function createStaffSellRequestController({ getApplication }) {
       return send(res, await call(req, 'removeInspectionPhoto', idOf(req), photoId, validateQuery(versionInput, req.query)));
     }),
     readInspectionPhoto: handle(async (req, res) => {
-      sendImage(res, await call(req, 'readInspectionPhoto', idOf(req), validate(evidenceId, req.params.photoId)));
+      sendImage(res, await call(req, 'readInspectionPhoto', idOf(req), validate(evidenceId, req.params.photoId), photoSizeOf(req.query)));
     }),
     offer: change('offer', offerInput),
     returnCar: change('returnCar', closeInput),

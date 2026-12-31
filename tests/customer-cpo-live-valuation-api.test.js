@@ -41,7 +41,7 @@ function memoryCollection() {
       if (Object.hasOwn(value, '$ne')) return field !== value.$ne && field !== undefined;
       if (Object.hasOwn(value, '$type')) return typeof field === value.$type;
     }
-    return field === value;
+    return value === null ? field == null : field === value;
   });
   const matching = filter => {
     const record = records.get(filter._id);
@@ -226,6 +226,7 @@ describe('Customer vehicle assessment API', () => {
         id: 'assessment-2', templateKey: 'GASOLINE', submittedAt: '2026-11-30T08:00:00.000Z',
         assessmentStatus: PreliminaryAssessmentResult.NEEDS_INFORMATION,
         vehicle: { make: answers.make, model: 'Model Two', year: answers.year, mileage: answers.mileage },
+        openRequest: null,
       }],
       nextCursor: expect.any(String),
     });

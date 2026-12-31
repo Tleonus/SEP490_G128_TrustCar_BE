@@ -44,13 +44,13 @@ export function createHandoverFiles({ tools, media, pageMedia, now, makeId = ran
     return present(updated, actor);
   }
 
-  async function readFile(actor, id, { list, store, fileId }) {
+  async function readFile(actor, id, { list, store, fileId, size }) {
     const record = await readFor(actor, id);
     if (!seesHandover(actor, record)) throw sellRequestError('FORBIDDEN');
     const holders = record.handover ? [record.handover, ...record.handover.versions] : [];
     const file = holders.flatMap(holder => holder[list]).find(item => item.id === fileId);
     if (!file) throw sellRequestError('SELL_REQUEST_NOT_FOUND');
-    return store.read(file);
+    return store.read(file, size);
   }
 
   const actions = {
@@ -66,7 +66,7 @@ export function createHandoverFiles({ tools, media, pageMedia, now, makeId = ran
       return remove(actor, record, { list: 'photos', store: media, fileId });
     },
 
-    readHandoverPhoto: (actor, id, fileId) => readFile(actor, id, { list: 'photos', store: media, fileId }),
+    readHandoverPhoto: (actor, id, fileId, size) => readFile(actor, id, { list: 'photos', store: media, fileId, size }),
 
     /** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-103 */
     async printHandover(actor, id) {
@@ -89,7 +89,7 @@ export function createHandoverFiles({ tools, media, pageMedia, now, makeId = ran
       return remove(actor, record, { list: 'pages', store: pageMedia, fileId });
     },
 
-    readHandoverPage: (actor, id, fileId) => readFile(actor, id, { list: 'pages', store: pageMedia, fileId }),
+    readHandoverPage: (actor, id, fileId, size) => readFile(actor, id, { list: 'pages', store: pageMedia, fileId, size }),
   };
 
   return { actions, discardPages: pages => Promise.all(pages.map(page => discard(pageMedia, page))) };

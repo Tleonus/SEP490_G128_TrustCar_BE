@@ -21,7 +21,7 @@ describe('sell request e-mail', () => {
     const mail = createSellRequestNotifier({ findContact: async () => contact, send });
     mail.notify({ event, request: {
       ...request, closedReason: 'Xe ngập nước', offers: [{ priceVnd: 425000000 }], decision: { priceVnd: 425000000 }, payments: [{ amountVnd: 7000000, reference: 'FT01' }],
-      handover: { versions: [{ content: { plate: '30A-000.01', vin: 'TESTVIN0001', condition: 'Xước cản sau' }, status: 'APPROVED' }] },
+      handover: { versions: [{ content: { plate: '30A-000.01', vin: 'TESTVN00000000001', condition: 'Xước cản sau' }, status: 'APPROVED' }] },
     } });
     await mail.settle();
     const [message] = send.mock.calls[0];
@@ -50,7 +50,7 @@ describe('sell request e-mail', () => {
     const { ownerId, requestRef, ...data } = sellRequestRecord({ status: 'IN_REVIEW', assignee: { id: 'm', name: 'M' } });
     const { id } = await repository.createIfAbsent({ ownerId, requestRef }, data);
     await actions.quote({ id: 'm', name: 'M', roles: ['MANAGER'] }, id, {
-      version: 1, checklist: reviewedChecklist, range: { minVnd: 1, maxVnd: 2 },
+      version: 1, checklist: reviewedChecklist, priceVnd: 430000000,
     });
     await mail.settle();
     expect(await repository.findById(id)).toMatchObject({ status: 'QUOTED', quotes: [{ version: 1 }], history: [{}, { action: 'QUOTE' }] });

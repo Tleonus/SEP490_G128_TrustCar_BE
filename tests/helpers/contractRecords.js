@@ -3,7 +3,7 @@ import { offeredRecord } from './fakeSellRequests.js';
 /** Invented values only. */
 export const contractTerms = {
   ownerName: 'Khách Một', ownerPhone: '0900000001', make: 'Mazda', model: 'CX-5', variant: 'Premium', year: 2021,
-  color: 'Trắng', mileage: 42000, plate: '30A-000.01', vin: 'TESTVIN0001', engineNumber: 'TESTENGINE01',
+  color: 'Trắng', mileage: 42000, plate: '30A-000.01', vin: 'TESTVN00000000001', engineNumber: 'TESTENGINE01',
   location: 'AT_SHOWROOM', minPriceVnd: 420000000, feeVnd: 15000000, payableVnd: 7000000, durationDays: 90, extraTerms: null,
 };
 export const showroom = { name: 'Showroom Thử', address: 'Địa chỉ thử', phone: '0900000002' };

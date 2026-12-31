@@ -14,21 +14,29 @@ const positiveInteger = Joi.number().integer().positive().max(Number.MAX_SAFE_IN
 const version = positiveInteger.required();
 const text = Joi.string().allow('', null);
 
+/** The limits are checked by the domain, which names the field. */
+const price = Joi.number().allow(null);
+
 export const requestId = Joi.string().hex().length(64).required();
 export const evidenceId = key.required();
 
 export const submitInput = Joi.object({
-  assessmentId: key.required(), requestRef: key.required(), contactPhone: Joi.string().max(30).required(),
-  desiredPriceVnd: positiveInteger.allow(null),
+  assessmentId: key.required(), requestRef: key.required(), contactPhone: Joi.string().max(30).required(), desiredPriceVnd: price,
 }).required();
+/** `restart` puts a copy already being edited back to what was sent. */
+export const revisionInput = Joi.object({ version, restart: Joi.boolean().default(false) }).required();
+export const editInput = Joi.object({
+  version, assessmentId: key.required(), contactPhone: Joi.string().max(30).required(), desiredPriceVnd: price,
+}).required();
+export const reappraisalInput = Joi.object({ version, quoteVersion: version, reason: text, desiredPriceVnd: price }).required();
+export const readInput = Joi.object({ until: Joi.string().isoDate().max(40).required() }).required();
 export const acceptInput = Joi.object({ version, quoteVersion: version, visitAt: Joi.string().max(40).required() }).required();
 export const visitInput = Joi.object({ version, visitAt: Joi.string().max(40).required() }).required();
 export const closeInput = Joi.object({ version, reason: text }).required();
 export const versionInput = Joi.object({ version }).required();
 export const assigneeInput = Joi.object({ version, assigneeId: Joi.string().hex().length(24).required() }).required();
 export const reviewInput = Joi.object({
-  version, note: text, checklist: Joi.array().required(),
-  range: Joi.object({ minVnd: Joi.number().allow(null), maxVnd: Joi.number().allow(null) }).allow(null),
+  version, note: text, checklist: Joi.array().required(), priceVnd: price,
 }).required();
 
 export const decisionInput = Joi.object({

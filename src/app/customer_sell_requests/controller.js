@@ -5,9 +5,11 @@
  */
 
 import { buildPaginationMeta, sendError, sendPaginated, sendSuccess } from '../../utils/apiResponse.js';
+import { photoSizeOf } from '../../utils/photoSize.js';
 import { isSellRequestErrorCode, sellRequestError } from '../../helpers/sell_requests/domain/status.js';
 import {
-  acceptInput, closeInput, decisionInput, evidenceId, listQuery, requestId, submitInput, validate, validateQuery, visitInput,
+  acceptInput, closeInput, decisionInput, editInput, evidenceId, listQuery, readInput, reappraisalInput, requestId, revisionInput,
+  submitInput, validate, validateQuery, visitInput,
 } from './validator.js';
 
 export const handle = action => (req, res, next) => Promise.resolve().then(() => action(req, res)).catch(next);
@@ -66,16 +68,23 @@ export function createCustomerSellRequestController({ getApplication }) {
       return sendPage(res, await call(req, 'list', paging), paging);
     }),
     get: handle(async (req, res) => send(res, await call(req, 'get', idOf(req)))),
+    edit: handle(async (req, res) => send(res, await call(req, 'edit', idOf(req), validate(editInput, req.body)))),
+    openRevision: handle(async (req, res) => send(res, await call(req, 'openRevision', idOf(req), validate(revisionInput, req.body)))),
+    requestReappraisal: handle(async (req, res) => (
+      send(res, await call(req, 'requestReappraisal', idOf(req), validate(reappraisalInput, req.body)))
+    )),
+    notifications: handle(async (req, res) => send(res, await call(req, 'notifications'))),
+    readNotifications: handle(async (req, res) => send(res, await call(req, 'readNotifications', validate(readInput, req.body)))),
     accept: handle(async (req, res) => send(res, await call(req, 'accept', idOf(req), validate(acceptInput, req.body)))),
     reschedule: handle(async (req, res) => (
       send(res, await call(req, 'reschedule', idOf(req), validate(visitInput, req.body)))
     )),
     decide: handle(async (req, res) => send(res, await call(req, 'decide', idOf(req), validate(decisionInput, req.body)))),
     readInspectionPhoto: handle(async (req, res) => (
-      sendImage(res, await call(req, 'readInspectionPhoto', idOf(req), validate(evidenceId, req.params.photoId)))
+      sendImage(res, await call(req, 'readInspectionPhoto', idOf(req), validate(evidenceId, req.params.photoId), photoSizeOf(req.query)))
     )),
     readHandoverPhoto: handle(async (req, res) => (
-      sendImage(res, await call(req, 'readHandoverPhoto', idOf(req), validate(evidenceId, req.params.photoId)))
+      sendImage(res, await call(req, 'readHandoverPhoto', idOf(req), validate(evidenceId, req.params.photoId), photoSizeOf(req.query)))
     )),
     withdraw: handle(async (req, res) => send(res, await call(req, 'withdraw', idOf(req), validate(closeInput, req.body)))),
   };

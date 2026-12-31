@@ -47,8 +47,8 @@ describe('inspection API', () => {
     expect((await api.as('otherCustomer').get(CUSTOMER + path)).status).toBe(404);
     const { offer } = (await api.as('customer').get(`${CUSTOMER}/${id}`)).body.data;
     expect(offer).toEqual({
-      version: 1, offeredAt: visitAt, priceVnd: 425000000, mileage: 42000, note: 'Xe đúng mô tả', notice: 'Showroom chỉ mua sau khi Manager duyệt.',
-      items: [{ id: 'ENGINE', label: 'Động cơ', result: 'PASS', note: null }, { id: 'BRAKE', label: 'Phanh', result: 'FAIL', note: 'Mòn má phanh' }],
+      version: 1, offeredAt: visitAt, priceVnd: 425000000, averageScore: 6, mileage: 42000, note: 'Xe đúng mô tả', notice: 'Showroom chỉ mua sau khi Manager duyệt.',
+      items: [{ id: 'ENGINE', label: 'Động cơ', score: 8, result: 'PASS', note: null }, { id: 'BRAKE', label: 'Phanh', score: 4, result: 'FAIL', note: 'Mòn má phanh' }],
       photos: [photo],
     });
   });

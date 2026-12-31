@@ -7,9 +7,11 @@
 import { Roles } from '../../../constants/appConstants.js';
 import { SellRequestAction, sellRequestError } from '../domain/status.js';
 import { buildChecklist, normalizeChecklist } from '../domain/checklist.js';
-import { nextQuoteVersion, normalizeNote, normalizeRange } from '../domain/quote.js';
+import { nextQuoteVersion, normalizeNote, normalizePrice } from '../domain/quote.js';
+import { scoreSummary } from '../domain/score.js';
 import { DELIVERY_STATUSES } from '../domain/handover.js';
 import { visitDayRange } from '../domain/visitTime.js';
+import { photoItemsOf } from '../assessmentView.js';
 import { deliverySummary } from '../handoverViews.js';
 import { staffSummary } from '../views.js';
 import { createContractActions } from './contractActions.js';
@@ -50,39 +52,42 @@ export function createStaffSellRequestActions({
       }, { page, limit });
       if (limited) return { items: items.map(deliverySummary), total };
       const names = await namesOf(items);
-      return { items: items.map(record => staffSummary(record, names.get(record.ownerId) ?? null)), total };
+      return { items: items.map(record => staffSummary(record, names.get(record.ownerId) ?? null, now())), total };
     },
 
     async get(actor, id) {
       return present(await readFor(actor, id), actor);
     },
 
-    async readEvidence(_actor, id, evidenceId) {
+    async readEvidence(_actor, id, evidenceId, size) {
       const { assessmentSnapshot } = await read(id);
       const item = assessmentSnapshot.evidence?.find(asset => asset.id === evidenceId);
       if (!item) throw sellRequestError('SELL_REQUEST_NOT_FOUND');
-      return media.read(item);
+      return media.read(item, size);
     },
 
     /**
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-009
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-010
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-139
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-176
      */
     async claim(actor, id, { version }) {
       if (!canHandle(actor.roles)) throw sellRequestError('FORBIDDEN');
       const { record, status } = await open(actor, id, CLAIM, version);
-      const suggested = record.valuationSnapshot?.range;
-      const range = normalizeRange(suggested?.minVnd > 0 ? suggested : null);
-      const draft = { checklist: buildChecklist(record.assessmentSnapshot), note: null, range };
-      return present(await apply(actor, record, CLAIM, {
-        set: { status, assignee: person(actor), draft }, at: timestamp(),
-      }));
+      const draft = {
+        checklist: buildChecklist(record.assessmentSnapshot, photoItemsOf(record.assessmentSnapshot)), note: null, priceVnd: null,
+      };
+      const updated = await apply(actor, record, CLAIM, { set: { status, assignee: person(actor), draft }, at: timestamp() });
+      notify({ event: 'CLAIMED', request: updated });
+      return present(updated);
     },
 
     /** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-011 */
-    async saveReview(actor, id, { version, checklist, note, range }) {
+    async saveReview(actor, id, { version, checklist, note, priceVnd }) {
       const { record } = await open(actor, id, SAVE_REVIEW, version);
-      const draft = { checklist: normalizeChecklist(checklist), note: normalizeNote(note), range: normalizeRange(range) };
+      const photoItems = photoItemsOf(record.assessmentSnapshot);
+      const draft = { checklist: normalizeChecklist(checklist, { photoItems }), note: normalizeNote(note), priceVnd: normalizePrice(priceVnd) };
       return present(await apply(actor, record, SAVE_REVIEW, { set: { draft }, at: timestamp() }));
     },
 
@@ -90,14 +95,16 @@ export function createStaffSellRequestActions({
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-013
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-014
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-015
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-158
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-163
      */
-    async quote(actor, id, { version, checklist, note, range }) {
+    async quote(actor, id, { version, checklist, note, priceVnd }) {
       const { record, status } = await open(actor, id, QUOTE, version);
       const at = timestamp();
+      const items = normalizeChecklist(checklist, { complete: true, photoItems: photoItemsOf(record.assessmentSnapshot) });
       const quote = {
-        version: nextQuoteVersion(record),
-        checklist: normalizeChecklist(checklist, { complete: true }),
-        range: normalizeRange(range, { complete: true }),
+        version: nextQuoteVersion(record), checklist: items, ...scoreSummary(items),
+        priceVnd: normalizePrice(priceVnd, { complete: true }),
         note: normalizeNote(note), quotedBy: person(actor), quotedAt: at,
       };
       const updated = await apply(actor, record, QUOTE, {

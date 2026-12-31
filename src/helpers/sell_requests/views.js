@@ -6,8 +6,10 @@
 
 import { latestQuote, QUOTE_NOTICE } from './domain/quote.js';
 import { latestOffer, OFFER_NOTICE } from './domain/offer.js';
+import { MAX_REAPPRAISALS, reappraisalsOf } from './domain/reappraisal.js';
+import { isOverdue } from './domain/reviewDeadline.js';
 import { SellRequestAction } from './domain/status.js';
-import { answersOf, assessmentGroups, photosOf } from './assessmentView.js';
+import { answersOf, assessmentGroups, photoReviewOf, photosOf } from './assessmentView.js';
 import { customerHandover, handoverHandlerOf, staffHandover } from './handoverViews.js';
 import { contractHandlerOf, customerContract, historyFor, staffContract } from './contractViews.js';
 
@@ -28,8 +30,24 @@ const vehicleOf = record => {
   return Object.fromEntries(vehicleFields.map(field => [field, answers[field] ?? null]));
 };
 const visitOf = ({ visit }) => (visit ? { scheduledAt: visit.scheduledAt } : null);
-const checklistOf = items => items.map(({ id, label, result }) => ({ id, label, result }));
+const itemsOf = items => items.map(({ id, label, score = null, result, note = null }) => ({ id, label, score, result, note }));
 const rangeOf = range => ({ minVnd: range?.minVnd ?? null, maxVnd: range?.maxVnd ?? null });
+
+/**
+ * Results sent before the showroom named one price keep their range and have no scores.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-159
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-179
+ */
+const resultOf = ({ version, quotedAt, priceVnd = null, range = null, averageScore = null, scoredCount = 0, needsVisitCount = 0, checklist, note }) => ({
+  version, quotedAt, priceVnd, range: range && rangeOf(range), averageScore, scoredCount, needsVisitCount,
+  checklist: itemsOf(checklist), note,
+});
+
+/** The prices reach staff only: the customer already knows their own. */
+const reappraisalOf = (record, view) => {
+  const requests = reappraisalsOf(record);
+  return { used: requests.length, max: MAX_REAPPRAISALS, requests: requests.map(view) };
+};
 
 function summary(record) {
   const { id, code, status, version, receivedAt, updatedAt } = record;
@@ -43,11 +61,11 @@ export const customerSummary = summary;
 function customerOffer(record) {
   const offer = latestOffer(record);
   if (!offer) return null;
-  const { version, offeredAt, priceVnd, mileage, note, items, photoIds } = offer;
+  const { version, offeredAt, priceVnd, mileage, note, items, photoIds, averageScore = null } = offer;
   const photos = record.inspection.photos.filter(({ id }) => photoIds.includes(id));
   return {
-    version, offeredAt, priceVnd, mileage, note, notice: OFFER_NOTICE,
-    items: items.map(({ id, label, result, note: itemNote }) => ({ id, label, result, note: itemNote })),
+    version, offeredAt, priceVnd, mileage, note, averageScore, notice: OFFER_NOTICE,
+    items: itemsOf(items),
     photos: photos.map(({ id, itemId }) => ({ id, itemId })),
   };
 }
@@ -70,8 +88,11 @@ function inspectionOf({ inspection }) {
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-007
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-016
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-020
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-142
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-068
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-096
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-159
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-174
  */
 export function customerDetail(record) {
   const quote = latestQuote(record);
@@ -80,10 +101,9 @@ export function customerDetail(record) {
     assessmentId: record.input.assessmentId,
     contactPhone: record.input.contactPhone,
     desiredPriceVnd: record.input.desiredPriceVnd,
-    quote: quote && {
-      version: quote.version, quotedAt: quote.quotedAt, range: rangeOf(quote.range),
-      checklist: checklistOf(quote.checklist), note: quote.note, notice: QUOTE_NOTICE,
-    },
+    reviewDueAt: record.reviewDueAt ?? null,
+    reappraisal: reappraisalOf(record, ({ number, reason, at }) => ({ number, reason, at })),
+    quote: quote && { ...resultOf(quote), notice: QUOTE_NOTICE },
     offer: customerOffer(record),
     decision: decisionOf(record),
     contract: customerContract(record),
@@ -94,12 +114,16 @@ export function customerDetail(record) {
   };
 }
 
-export function staffSummary(record, customerName = null) {
+/** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-171 */
+export function staffSummary(record, customerName = null, now = Date.now()) {
   return {
     ...summary(record), customerName, assignee: record.assignee, contractHandler: contractHandlerOf(record),
     handoverHandler: handoverHandlerOf(record),
+    reviewDueAt: record.reviewDueAt ?? null, overdue: isOverdue(record, now), reappraisalCount: reappraisalsOf(record).length,
   };
 }
+
+const draftOf = ({ draft }) => draft && { checklist: itemsOf(draft.checklist), note: draft.note, priceVnd: draft.priceVnd ?? null };
 
 const suggestionOf = ({ valuationSnapshot: saved }) => saved && {
   range: rangeOf(saved.range), asOf: saved.asOf, policyVersion: saved.policyVersion, priceType: saved.priceType ?? null,
@@ -112,11 +136,13 @@ const suggestionOf = ({ valuationSnapshot: saved }) => saved && {
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-086
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-108
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-132
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-140
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-174
  */
-export function staffDetail(record, customerName = null, { withContract = false, withHandover = false } = {}) {
+export function staffDetail(record, customerName = null, { withContract = false, withHandover = false, now } = {}) {
   const snapshot = record.assessmentSnapshot;
   return {
-    ...staffSummary(record, customerName),
+    ...staffSummary(record, customerName, now),
     contactPhone: record.input.contactPhone,
     desiredPriceVnd: record.input.desiredPriceVnd,
     assessment: {
@@ -125,10 +151,12 @@ export function staffDetail(record, customerName = null, { withContract = false,
       answers: answersOf(snapshot),
       ...assessmentGroups(snapshot),
       ...photosOf(snapshot),
+      photoReview: photoReviewOf(snapshot),
     },
     suggestion: suggestionOf(record),
-    draft: record.draft,
-    quotes: record.quotes,
+    draft: draftOf(record),
+    quotes: record.quotes.map(quote => ({ ...resultOf(quote), quotedBy: quote.quotedBy })),
+    reappraisal: reappraisalOf(record, item => ({ ...item })),
     inspection: inspectionOf(record),
     offers: record.offers ?? [],
     decision: decisionOf(record),

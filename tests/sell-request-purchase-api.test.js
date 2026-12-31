@@ -43,7 +43,7 @@ describe('the Manager decides', () => {
     expect((await post(api, 'manager', id, 'purchase-approval', { version: 11 })).body.data).toMatchObject({
       status: 'PURCHASE_APPROVED', purchase: { priceVnd: 425000000, decidedBy: { name: 'Quản lý' } },
     });
-    expect(notify.mock.calls.map(([job]) => job.event)).toEqual(['QUOTED', 'OFFERED', 'PURCHASE_APPROVED']);
+    expect(notify.mock.calls.map(([job]) => job.event)).toEqual(['CLAIMED', 'QUOTED', 'OFFERED', 'PURCHASE_APPROVED']);
   });
 
   test('not on an offer they made themselves', async () => {

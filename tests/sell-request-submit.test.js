@@ -21,7 +21,7 @@ function fixture({ valuation = null, describeForm } = {}) {
     now: () => now,
   });
   const send = (number, assessmentId = `assessment-${number}`) => submit(actor, {
-    assessmentId, requestRef: `ref-${number}`, contactPhone: '0900000001',
+    assessmentId, requestRef: `ref-${number}`, contactPhone: '0900000001', desiredPriceVnd: 500000000,
   });
   return { send, requests, sellRequests, setNow: value => { now = value; } };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
 import { CUSTOMER, sellRequestApi, STAFF } from './helpers/sellRequestApi.js';
 
-const body = { assessmentId: 'assessment-1', requestRef: 'ref-1', contactPhone: '0900000001' };
+const body = { assessmentId: 'assessment-1', requestRef: 'ref-1', contactPhone: '0900000001', desiredPriceVnd: 500000000 };
 
 describe('POST /customer/sell-requests', () => {
   test('creates once, replays the same reference, and refuses a second open request', async () => {
@@ -22,6 +22,7 @@ describe('POST /customer/sell-requests', () => {
 
   test.each([
     ['a bad phone', { contactPhone: '123' }, 422, 'VALIDATION_ERROR'],
+    ['no price', { desiredPriceVnd: undefined }, 422, 'VALIDATION_ERROR'],
     ['a zero price', { desiredPriceVnd: 0 }, 422, 'VALIDATION_ERROR'],
     ['a price as text', { desiredPriceVnd: '5' }, 422, 'VALIDATION_ERROR'],
     ['an owner in the body', { ownerId: 'customer-2' }, 422, 'VALIDATION_ERROR'],
