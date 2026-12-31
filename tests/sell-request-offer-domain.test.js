@@ -68,7 +68,7 @@ describe('second appraisal', () => {
 describe('purchase offer', () => {
   const inspection = { items, photos: [{ id: 'p1', itemId: 'ENGINE' }] };
   const result = normalizeInspection(items, complete, { complete: true });
-  const meta = { offeredBy: { id: 'i1', name: 'Một' }, offeredAt: 'now' };
+  const meta = { offeredBy: { id: 'i1', name: 'Một' }, offeredAt: '2026-12-29T03:00:00.000Z' };
 
   test('copies the result, labels and photos into a new version, up to 20', () => {
     expect(buildOffer({ inspection }, result, meta)).toMatchObject({
@@ -83,6 +83,7 @@ describe('purchase offer', () => {
     expect(() => requireLatestOffer(record, 2)).not.toThrow();
     expect(() => requireLatestOffer(record, 1)).toThrow(expect.objectContaining({ code: 'OFFER_VERSION_CHANGED', statusCode: 409 }));
     expect(() => requireOtherApprover(record, 'a')).not.toThrow();
+    expect(() => requireOtherApprover({ ...record, decision: { recordedBy: { id: 'a' } } }, 'a')).toThrow();
     expect(() => requireOtherApprover(record, 'b')).toThrow(expect.objectContaining({ code: 'SELF_APPROVAL_NOT_ALLOWED', statusCode: 403 }));
   });
 

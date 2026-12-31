@@ -159,16 +159,23 @@ export function createSellRequestRepository({ requests, makeCode = randomCode })
      * pass `history: null` and their own time, because they are not a step of the request.
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-030
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-031
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-191
      */
     async updateIfCurrent({ id, status, version }, { set = {}, quote = null, offer = null, history, at = history?.at }) {
       if (history === undefined || !at) throw new TypeError('A history entry is required.');
       const pushed = { ...(history ? { history } : {}), ...(quote ? { quotes: quote } : {}), ...(offer ? { offers: offer } : {}) };
       const fields = set.status ? { ...set, open: isOpenStatus(set.status) } : set;
-      return toRequest(await requests.findOneAndUpdate({ _id: id, status, version }, {
-        $set: { ...fields, updatedAt: at },
-        ...(Object.keys(pushed).length > 0 ? { $push: pushed } : {}),
-        $inc: { version: 1 },
-      }, afterWrite));
+      try {
+        return toRequest(await requests.findOneAndUpdate({ _id: id, status, version }, {
+          $set: { ...fields, updatedAt: at },
+          ...(Object.keys(pushed).length > 0 ? { $push: pushed } : {}),
+          $inc: { version: 1 },
+        }, afterWrite));
+      } catch (error) {
+        // Only one open request per assessment: a request opened again can meet a newer one.
+        if (error?.code === 11000) throw sellRequestError('SELL_REQUEST_ALREADY_OPEN');
+        throw error;
+      }
     },
   };
 }

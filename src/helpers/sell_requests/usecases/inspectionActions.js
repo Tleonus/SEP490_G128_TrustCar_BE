@@ -8,18 +8,19 @@ import { randomUUID } from 'node:crypto';
 import { SellRequestAction, sellRequestError } from '../domain/status.js';
 import { buildInspectionItems, normalizeInspection, requirePhotoRoom } from '../domain/inspection.js';
 import { buildOffer, requireRefusedPurchase } from '../domain/offer.js';
+import { buildDelay, findInspectionDueAt } from '../domain/inspectionDeadline.js';
 import { normalizeNote } from '../domain/quote.js';
 import { requireVisitDay, requireVisitPassed } from '../domain/visitTime.js';
 import { VEHICLE_TYPE_FIELD, VehicleType } from '../../customer_cpo/domain/vehicleCatalog.js';
 import { person } from './staffShared.js';
 
-const { ARRIVE, MISS_VISIT, SAVE_INSPECTION, CHANGE_PHOTOS, OFFER, RETURN_CAR } = SellRequestAction;
+const { ARRIVE, MISS_VISIT, SAVE_INSPECTION, CHANGE_PHOTOS, DELAY_INSPECTION, OFFER, RETURN_CAR } = SellRequestAction;
 
 /**
  * @param {{ tools: object, media: { put: Function, read: Function, remove: Function },
- *   templates: { findCurrent: Function }, notify: Function, now: () => number, makeId?: () => string }} ports
+ *   templates: { findCurrent: Function }, businessHours: () => Promise<object>, notify: Function, now: () => number, makeId?: () => string }} ports
  */
-export function createInspectionActions({ tools, media, templates, notify, now, makeId = randomUUID }) {
+export function createInspectionActions({ tools, media, templates, businessHours, notify, now, makeId = randomUUID }) {
   const { read, present, open, write, apply, timestamp } = tools;
 
   const published = async key => {
@@ -49,6 +50,7 @@ export function createInspectionActions({ tools, media, templates, notify, now, 
     /**
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-046
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-050
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-182
      */
     async arrive(actor, id, { version }) {
       const { record, status } = await open(actor, id, ARRIVE, version);
@@ -58,6 +60,7 @@ export function createInspectionActions({ tools, media, templates, notify, now, 
       const items = buildInspectionItems(template, record);
       const inspection = {
         templateRevision: template.revision ?? null, arrivedAt: at, items, photos: [], draft: normalizeInspection(items, { items: [] }),
+        dueAt: await findInspectionDueAt(Date.parse(at), businessHours), delay: null,
       };
       return present(await apply(actor, record, ARRIVE, { set: { status, inspection }, at }));
     },
@@ -78,6 +81,22 @@ export function createInspectionActions({ tools, media, templates, notify, now, 
       const { record } = await open(actor, id, SAVE_INSPECTION, version);
       const inspection = { ...record.inspection, draft: normalizeInspection(record.inspection.items, input) };
       return present(await apply(actor, record, SAVE_INSPECTION, { set: { inspection }, at: timestamp() }));
+    },
+
+    /**
+     * The car needs a closer look, so the result comes on a later day the customer is told about.
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-183
+     */
+    async delayInspection(actor, id, { version, ...input }) {
+      const { record } = await open(actor, id, DELAY_INSPECTION, version);
+      const asOf = now();
+      const { dueAt, delay } = buildDelay(input, { now: asOf, businessHours: await businessHours() });
+      const updated = await apply(actor, record, DELAY_INSPECTION, {
+        set: { inspection: { ...record.inspection, dueAt, delay } }, reason: delay.reason,
+        detail: { previousDueAt: record.inspection.dueAt ?? null, dueAt, carStays: delay.carStays }, at: delay.at,
+      });
+      notify({ event: 'INSPECTION_DELAYED', request: updated });
+      return present(updated);
     },
 
     /**

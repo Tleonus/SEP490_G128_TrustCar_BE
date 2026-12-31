@@ -15,7 +15,7 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('sell request e-mail', () => {
-  test.each(['QUOTED', 'REJECTED', 'OFFERED', 'VISIT_MISSED', 'PURCHASE_APPROVED', 'CONTRACT_APPROVED',
+  test.each(['QUOTED', 'REJECTED', 'OFFERED', 'VISIT_MISSED', 'INSPECTION_DELAYED', 'DECISION_RECORDED', 'DECISION_CANCELLED', 'PURCHASE_APPROVED', 'CONTRACT_APPROVED',
     'PAYMENT_RECORDED', 'PAYMENT_VOIDED', 'HANDOVER_APPROVED', 'RETURNED'])('%s carries the code and link but no price, phone or reason', async event => {
     const send = jest.fn(async () => {});
     const mail = createSellRequestNotifier({ findContact: async () => contact, send });

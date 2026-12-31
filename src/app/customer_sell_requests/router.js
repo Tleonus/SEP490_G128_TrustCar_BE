@@ -17,6 +17,7 @@ import { getRuntimeApplication } from './service.js';
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-164
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-172
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-177
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-189
  */
 export function createCustomerSellRequestRouter({ auth, getApplication }) {
   const router = Router();
@@ -33,6 +34,7 @@ export function createCustomerSellRequestRouter({ auth, getApplication }) {
   router.post('/:id/accept', controller.accept);
   router.patch('/:id/visit', controller.reschedule);
   router.post('/:id/decision', controller.decide);
+  router.get('/:id/decision/slips/:photoId', controller.readDecisionSlip);
   router.get('/:id/inspection/photos/:photoId', controller.readInspectionPhoto);
   router.get('/:id/handover/photos/:photoId', controller.readHandoverPhoto);
   router.post('/:id/withdraw', controller.withdraw);

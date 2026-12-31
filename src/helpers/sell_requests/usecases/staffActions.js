@@ -15,6 +15,7 @@ import { photoItemsOf } from '../assessmentView.js';
 import { deliverySummary } from '../handoverViews.js';
 import { staffSummary } from '../views.js';
 import { createContractActions } from './contractActions.js';
+import { createDecisionActions } from './decisionActions.js';
 import { createHandoverActions } from './handoverActions.js';
 import { createInspectionActions } from './inspectionActions.js';
 import { createPurchaseActions } from './purchaseActions.js';
@@ -25,12 +26,12 @@ const { CLAIM, SAVE_REVIEW, QUOTE, REJECT, REASSIGN } = SellRequestAction;
 /**
  * @param {{ sellRequests: object, staff: { findById: Function }, customers: { namesOf: Function },
  *   media: { read: Function }, inspectionMedia: { put: Function, read: Function, remove: Function },
- *   inspectionTemplates: { findCurrent: Function }, showroom: () => Promise<object>,
+ *   inspectionTemplates: { findCurrent: Function }, showroom: () => Promise<object>, businessHours: () => Promise<object>,
  *   contractMedia: { put: Function, read: Function, remove: Function }, handoverMedia: { put: Function, read: Function, remove: Function },
  *   handoverPageMedia: { put: Function, read: Function, remove: Function }, notify?: Function, now?: () => number }} ports
  */
 export function createStaffSellRequestActions({
-  sellRequests, staff, customers, media, inspectionMedia, inspectionTemplates, showroom, contractMedia,
+  sellRequests, staff, customers, media, inspectionMedia, inspectionTemplates, showroom, businessHours, contractMedia,
   handoverMedia, handoverPageMedia, notify = () => {}, now = Date.now,
 }) {
   const tools = createStaffTools({ sellRequests, customers, now });
@@ -146,7 +147,8 @@ export function createStaffSellRequestActions({
       }), actor);
     },
 
-    ...createInspectionActions({ tools, media: inspectionMedia, templates: inspectionTemplates, notify, now }),
+    ...createInspectionActions({ tools, media: inspectionMedia, templates: inspectionTemplates, businessHours, notify, now }),
+    ...createDecisionActions({ sellRequests, tools, media: inspectionMedia, notify, now }),
     ...createPurchaseActions({ tools, notify }),
     ...createContractActions({ tools, staff, showroom, media: contractMedia, notify, now }),
     ...createHandoverActions({ tools, staff, media: handoverMedia, pageMedia: handoverPageMedia, notify, now }),

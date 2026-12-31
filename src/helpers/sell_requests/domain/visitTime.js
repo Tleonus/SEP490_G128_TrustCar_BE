@@ -7,6 +7,8 @@
 import { sellRequestError } from './status.js';
 
 export const MAX_DAYS_AHEAD = 30;
+/** A visit takes about this long, and the customer gets the result before leaving. */
+export const VISIT_MINUTES = 120;
 
 export const dayMs = 86400000;
 const vietnamOffsetMs = 7 * 3600000;
@@ -14,6 +16,8 @@ const vietnamOffsetMs = 7 * 3600000;
 /** Shifted so that the UTC getters read Vietnam wall-clock values. */
 const vietnamClock = ms => new Date(ms + vietnamOffsetMs);
 const dayNumber = ms => Math.floor((ms + vietnamOffsetMs) / dayMs);
+/** Vietnam calendar days from `now` to `ms`. */
+export const daysAheadOf = (ms, now) => dayNumber(ms) - dayNumber(now);
 /** Vietnam calendar day, `YYYY-MM-DD`. */
 export const dateKey = ms => vietnamClock(ms).toISOString().slice(0, 10);
 
@@ -23,6 +27,12 @@ const holidayKey = value => (value.length === 10 ? value : dateKey(Date.parse(va
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
 const startOfDay = date => (datePattern.test(date ?? '') ? Date.parse(`${date}T00:00:00.000Z`) - vietnamOffsetMs : NaN);
+
+/** The middle of that Vietnam day. */
+export const noonOf = date => startOfDay(date) + dayMs / 2;
+
+/** The last millisecond of the Vietnam day `days` after the one around `ms`, as a UTC ISO string. */
+export const endOfDayAfter = (ms, days) => new Date((dayNumber(ms) + days + 1) * dayMs - vietnamOffsetMs - 1).toISOString();
 
 /** False for days such as `2026-02-31`. */
 export function isRealDay(date) {
@@ -47,12 +57,6 @@ function openDayAt(ms, { weeklySchedule = [], holidays = [] } = {}) {
   return holidays.some(value => holidayKey(value) === dateKey(ms)) ? null : day;
 }
 
-function isOpenAt(ms, businessHours) {
-  const day = openDayAt(ms, businessHours);
-  const time = vietnamClock(ms).toISOString().slice(11, 16);
-  return day !== null && time >= day.openTime && time < day.closeTime;
-}
-
 /**
  * Closing time of that Vietnam day as a UTC ISO string, or null when the showroom is closed.
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-169
@@ -62,15 +66,24 @@ export function closingTime(ms, businessHours) {
   return day && new Date(Date.parse(`${dateKey(ms)}T${day.closeTime}:00.000Z`) - vietnamOffsetMs).toISOString();
 }
 
+/** The visit has to start late enough to be open and early enough to finish before closing. */
+function fitsVisit(ms, businessHours) {
+  const closes = closingTime(ms, businessHours);
+  if (closes === null) return false;
+  const time = vietnamClock(ms).toISOString().slice(11, 16);
+  return time >= openDayAt(ms, businessHours).openTime && ms + VISIT_MINUTES * 60000 <= Date.parse(closes);
+}
+
 /**
  * Returns the visit time as a UTC ISO string.
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-022
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-181
  */
 export function resolveVisitTime(value, { now, businessHours }) {
   const ms = typeof value === 'string' ? Date.parse(value) : NaN;
   if (!Number.isFinite(ms)) throw sellRequestError('VALIDATION_ERROR');
-  const daysAhead = dayNumber(ms) - dayNumber(now);
-  if (daysAhead < 1 || daysAhead > MAX_DAYS_AHEAD || !isOpenAt(ms, businessHours)) {
+  const daysAhead = daysAheadOf(ms, now);
+  if (daysAhead < 1 || daysAhead > MAX_DAYS_AHEAD || !fitsVisit(ms, businessHours)) {
     throw sellRequestError('VALIDATION_ERROR');
   }
   return new Date(ms).toISOString();

@@ -5,11 +5,12 @@
 
 import { sellRequestError } from '../../helpers/sell_requests/domain/status.js';
 import { createContractHandlers } from './contractController.js';
+import { createDecisionHandlers } from './decisionController.js';
 import { createHandoverHandlers } from './handoverController.js';
 import { guard, handle, idOf, send, sendImage, sendPage } from '../customer_sell_requests/controller.js';
 import { photoSizeOf } from '../../utils/photoSize.js';
 import {
-  arrivalInput, assigneeInput, closeInput, evidenceId, inspectionInput, offerInput, photoInput, reviewInput,
+  arrivalInput, assigneeInput, closeInput, delayInput, evidenceId, inspectionInput, offerInput, photoInput, reviewInput,
   staffListQuery, validate, validateQuery, versionInput,
 } from './validator.js';
 
@@ -47,6 +48,7 @@ export function createStaffSellRequestController({ getApplication }) {
       return send(res, await call(req, arrived ? 'arrive' : 'missVisit', idOf(req), { version }));
     }),
     saveInspection: change('saveInspection', inspectionInput),
+    delayInspection: change('delayInspection', delayInput),
     addInspectionPhoto: handle(async (req, res) => {
       const input = validateQuery(photoInput, { ...req.body });
       if (!req.file) throw sellRequestError('VALIDATION_ERROR');
@@ -64,6 +66,7 @@ export function createStaffSellRequestController({ getApplication }) {
     sendPurchase: change('sendPurchase', versionInput),
     approvePurchase: change('approvePurchase', versionInput),
     rejectPurchase: change('rejectPurchase', closeInput),
+    ...createDecisionHandlers({ call, change }),
     ...createContractHandlers({ call, change }),
     ...createHandoverHandlers({ call, change }),
   };

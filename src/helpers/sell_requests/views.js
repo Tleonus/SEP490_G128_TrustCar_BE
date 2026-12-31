@@ -5,8 +5,10 @@
  */
 
 import { latestQuote, QUOTE_NOTICE } from './domain/quote.js';
-import { latestOffer, OFFER_NOTICE } from './domain/offer.js';
+import { currentSlips, DecisionChannel } from './domain/decision.js';
+import { isOfferExpired, latestOffer, OFFER_NOTICE } from './domain/offer.js';
 import { MAX_REAPPRAISALS, reappraisalsOf } from './domain/reappraisal.js';
+import { inspectionDelayOf, inspectionDueAtOf } from './domain/inspectionDeadline.js';
 import { isOverdue } from './domain/reviewDeadline.js';
 import { SellRequestAction } from './domain/status.js';
 import { answersOf, assessmentGroups, photoReviewOf, photosOf } from './assessmentView.js';
@@ -57,24 +59,35 @@ function summary(record) {
 /** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-007 */
 export const customerSummary = summary;
 
-/** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-056 */
-function customerOffer(record) {
+/**
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-056
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-192
+ */
+function customerOffer(record, now) {
   const offer = latestOffer(record);
   if (!offer) return null;
-  const { version, offeredAt, priceVnd, mileage, note, items, photoIds, averageScore = null } = offer;
+  const { version, offeredAt, priceVnd, mileage, note, items, photoIds, averageScore = null, validUntil = null } = offer;
   const photos = record.inspection.photos.filter(({ id }) => photoIds.includes(id));
   return {
     version, offeredAt, priceVnd, mileage, note, averageScore, notice: OFFER_NOTICE,
+    validUntil, expired: isOfferExpired(record, offer, now),
     items: itemsOf(items),
     photos: photos.map(({ id, itemId }) => ({ id, itemId })),
   };
 }
 
+/** Answers from before staff could record one were all given on the website. */
 function decisionOf({ decision }) {
   if (!decision) return null;
-  const { choice, offerVersion, priceVnd, at } = decision;
-  return { choice, offerVersion, priceVnd, at };
+  const { choice, offerVersion, priceVnd, at, channel = DecisionChannel.WEB, slipIds = [] } = decision;
+  return { choice, offerVersion, priceVnd, at, channel, slipIds };
 }
+
+const staffDecision = record => record.decision && { ...decisionOf(record), recordedBy: record.decision.recordedBy ?? null };
+
+const staffOffers = (record, now) => (record.offers ?? []).map((offer, index, all) => ({
+  ...offer, validUntil: offer.validUntil ?? null, expired: index === all.length - 1 && isOfferExpired(record, offer, now),
+}));
 
 /** Everything the Manager needs to decide, without storage paths. */
 function inspectionOf({ inspection }) {
@@ -94,7 +107,7 @@ function inspectionOf({ inspection }) {
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-159
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-174
  */
-export function customerDetail(record) {
+export function customerDetail(record, now = Date.now()) {
   const quote = latestQuote(record);
   return {
     ...summary(record),
@@ -103,8 +116,10 @@ export function customerDetail(record) {
     desiredPriceVnd: record.input.desiredPriceVnd,
     reviewDueAt: record.reviewDueAt ?? null,
     reappraisal: reappraisalOf(record, ({ number, reason, at }) => ({ number, reason, at })),
+    inspectionDueAt: inspectionDueAtOf(record),
+    inspectionDelay: inspectionDelayOf(record),
     quote: quote && { ...resultOf(quote), notice: QUOTE_NOTICE },
-    offer: customerOffer(record),
+    offer: customerOffer(record, now),
     decision: decisionOf(record),
     contract: customerContract(record),
     handover: customerHandover(record),
@@ -114,12 +129,16 @@ export function customerDetail(record) {
   };
 }
 
-/** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-171 */
+/**
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-171
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-184
+ */
 export function staffSummary(record, customerName = null, now = Date.now()) {
   return {
     ...summary(record), customerName, assignee: record.assignee, contractHandler: contractHandlerOf(record),
     handoverHandler: handoverHandlerOf(record),
-    reviewDueAt: record.reviewDueAt ?? null, overdue: isOverdue(record, now), reappraisalCount: reappraisalsOf(record).length,
+    reviewDueAt: record.reviewDueAt ?? null, inspectionDueAt: inspectionDueAtOf(record), overdue: isOverdue(record, now),
+    reappraisalCount: reappraisalsOf(record).length,
   };
 }
 
@@ -139,7 +158,7 @@ const suggestionOf = ({ valuationSnapshot: saved }) => saved && {
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-140
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-174
  */
-export function staffDetail(record, customerName = null, { withContract = false, withHandover = false, now } = {}) {
+export function staffDetail(record, customerName = null, { withContract = false, withHandover = false, now = Date.now() } = {}) {
   const snapshot = record.assessmentSnapshot;
   return {
     ...staffSummary(record, customerName, now),
@@ -158,8 +177,10 @@ export function staffDetail(record, customerName = null, { withContract = false,
     quotes: record.quotes.map(quote => ({ ...resultOf(quote), quotedBy: quote.quotedBy })),
     reappraisal: reappraisalOf(record, item => ({ ...item })),
     inspection: inspectionOf(record),
-    offers: record.offers ?? [],
-    decision: decisionOf(record),
+    inspectionDelay: inspectionDelayOf(record),
+    offers: staffOffers(record, now),
+    slips: currentSlips(record).map(({ id }) => ({ id })),
+    decision: staffDecision(record),
     purchase: record.purchase ?? null,
     contract: withContract ? staffContract(record) : null,
     handover: withHandover ? staffHandover(record) : null,

@@ -31,6 +31,9 @@ describe('sell request transitions', () => {
     [A.MISS_VISIT]: { [S.VISIT_SCHEDULED]: S.VISIT_MISSED },
     [A.SAVE_INSPECTION]: { [S.INSPECTING]: S.INSPECTING },
     [A.CHANGE_PHOTOS]: { [S.INSPECTING]: S.INSPECTING },
+    [A.DELAY_INSPECTION]: { [S.INSPECTING]: S.INSPECTING },
+    [A.CHANGE_SLIPS]: { [S.OFFERED]: S.OFFERED },
+    [A.CANCEL_DECISION]: { [S.SALE_AGREED]: S.OFFERED, [S.CONSIGNMENT_REQUESTED]: S.OFFERED, [S.RETURNED]: S.OFFERED },
     [A.OFFER]: { [S.INSPECTING]: S.OFFERED, [S.OFFERED]: S.OFFERED, [S.SALE_AGREED]: S.OFFERED },
     [A.RETURN_CAR]: { [S.INSPECTING]: S.RETURNED, [S.SALE_AGREED]: S.RETURNED },
     [A.SELL]: { [S.OFFERED]: S.SALE_AGREED },
@@ -188,7 +191,7 @@ describe('visit time', () => {
 
   test.each([
     ['the next day at opening', '2026-12-31T08:00:00+07:00'],
-    ['just before closing', '2026-12-31T19:59:00+07:00'],
+    ['two hours before closing', '2026-12-31T18:00:00+07:00'],
     ['the 30th day', '2027-01-29T10:00:00+07:00'],
   ])('accepts %s', (_name, value) => {
     expect(resolve(value)).toBe(new Date(value).toISOString());
@@ -197,7 +200,7 @@ describe('visit time', () => {
   test.each([
     ['the same day', '2026-12-30T23:45:00+07:00'], ['the past', '2026-12-29T10:00:00+07:00'],
     ['the 31st day', '2027-01-30T10:00:00+07:00'], ['a Sunday', '2027-01-03T10:00:00+07:00'],
-    ['before opening', '2026-12-31T07:59:00+07:00'], ['closing time', '2026-12-31T20:00:00+07:00'],
+    ['before opening', '2026-12-31T07:59:00+07:00'], ['under two hours before closing', '2026-12-31T18:01:00+07:00'], ['closing time', '2026-12-31T20:00:00+07:00'],
     ['text', 'tomorrow'], ['a missing value', undefined],
   ])('rejects %s', (_name, value) => {
     expect(() => resolve(value)).toThrow(invalid);

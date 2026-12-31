@@ -46,7 +46,7 @@ export function createRevisionActions({ drafts, valuations, templates, media, bu
       const input = readContent(command);
       const record = await readOwned(actor, id);
       // The answer to an earlier try may have been lost on the way.
-      if (sameContent(record.input, input)) return customerDetail(record);
+      if (sameContent(record.input, input)) return customerDetail(record, now());
       nextStatus(EDIT, record.status);
       requireCurrent(record, version);
       const draft = isId(input.assessmentId) ? await drafts.findByOwner(input.assessmentId, record.ownerId) : null;
@@ -63,7 +63,7 @@ export function createRevisionActions({ drafts, valuations, templates, media, bu
         nextStatus(EDIT, (await readOwned(actor, id)).status);
         throw sellRequestError('SELL_REQUEST_STATE_CONFLICT');
       }
-      return customerDetail(updated);
+      return customerDetail(updated, now());
     },
   };
 }

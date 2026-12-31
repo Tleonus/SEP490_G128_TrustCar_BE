@@ -7,7 +7,7 @@
 import Joi from 'joi';
 import { sellRequestError, SellRequestStatus } from '../../helpers/sell_requests/domain/status.js';
 import { PaymentMethod } from '../../helpers/sell_requests/domain/payment.js';
-import { OFFER_CHOICES } from '../../helpers/sell_requests/usecases/customerActions.js';
+import { OFFER_CHOICES } from '../../helpers/sell_requests/domain/decision.js';
 
 const key = Joi.string().pattern(/^[A-Za-z0-9_-]{1,120}$/);
 const positiveInteger = Joi.number().integer().positive().max(Number.MAX_SAFE_INTEGER);
@@ -52,6 +52,9 @@ export const inspectionInput = Joi.object({ ...result, conclusion: text }).requi
 export const photoInput = Joi.object({ version, itemId: Joi.string().max(120).required() }).required();
 
 const day = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/);
+export const delayInput = Joi.object({
+  version, reason: text, resultDate: day.required(), carStays: Joi.boolean().required(),
+}).required();
 /** The terms themselves are checked by the domain, which names each wrong field. */
 export const contractInput = Joi.object({ version, terms: Joi.object().unknown(true).required() }).required();
 /** Likewise; the domain names each wrong field. */

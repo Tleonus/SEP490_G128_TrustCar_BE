@@ -6,6 +6,7 @@
 
 import { approvedHandover } from '../domain/handover.js';
 import { nextStatus, SellRequestAction, SellRequestStatus, sellRequestError } from '../domain/status.js';
+import { actionOfChoice, buildDecision, currentSlips } from '../domain/decision.js';
 import { latestOffer, requireLatestOffer } from '../domain/offer.js';
 import { latestQuote, normalizeNote } from '../domain/quote.js';
 import { draftFromQuote, nextReappraisal, reappraisalsOf } from '../domain/reappraisal.js';
@@ -15,11 +16,7 @@ import { customerDetail, customerSummary } from '../views.js';
 import { createNotificationActions } from './notificationActions.js';
 import { createRevisionActions } from './revisionActions.js';
 
-const { ACCEPT, REQUEST_REAPPRAISAL, RESCHEDULE, WITHDRAW, SELL, CONSIGN, DECLINE_OFFER } = SellRequestAction;
-
-/** What the customer may answer to a purchase offer. */
-const decisionActions = Object.freeze({ SELL, CONSIGN, DECLINE: DECLINE_OFFER });
-export const OFFER_CHOICES = Object.freeze(Object.keys(decisionActions));
+const { ACCEPT, REQUEST_REAPPRAISAL, RESCHEDULE, WITHDRAW, DECLINE_OFFER } = SellRequestAction;
 
 /**
  * @param {{ sellRequests: object, drafts?: object, valuations?: object, templates?: object, assessmentMedia?: { remove: Function }, businessHours: () => Promise<object>, inspectionMedia: { read: Function },
@@ -57,7 +54,7 @@ export function createCustomerSellRequestActions({
 
   function saved(record) {
     if (!record) throw sellRequestError('SELL_REQUEST_STATE_CONFLICT');
-    return customerDetail(record);
+    return customerDetail(record, now());
   }
 
   return {
@@ -72,7 +69,7 @@ export function createCustomerSellRequestActions({
     },
 
     async get(actor, id) {
-      return customerDetail(await readOwned(actor, id));
+      return customerDetail(await readOwned(actor, id), now());
     },
 
     /**
@@ -144,17 +141,17 @@ export function createCustomerSellRequestActions({
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-058
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-059
      * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-060
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-193
      */
     async decide(actor, id, { version, offerVersion, choice, reason }) {
       const record = await readOwned(actor, id);
-      const action = Object.hasOwn(decisionActions, choice ?? '') ? decisionActions[choice] : null;
-      if (!action) throw sellRequestError('VALIDATION_ERROR');
+      const action = actionOfChoice(choice);
       const status = nextStatus(action, record.status);
       requireLatestOffer(record, offerVersion);
       requireCurrent(record, version);
       const asOf = now();
       const note = normalizeNote(reason);
-      const decision = { choice, offerVersion, priceVnd: latestOffer(record).priceVnd, at: new Date(asOf).toISOString() };
+      const decision = buildDecision(record, { choice, now: asOf });
       const updated = await apply(actor, record, action, {
         set: { status, decision, ...(action === DECLINE_OFFER ? { closedReason: note } : {}) },
         asOf, reason: note, detail: { offerVersion },
@@ -174,6 +171,17 @@ export function createCustomerSellRequestActions({
       const photo = record.inspection?.photos.find(item => item.id === photoId);
       if (!photo || !latestOffer(record)?.photoIds.includes(photoId)) throw sellRequestError('SELL_REQUEST_NOT_FOUND');
       return inspectionMedia.read(photo, size);
+    },
+
+    /**
+     * Only the slip behind the answer that counts now.
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-189
+     */
+    async readDecisionSlip(actor, id, slipId, size) {
+      const record = await readOwned(actor, id);
+      const slip = currentSlips(record).find(item => item.id === slipId);
+      if (!slip || !record.decision?.slipIds?.includes(slipId)) throw sellRequestError('SELL_REQUEST_NOT_FOUND');
+      return inspectionMedia.read(slip, size);
     },
 
     /**

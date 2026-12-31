@@ -83,6 +83,9 @@ export function createCustomerSellRequestController({ getApplication }) {
     readInspectionPhoto: handle(async (req, res) => (
       sendImage(res, await call(req, 'readInspectionPhoto', idOf(req), validate(evidenceId, req.params.photoId), photoSizeOf(req.query)))
     )),
+    readDecisionSlip: handle(async (req, res) => (
+      sendImage(res, await call(req, 'readDecisionSlip', idOf(req), validate(evidenceId, req.params.photoId), photoSizeOf(req.query)))
+    )),
     readHandoverPhoto: handle(async (req, res) => (
       sendImage(res, await call(req, 'readHandoverPhoto', idOf(req), validate(evidenceId, req.params.photoId), photoSizeOf(req.query)))
     )),
