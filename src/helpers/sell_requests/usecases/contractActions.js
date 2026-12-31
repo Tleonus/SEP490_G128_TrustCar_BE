@@ -83,7 +83,7 @@ export function createContractActions({ tools, staff, showroom, media, notify, n
      */
     async submitContract(actor, id, { version, terms }) {
       const { record, status } = await openContract(actor, id, SUBMIT_CONTRACT, version);
-      const draft = normalizeTerms(terms, { complete: true });
+      const draft = normalizeTerms(terms, { complete: true, now: now() });
       const at = timestamp();
       const sent = buildContractVersion(record, draft, { showroom: await showroom(), submittedBy: person(actor), submittedAt: at });
       const contract = { ...record.contract, draft, versions: [...record.contract.versions, sent] };

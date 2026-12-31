@@ -4,6 +4,7 @@
  * sent; a new price is a new version, and the customer has to answer again.
  */
 
+import { scoreSummary } from './score.js';
 import { sellRequestError } from './status.js';
 
 export const MAX_OFFERS = 20;
@@ -16,6 +17,7 @@ export const latestOffer = record => record.offers?.at(-1) ?? null;
 /**
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-052
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-061
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-163
  */
 export function buildOffer(record, result, { offeredBy, offeredAt }) {
   const version = (latestOffer(record)?.version ?? 0) + 1;
@@ -24,6 +26,7 @@ export function buildOffer(record, result, { offeredBy, offeredAt }) {
   const labels = new Map(record.inspection.items.map(({ id, label }) => [id, label]));
   return {
     version, mileage, priceVnd, note, items: items.map(item => ({ ...item, label: labels.get(item.id) })),
+    averageScore: scoreSummary(items).averageScore,
     photoIds: record.inspection.photos.map(({ id }) => id), offeredBy, offeredAt,
   };
 }

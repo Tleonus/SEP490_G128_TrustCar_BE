@@ -9,6 +9,7 @@ import SaleRecord from '../../models/sale-record.model.js';
 import { createFormTemplateRepository } from '../../repositories/inspections/formTemplateRepository.js';
 import { createCloudinaryValuationMedia, createValuationEvidence } from '../../helpers/customer_cpo/valuationEvidence.js';
 import { createInternalPriceRepository } from '../../repositories/customer_cpo/internalPriceRepository.js';
+import { createVehicleOptionsRepository } from '../../repositories/customer_cpo/vehicleOptionsRepository.js';
 import { createOllamaValuationAnalysis } from '../../helpers/customer_cpo/ollamaValuationAnalysis.js';
 import { createConfiguredGeminiValuationAnalysis } from '../../helpers/customer_cpo/geminiValuationAnalysis.js';
 import { createReefApiMarketPriceRepository } from '../../helpers/customer_cpo/reefApiMarketPriceRepository.js';
@@ -23,6 +24,8 @@ import { createSaveAssessmentDraft } from '../../helpers/customer_cpo/usecases/s
 import { withoutPrice } from '../../helpers/customer_cpo/usecases/valuationResultView.js';
 import { createSubmitAssessment } from '../../helpers/customer_cpo/usecases/submitAssessment.js';
 import { cloudinary } from '../../config/cloudinary.js';
+import { createSellRequestRepository } from '../../repositories/sell_requests/sellRequestRepository.js';
+import { SELL_REQUEST_COLLECTION } from '../../migrations/sellRequestIndexes.js';
 
 const assessmentNotFound = () => Object.assign(new Error('Assessment not found.'), {
   code: 'ASSESSMENT_NOT_FOUND', statusCode: 404,
@@ -46,7 +49,7 @@ function safePositiveInteger(value, fallback, max) {
 /** Compose live adapters around the approved use cases; tests inject fixture ports. */
 export function createCustomerValuationApplication({
   assessments, valuationAttempts, revisions, cars, sales, media, policyConfig, analysis,
-  marketPrices, now = Date.now, makeId,
+  marketPrices, openRequests = async () => [], now = Date.now, makeId,
 }) {
   if (![assessments, valuationAttempts, revisions, cars, sales, media].every(Boolean) || !policyConfig) return null;
 
@@ -64,12 +67,13 @@ export function createCustomerValuationApplication({
     ...(makeId ? { makeId } : {}),
   });
   const save = createSaveAssessmentDraft({ templates: policy.templates, drafts: persistence.drafts, evidence });
-  const history = createAssessmentHistory(persistence);
+  const history = createAssessmentHistory({ ...persistence, openRequests });
   const submit = createSubmitAssessment({
     templates: policy.templates, drafts: persistence.drafts, evidence, scoring: policy.scoring,
     now: () => new Date(now()),
   });
   const check = createCheckValuationEligibility({ drafts: persistence.drafts, policies: policy.policies, evidence });
+  const vehicleOptions = createVehicleOptionsRepository({ cars });
   const internalPrices = createInternalPriceRepository({ cars, sales });
   const configuredMarketPrices = marketPrices ?? (policy.pricing.market && process.env.TRUSTCAR_CPO_REEFAPI_API_KEY?.trim()
     ? createReefApiMarketPriceRepository({
@@ -121,6 +125,7 @@ export function createCustomerValuationApplication({
       });
       return policy.templateView(template);
     },
+    listVehicleOptions: () => vehicleOptions.list(),
     save,
     listAssessments: history.list,
     getLatestValuation: async (actor, assessmentId) => withoutPrice(await history.latestValuation(actor, assessmentId)),
@@ -131,6 +136,7 @@ export function createCustomerValuationApplication({
         id: record.id, status: record.status, templateKey: record.templateKey, revision: record.revision,
         version: record.version, answers: record.answers ?? {}, submittedAt: record.submittedAt ?? null,
         submission: record.submission ?? null,
+        openRequest: record.status === 'SUBMITTED' ? await history.openRequestOf(actor, id) : null,
         evidence: (record.evidence ?? []).map(({ id: evidenceId, fieldId, phase }) => ({
           id: evidenceId, fieldId, phase,
         })),
@@ -147,8 +153,8 @@ export function createCustomerValuationApplication({
     async removeEvidence(actor, id, evidenceId) {
       return evidence.remove({ assessmentId: id, ownerId: actor.customerId, evidenceId });
     },
-    async readEvidence(actor, id, evidenceId) {
-      return evidence.read({ assessmentId: id, ownerId: actor.customerId, evidenceId });
+    async readEvidence(actor, id, evidenceId, size) {
+      return evidence.read({ assessmentId: id, ownerId: actor.customerId, evidenceId, size });
     },
     submit: (actor, command) => submit(actor, command),
     async getValuationForm(actor, assessmentId) {
@@ -208,6 +214,7 @@ export function getRuntimeApplication() {
     revisions: createFormTemplateRepository(), cars: Car, sales: SaleRecord,
     media: createCloudinaryValuationMedia({ cloudinary, timeoutMs: 15000 }),
     policyConfig: config, analysis,
+    openRequests: createSellRequestRepository({ requests: db.collection(SELL_REQUEST_COLLECTION) }).findOpenByAssessments,
   });
   if (!application) reportPhotoConfig(config);
   runtimeApplication = application;

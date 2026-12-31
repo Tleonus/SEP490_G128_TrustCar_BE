@@ -3,7 +3,7 @@ import { QuestionType, validateQuestionAnswer } from '../inspections/domain/form
 import { ValuationPriceKind } from './domain/valuationPricing.js';
 import { isDiscountBps, MAX_CONDITION_CRITERIA } from './domain/conditionPricing.js';
 import { InspectionResult } from '../inspections/domain/criteria.js';
-import { withPhotoCatalog } from './domain/photoCatalog.js';
+import { withFormCatalog } from './domain/formCatalog.js';
 
 const day = 86400000;
 const fieldId = /^[A-Za-z0-9_-]{1,120}$/;
@@ -69,12 +69,20 @@ function validatePolicy(policy) {
   });
 }
 
-/** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-035 */
-function publicField({ id: fieldId, label, type, required, config, guidance, illustration }) {
+const FORM_HINTS = ['group', 'appliesTo', 'slot', 'part', 'about', 'guidance', 'illustration'];
+
+/**
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-035
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-122
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-128
+ */
+function publicField(field) {
+  const { id: fieldId, label, type, required, config } = field;
   const settings = type === QuestionType.SINGLE_CHOICE
     ? { options: config.options.map(({ id: optionId, label: optionLabel }) => ({ id: optionId, label: optionLabel })) }
     : config;
-  return { id: fieldId, label, type, required, config: settings, ...(guidance ? { guidance, illustration } : {}) };
+  return { id: fieldId, label, type, required, config: settings,
+    ...Object.fromEntries(FORM_HINTS.filter(hint => field[hint] !== undefined).map(hint => [hint, field[hint]])) };
 }
 
 const cmpText = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -138,12 +146,13 @@ function readPurchaseQuote(config) {
 
 /**
  * Versioned server-side policy. Customer answers never set criterion outcomes or price bounds.
- * Photo questions come from the shared catalog, not from the configuration.
+ * Photo and vehicle questions come from the shared catalogs, not from the configuration.
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-034
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-122
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-042
  */
 export function createValuationPolicy({ revisions, config }) {
-  const configured = Array.isArray(config?.policies) ? config.policies.map(withPhotoCatalog) : [];
+  const configured = Array.isArray(config?.policies) ? config.policies.map(withFormCatalog) : [];
   if (!id(config?.pricingVersion) || configured.length === 0 || !configured.every(validatePolicy) || !validPricingConfig(config.pricing) || !validMarketConfig(config.market)) {
     throw new TypeError('Invalid customer valuation policy.');
   }
@@ -207,7 +216,7 @@ export function createValuationPolicy({ revisions, config }) {
     canPriceCondition: draft => conditionPolicy(draft) !== null,
     templateView(template) {
       const policy = findPolicy(template.templateKey, template.revision);
-      return { templateKey: template.templateKey, revision: template.revision, fields: template.fields.map(publicField),
+      return { templateKey: template.templateKey, revision: template.revision, fields: template.fields.filter(field => !field.retired).map(publicField),
         criteria: template.groups.map(({ key: criterion, label }) => ({
           id: criterion, label, onsite: policy.criteria[criterion].verification === IN_PERSON,
         })) };

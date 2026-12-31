@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 const isId = value => typeof value === 'string' && value.length > 0 && value === value.trim();
 const afterWrite = { returnDocument: 'after', includeResultMetadata: false };
@@ -51,7 +51,8 @@ export function createValuationPersistence({ assessments, valuationAttempts, mak
       if (!isId(ownerId) || !Number.isSafeInteger(limit) || limit < 1 || limit > 31) {
         throw new TypeError('Invalid assessment history scope.');
       }
-      const filter = { ownerId, status: 'SUBMITTED', submittedAt: { $type: 'string' } };
+      // Corrected copies are read through the request they belong to.
+      const filter = { ownerId, status: 'SUBMITTED', submittedAt: { $type: 'string' }, revisionOf: null };
       if (before) {
         filter.$or = [
           { submittedAt: { $lt: before.submittedAt } },
@@ -72,6 +73,25 @@ export function createValuationPersistence({ assessments, valuationAttempts, mak
       const record = { ...scope, status, templateKey, revision, answers, version: 1 };
       await assessments.insertOne(record);
       return toAssessment(record);
+    },
+    /**
+     * The one editable copy of a sent assessment. Its id follows from the request and the version
+     * it copies, so asking twice gives the same copy. An unfinished copy keeps its content unless
+     * `restart` is set, and one that was submitted but never reached the request opens again.
+     * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-164
+     */
+    async openRevision({ ownerId, requestId, sourceId, templateKey, revision, answers, evidence }, { restart = false } = {}) {
+      if (![requestId, sourceId, templateKey].every(isId)) throw new TypeError('Invalid assessment revision.');
+      const filter = scopeFilter(createHash('sha256').update(JSON.stringify([requestId, sourceId])).digest('hex'), ownerId);
+      const content = { status: 'DRAFT', answers, evidence };
+      const before = await assessments.findOneAndUpdate(
+        filter, { $setOnInsert: { ...content, templateKey, revision, revisionOf: requestId, version: 1 } },
+        { upsert: true, returnDocument: 'before', includeResultMetadata: false },
+      );
+      const reopened = before?.status === 'SUBMITTED' ? { status: 'DRAFT', answers: before.submission.answers } : null;
+      const changes = restart ? content : reopened;
+      if (before && changes) await assessments.updateOne(filter, { $set: changes, $inc: { version: 1 } });
+      return { id: filter._id, replaced: before && restart ? before.evidence ?? [] : [] };
     },
     async updateIfCurrent({ id, ownerId, status, templateKey, revision, version }, changes) {
       if (status !== 'DRAFT' || !isId(templateKey) || !Number.isSafeInteger(revision) || revision < 1 ||

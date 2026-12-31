@@ -51,6 +51,7 @@ export function createCustomerValuationRouter({ auth, getApplication, upload }) 
   router.use(...auth);
   router.use(controller.attachApplication);
 
+  router.get('/vehicle-options', controller.listVehicleOptions);
   router.get('/templates/:templateKey', controller.getTemplate);
   router.post('/', controller.createAssessment);
   router.get('/', controller.listAssessments);

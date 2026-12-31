@@ -46,7 +46,7 @@ describe('First assessment photo catalog', () => {
   test.each(['GASOLINE', 'ELECTRIC'])('shows the catalog, with guidance, instead of configured photos on %s', async templateKey => {
     const policy = policyFor({ templateKey });
     const view = policy.templateView(await policy.templates.findCurrent(templateKey));
-    const photos = view.fields.filter(({ type }) => type === 'IMAGE');
+    const photos = view.fields.filter(({ type, group }) => type === 'IMAGE' && group !== 'PHOTO_OTHER');
     expect(photos).toEqual(PHOTO_CATALOG.map(item => ({ ...item })));
     expect(photos.every(({ guidance, illustration }) => guidance && illustration)).toBe(true);
     const pricing = await policy.policies.findApprovedForRevision(templateKey, 1);

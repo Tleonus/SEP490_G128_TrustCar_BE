@@ -6,6 +6,7 @@
  */
 
 import { approvedContract, ContractLocation, ContractVersionStatus, readFields, text, upper, whole } from './contract.js';
+import { brokenRules, MAX_MILEAGE, plainId, vehicleIdRules } from './fieldRules.js';
 import { SellRequestStatus, sellRequestError } from './status.js';
 import { visitDayRange } from './visitTime.js';
 
@@ -25,7 +26,7 @@ const oneOf = values => value => (Object.hasOwn(values, value) ? value : undefin
 const longText = text(1000, value => value.trim());
 const readers = Object.freeze({
   receivedAt: value => (typeof value === 'string' && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : undefined),
-  plate: text(15, upper), vin: text(30, upper), engineNumber: text(30, upper), mileage: whole(0, 2000000),
+  plate: text(15, upper), vin: text(30, upper), engineNumber: text(30, upper), mileage: whole(0, MAX_MILEAGE),
   keyCount: whole(1, 5), fuel: oneOf(HandoverFuel),
   registrationPaper: oneOf(HandoverPaper), inspectionPaper: oneOf(HandoverPaper), insurancePaper: oneOf(HandoverPaper),
   condition: longText, accessories: longText,
@@ -38,6 +39,16 @@ export const emptyHandover = handler => ({
 });
 
 /**
+ * A contract signed before these rules may name an odd number; the car then carries that number.
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-146
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-147
+ */
+function wrongVehicleIds(record, values) {
+  const { terms } = approvedContract(record);
+  return brokenRules(values, vehicleIdRules).filter(field => plainId(values[field]) !== plainId(terms[field]));
+}
+
+/**
  * A draft may miss anything but may not hold unusable values. The car cannot arrive before the
  * contract was signed or in the future.
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-101
@@ -45,6 +56,7 @@ export const emptyHandover = handler => ({
  */
 export function normalizeHandover(record, input, { now, complete = false }) {
   const { values, wrong } = readFields(input, readers, { complete, optional });
+  if (complete) wrong.push(...wrongVehicleIds(record, values));
   if (values.receivedAt) {
     const time = Date.parse(values.receivedAt);
     if (time < Date.parse(visitDayRange(record.contract.signature.signedOn).from) || time > now) wrong.push('receivedAt');
@@ -108,8 +120,6 @@ export function decideHandover(handover, change) {
 export function requireOtherHandoverApprover(record, actorId) {
   if (latestHandover(record).submittedBy.id === actorId) throw sellRequestError('SELF_APPROVAL_NOT_ALLOWED');
 }
-
-const plainId = value => value.toUpperCase().replace(/[\s.-]/g, '');
 
 function compareField(field, contract, handover) {
   if (handover === null) return 'MISSING';

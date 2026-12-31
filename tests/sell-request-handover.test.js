@@ -115,7 +115,7 @@ describe('the manager decides', () => {
   });
 
   test('cannot approve another car, their own record, or as delivery staff', async () => {
-    const { id } = await create(reviewRecord({ vin: 'TESTVIN9999' }));
+    const { id } = await create(reviewRecord({ vin: 'TESTVN00000009999' }));
     await expect(actions.approveHandover(delivery, id, { version: 1 })).rejects.toMatchObject(code('FORBIDDEN'));
     await expect(actions.approveHandover(manager, id, { version: 1 })).rejects.toMatchObject({ code: 'HANDOVER_MISMATCH', statusCode: 409, errors: ['vin'] });
     const own = await create({ ...reviewRecord({}, { submittedBy: { id: 'manager-1' } }), requestRef: 'own', input: { assessmentId: 'a2' } });

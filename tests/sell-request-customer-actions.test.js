@@ -26,7 +26,7 @@ beforeEach(() => {
 describe('customer view', () => {
   test('shows no price before a quote and never the suggestion, staff or draft', async () => {
     const record = await create(sellRequestRecord({ status: 'IN_REVIEW', assignee: { id: 's', name: 'Kiểm định Một' },
-      draft: { checklist: [], note: 'nội bộ', range: { minVnd: 1, maxVnd: 2 } },
+      draft: { checklist: [], note: 'nội bộ', priceVnd: 12345678 },
       history: [{ at: 'x', action: 'SAVE_REVIEW', to: 'IN_REVIEW' }, { at: 'y', action: 'REASSIGN', to: 'IN_REVIEW', detail: {} }] }));
     const detail = await actions.get(actor, record.id);
     expect(detail).toMatchObject({ status: 'IN_REVIEW', quote: null, milestones: [], vehicle: { make: 'Mazda', variant: null } });
@@ -37,10 +37,11 @@ describe('customer view', () => {
 
   test('shows only the latest quote with its notice', async () => {
     const first = quotedRecord().quotes[0];
-    const record = await create(quotedRecord({ quotes: [first, { ...first, version: 2, range: { minVnd: 5, maxVnd: 6 } }] }));
+    const record = await create(quotedRecord({ quotes: [first, { ...first, version: 2, priceVnd: 520000000 }] }));
     const { quote } = await actions.get(actor, record.id);
     expect(quote).toEqual({
-      version: 2, quotedAt: first.quotedAt, range: { minVnd: 5, maxVnd: 6 }, checklist: first.checklist,
+      version: 2, quotedAt: first.quotedAt, priceVnd: 520000000, range: null, averageScore: 7.5, scoredCount: 2, needsVisitCount: 0,
+      checklist: first.checklist,
       note: 'Xe tốt', notice: 'Giá tham khảo, chưa phải cam kết mua.',
     });
   });

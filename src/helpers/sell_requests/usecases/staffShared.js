@@ -76,6 +76,7 @@ export function createStaffTools({ sellRequests, customers, now }) {
   async function present(record, viewer = null) {
     if (viewer && isDeliveryOnly(viewer)) return deliveryDetail(record);
     return staffDetail(record, await nameOf(record), {
+      now: now(),
       withContract: Boolean(viewer) && seesContract(viewer, record), withHandover: Boolean(viewer) && seesHandover(viewer, record),
     });
   }

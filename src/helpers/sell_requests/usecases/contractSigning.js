@@ -52,12 +52,12 @@ export function createContractSigning({ tools, media, notify, now, makeId = rand
     },
 
     /** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-086 */
-    async readContractPage(actor, id, pageId) {
+    async readContractPage(actor, id, pageId, size) {
       const record = await read(id);
       if (!seesContract(actor, record)) throw sellRequestError('FORBIDDEN');
       const page = record.contract?.pages.find(item => item.id === pageId);
       if (!page) throw sellRequestError('SELL_REQUEST_NOT_FOUND');
-      return media.read(page);
+      return media.read(page, size);
     },
 
     /**

@@ -26,8 +26,8 @@ describe('staff sell-request API', () => {
     expect(claimed.body.data).toMatchObject({ status: 'IN_REVIEW', assignee: { name: 'Kiểm định Một' } });
     const again = await api.as('otherInspector').post(`${STAFF}/${id}/claim`, { version: 1 });
     expect([again.status, again.body.code]).toEqual([409, 'SELL_REQUEST_STATE_CONFLICT']);
-    const saved = await inspector.put(`${STAFF}/${id}/review`, { version: 2, checklist: [], range: { minVnd: null, maxVnd: 5 } });
-    expect(saved.body.data.draft).toEqual({ checklist: [], note: null, range: { minVnd: null, maxVnd: 5 } });
+    const saved = await inspector.put(`${STAFF}/${id}/review`, { version: 2, checklist: [], priceVnd: 5 });
+    expect(saved.body.data.draft).toEqual({ checklist: [], note: null, priceVnd: 5 });
     const incomplete = await inspector.post(`${STAFF}/${id}/quote`, { ...review(3), checklist: [] });
     expect([incomplete.status, incomplete.body.code]).toEqual([422, 'VALIDATION_ERROR']);
     expect((await inspector.post(`${STAFF}/${id}/quote`, review(3))).body.data).toMatchObject({ status: 'QUOTED', version: 4 });

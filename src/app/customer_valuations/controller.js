@@ -5,6 +5,7 @@
  */
 
 import { sendError, sendSuccess } from '../../utils/apiResponse.js';
+import { photoSizeOf } from '../../utils/photoSize.js';
 import {
   createInput, editInput, estimateInput, historyQuery, key, requestError, submitInput, templateKey, validate,
 } from './validator.js';
@@ -26,6 +27,9 @@ const knownErrors = new Map([
   ['ASSESSMENT_MEDIA_UNAVAILABLE', [503, 'Hiện chưa thể lưu hoặc đọc ảnh. Vui lòng thử lại.']],
 ]);
 
+/** These errors name the questions to fix; the names come from the published form, not from the customer. */
+const codesWithFields = new Set(['ASSESSMENT_PHOTOS_REQUIRED', 'VALIDATION_ERROR']);
+
 const handle = action => (req, res, next) => Promise.resolve().then(() => action(req, res)).catch(next);
 
 export function respondError(error, _req, res, _next) {
@@ -36,7 +40,7 @@ export function respondError(error, _req, res, _next) {
   const message = known?.[1] ?? (isAuthError
     ? (status === 401 ? 'Vui lòng đăng nhập.' : 'Bạn không có quyền thực hiện thao tác này.')
     : 'Tạm thời chưa thể xử lý định giá. Vui lòng thử lại.');
-  return sendError(res, status, message, code, code === 'ASSESSMENT_PHOTOS_REQUIRED' ? error.errors : null);
+  return sendError(res, status, message, code, codesWithFields.has(code) ? error.errors ?? null : null);
 }
 
 const ownedId = req => validate(key, req.params.id);
@@ -77,6 +81,7 @@ export function createCustomerValuationController({ getApplication }) {
     getTemplate: handle(async (req, res) => (
       send(res, await invoke(req, 'getTemplate', validate(templateKey, req.params.templateKey)))
     )),
+    listVehicleOptions: handle(async (req, res) => send(res, { items: await invoke(req, 'listVehicleOptions') })),
     createAssessment: handle(async (req, res) => (
       send(res, await invoke(req, 'save', validate(createInput, req.body)), 201)
     )),
@@ -93,7 +98,8 @@ export function createCustomerValuationController({ getApplication }) {
         validate(key, req.body?.fieldId), req.file), 201)
     )),
     readEvidence: handle(async (req, res) => {
-      const { bytes, contentType } = await invoke(req, 'readEvidence', ownedId(req), validate(key, req.params.evidenceId));
+      const { bytes, contentType } = await invoke(req, 'readEvidence', ownedId(req),
+        validate(key, req.params.evidenceId), photoSizeOf(req.query));
       res.type(contentType).set('X-Content-Type-Options', 'nosniff').send(bytes);
     }),
     removeEvidence: handle(async (req, res) => (
