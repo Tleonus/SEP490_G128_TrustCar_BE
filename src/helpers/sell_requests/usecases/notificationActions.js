@@ -6,6 +6,7 @@
 
 import { DECISION_ACTIONS } from '../domain/decision.js';
 import { SellRequestAction as Action } from '../domain/status.js';
+import { isPurchaseNews } from '../../purchase_requests/purchaseNews.js';
 
 export const MAX_NOTIFICATIONS = 20;
 const announced = new Set([
@@ -19,21 +20,44 @@ const isNews = ({ action, actorRole }) => (
   announced.has(action) || (recordedForCustomer.has(action) && actorRole !== 'CUSTOMER')
 );
 
+const newestFirst = (a, b) => b.at.localeCompare(a.at);
+
+function newsOf(kind, records, isAnnounced) {
+  return records.flatMap(({ id, code, history, notificationsReadAt = '' }) => history
+    .filter(isAnnounced)
+    .map(({ action, at }) => ({ kind, requestId: id, code, event: action, at, unread: at > (notificationsReadAt ?? '') })));
+}
+
 /**
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-177
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-183
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-189
+ * @ears .sdd/features/car-purchase/SPEC.md#REQ-030
  */
-export function notificationsOf(records) {
-  const all = records.flatMap(({ id, code, history, notificationsReadAt = '' }) => history
-    .filter(isNews)
-    .map(({ action, at }) => ({ requestId: id, code, event: action, at, unread: at > (notificationsReadAt ?? '') })));
-  all.sort((a, b) => b.at.localeCompare(a.at));
+export function notificationsOf(records, purchases = []) {
+  const all = [...newsOf('SELL', records, isNews), ...newsOf('PURCHASE', purchases, isPurchaseNews)].sort(newestFirst);
   return { items: all.slice(0, MAX_NOTIFICATIONS), unreadCount: all.filter(({ unread }) => unread).length };
 }
 
-export function createNotificationActions({ sellRequests, now }) {
-  const read = async actor => notificationsOf(await sellRequests.listLatestByOwner(actor.customerId, MAX_NOTIFICATIONS));
+/** The bell of requests to sell must keep working while purchase requests cannot be read. */
+async function purchasesOrNone(work) {
+  try {
+    return await work() ?? [];
+  } catch (error) {
+    console.error(`Purchase notifications are unavailable: ${error?.name ?? 'Error'}`);
+    return [];
+  }
+}
+
+/** @param {{ sellRequests: object, purchaseRequests?: () => object|null, now: () => number }} ports */
+export function createNotificationActions({ sellRequests, purchaseRequests = () => null, now }) {
+  async function read(actor) {
+    const [records, purchases] = await Promise.all([
+      sellRequests.listLatestByOwner(actor.customerId, MAX_NOTIFICATIONS),
+      purchasesOrNone(() => purchaseRequests()?.listLatestByOwner(actor.customerId, MAX_NOTIFICATIONS)),
+    ]);
+    return notificationsOf(records, purchases);
+  }
 
   return {
     notifications: read,
@@ -44,7 +68,10 @@ export function createNotificationActions({ sellRequests, now }) {
      */
     async readNotifications(actor, { until }) {
       const at = new Date(Math.min(Date.parse(until), now())).toISOString();
-      await sellRequests.markNotificationsRead(actor.customerId, at);
+      await Promise.all([
+        sellRequests.markNotificationsRead(actor.customerId, at),
+        purchasesOrNone(() => purchaseRequests()?.markNotificationsRead(actor.customerId, at)),
+      ]);
       return read(actor);
     },
   };

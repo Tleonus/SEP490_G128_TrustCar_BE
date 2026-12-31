@@ -98,8 +98,8 @@ test('notifications name the showroom’s steps only, newest first', () => {
     .map(([action, day]) => ({ action, at: `2027-01-0${day}T03:00:00.000Z`, actorName: 'Kiểm định Một', reason: 'nội bộ' }));
   const result = notificationsOf([{ id: 'r1', code: 'SR-1', history, notificationsReadAt: '2027-01-02T03:00:00.000Z' }]);
   expect(result).toEqual({ unreadCount: 1, items: [
-    { requestId: 'r1', code: 'SR-1', event: 'QUOTE', at: '2027-01-04T03:00:00.000Z', unread: true },
-    { requestId: 'r1', code: 'SR-1', event: 'CLAIM', at: '2027-01-02T03:00:00.000Z', unread: false },
+    { kind: 'SELL', requestId: 'r1', code: 'SR-1', event: 'QUOTE', at: '2027-01-04T03:00:00.000Z', unread: true },
+    { kind: 'SELL', requestId: 'r1', code: 'SR-1', event: 'CLAIM', at: '2027-01-02T03:00:00.000Z', unread: false },
   ] });
   expect(notificationsOf([{ id: 'r1', code: 'SR-1', history }]).unreadCount).toBe(2);
 });

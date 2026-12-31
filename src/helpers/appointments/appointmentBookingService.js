@@ -84,9 +84,11 @@ const bookInTransaction = async (session, { userId, customerId, carIds, schedule
  * @param {Function} [options.assertTime]  Throws when the time is not bookable (default: the customer rule).
  * @param {object} [options.extra]         Extra fields for every new row (e.g. status CONFIRMED for staff).
  * @param {string} [options.preferStaff]   Staff member who gets the visit when free (staff booking).
+ * @param {(session: object, rows: object[]) => Promise<void>} [options.after]  Work that has to succeed
+ *   together with the booking (a purchase request); throwing rolls the booking back.
  * @returns {Promise<{ written: object[], cars: object[] }>}
  */
-export const bookRows = async (p, { assertTime = assertBookableTime, extra = {}, preferStaff = null } = {}) => {
+export const bookRows = async (p, { assertTime = assertBookableTime, extra = {}, preferStaff = null, after = null } = {}) => {
   const { carIds, scheduledAt, now = new Date() } = p;
   assertTime(scheduledAt, now);
 
@@ -94,8 +96,11 @@ export const bookRows = async (p, { assertTime = assertBookableTime, extra = {},
   if (cars.length !== carIds.length) throw fail(MSG.MSG61); // C14: no distinction of the cause
 
   const { capacity, staffing } = await getCapacityAt(scheduledAt);
-  const written = await runWithRetry(() => withTransaction((session) =>
-    bookInTransaction(session, { ...p, now }, { extra, capacity, staffing, preferStaff })));
+  const written = await runWithRetry(() => withTransaction(async (session) => {
+    const rows = await bookInTransaction(session, { ...p, now }, { extra, capacity, staffing, preferStaff });
+    if (after) await after(session, rows);
+    return rows;
+  }));
   return { written, cars };
 };
 

@@ -27,6 +27,7 @@ import { logStatusChanges } from './appointmentAudit.js';
 import { groupIntoVisits, isOpenRow } from './appointmentVisitRules.js';
 import { MailEvent } from './appointmentMailTemplates.js';
 import { dispatchMail, describeVisit, carTitle } from './appointmentMailService.js';
+import { followClosedVisits } from '../purchase_requests/visitSync.js';
 
 /**
  * Cancels one row if it is still open, releasing its holds (and passing the visit's seat to a
@@ -85,6 +86,7 @@ export const cancelOpenAppointmentsForCar = async ({ carId, carStatus, userId, i
     changed.map((row) => ({ appointment: row, from: row.status })),
     { status: AppointmentStatus.CANCELLED, userId, ipAddress, metadata: { reason, carId: String(carId) } },
   );
+  await followClosedVisits(changed, { reason });
   try {
     await notifyCustomers(changed, carStatus);
   } catch (error) {

@@ -23,6 +23,7 @@ import { groupIntoVisits, isOpenRow, visitCodeOf, visitContaining } from './appo
 import {
   busyAt, chooseAssignee, findOpenOnDay, loadStaffing, visitsPerStaff,
 } from './appointmentStaffing.js';
+import { followAssignee } from '../purchase_requests/visitSync.js';
 
 const idOf = (value) => (value === null || value === undefined ? null : String(value));
 const assigneeOf = (rows) => idOf(rows.find((row) => row.assignedTo)?.assignedTo);
@@ -112,6 +113,7 @@ export const reassignVisit = async ({ id, staffId, userId, ipAddress, now = new 
     { $set: { assignedTo: staffId, updatedBy: userId } },
   );
   if (update.modifiedCount === 0) throw fail(MSG.MSG81); // changed by somebody else meanwhile
+  await followAssignee(open, { userId, now });
   await logReassigned(open, { from, to: idOf(staffId), userId, ipAddress });
   return visitCodeOf(visit.rows);
 };
@@ -133,6 +135,7 @@ export const assignOnConfirm = async ({ visit, open, prefer }) => {
   }
   if (!person) return;
   await Appointment.updateMany({ _id: { $in: missing.map((row) => row._id) }, assignedTo: null }, { $set: { assignedTo: person } });
+  await followAssignee(missing, { userId: prefer });
 };
 
 export default { listAssigneeOptions, reassignVisit, assignOnConfirm };

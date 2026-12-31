@@ -23,11 +23,14 @@ import { runWithRetry } from './appointmentTransaction.js';
  * Compare-and-set close of one row: only if it is still open. Returns the row as it was BEFORE the
  * update (truthy), or null when somebody else closed it first.
  *
+ * Runs in the caller's transaction.
+ *
+ * @param {import('mongoose').ClientSession} session
  * @param {{ _id: * }} row
  * @param {object} set  Fields to `$set` (status, reason, updatedBy…).
  * @returns {Promise<object|null>}
  */
-export const closeRowKeepingSeat = (row, set) => runWithRetry(() => withTransaction(async (session) => {
+export const closeRowInTransaction = async (session, row, set) => {
   const before = await Appointment.findOneAndUpdate(
     { _id: row._id, status: { $in: OPEN_STATUSES }, isActive: true },
     { $set: set, $unset: RELEASE_HOLDS },
@@ -47,6 +50,10 @@ export const closeRowKeepingSeat = (row, set) => runWithRetry(() => withTransact
     if (lead) await Appointment.updateOne({ _id: lead._id }, { $set: { visitSeat: before.visitSeat } }, { session });
   }
   return before;
-}));
+};
 
-export default { closeRowKeepingSeat };
+/** The same in a transaction of its own. */
+export const closeRowKeepingSeat = (row, set) => runWithRetry(() => withTransaction((session) =>
+  closeRowInTransaction(session, row, set)));
+
+export default { closeRowInTransaction, closeRowKeepingSeat };

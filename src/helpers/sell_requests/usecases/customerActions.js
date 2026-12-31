@@ -23,7 +23,8 @@ const { ACCEPT, REQUEST_REAPPRAISAL, RESCHEDULE, WITHDRAW, DECLINE_OFFER } = Sel
  *   handoverMedia: { read: Function }, notify?: Function, now?: () => number }} ports
  */
 export function createCustomerSellRequestActions({
-  sellRequests, drafts, valuations, templates, assessmentMedia, businessHours, inspectionMedia, handoverMedia, notify = () => {}, now = Date.now,
+  sellRequests, drafts, valuations, templates, assessmentMedia, businessHours, inspectionMedia, handoverMedia, notify = () => {}, purchaseRequests,
+  now = Date.now,
 }) {
   /** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-028 */
   async function readOwned(actor, id) {
@@ -58,7 +59,7 @@ export function createCustomerSellRequestActions({
   }
 
   return {
-    ...createNotificationActions({ sellRequests, now }),
+    ...createNotificationActions({ sellRequests, purchaseRequests, now }),
     ...createRevisionActions({
       drafts, valuations, templates, media: assessmentMedia, businessHours, now, readOwned, requireCurrent, apply,
     }),

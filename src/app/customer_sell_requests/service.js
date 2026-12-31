@@ -16,16 +16,18 @@ import { findCustomerContact } from '../../helpers/appointments/appointmentQueri
 import { createSellRequestNotifier } from '../../helpers/sell_requests/sellRequestMail.js';
 import { createCustomerSellRequestActions } from '../../helpers/sell_requests/usecases/customerActions.js';
 import { sellRequestError } from '../../helpers/sell_requests/domain/status.js';
+import { findPurchaseRequests } from '../../repositories/purchase_requests/runtimePurchaseRequests.js';
 import { SELL_REQUEST_COLLECTION } from '../../migrations/sellRequestIndexes.js';
 import { getBaseSettings } from '../base_settings/service.js';
 
 export function createCustomerSellRequestApplication({
-  sellRequests, drafts, valuations, templates, businessHours, assessmentMedia, inspectionMedia, handoverMedia, notify, now = Date.now,
+  sellRequests, drafts, valuations, templates, businessHours, assessmentMedia, inspectionMedia, handoverMedia, notify, purchaseRequests,
+  now = Date.now,
 }) {
   return {
     submit: createSubmitSellRequest({ drafts, valuations, templates, sellRequests, businessHours, now }),
     ...createCustomerSellRequestActions({
-      sellRequests, drafts, valuations, templates, assessmentMedia, businessHours, inspectionMedia, handoverMedia, notify, now,
+      sellRequests, drafts, valuations, templates, assessmentMedia, businessHours, inspectionMedia, handoverMedia, notify, purchaseRequests, now,
     }),
   };
 }
@@ -81,6 +83,6 @@ export async function getRuntimeApplication() {
   });
   return createCustomerSellRequestApplication({
     sellRequests, drafts, valuations: attempts, templates: runtimeTemplates, assessmentMedia, inspectionMedia, handoverMedia, notify: notifier.notify,
-    businessHours: async () => (await getBaseSettings()).businessHours,
+    purchaseRequests: findPurchaseRequests, businessHours: async () => (await getBaseSettings()).businessHours,
   });
 }

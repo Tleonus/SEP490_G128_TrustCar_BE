@@ -17,6 +17,7 @@
     "migrate:appointment-holds": "node scripts/migrate-appointment-holds.js",
     "migrate:roles": "node scripts/migrate-role-restructure.js",
     "setup:sell-requests": "node scripts/setup-sell-requests.js",
+    "setup:purchase-requests": "node scripts/setup-purchase-requests.js",
     "check:photo-config": "node scripts/check-photo-config.js"
   },
   "dependencies": {

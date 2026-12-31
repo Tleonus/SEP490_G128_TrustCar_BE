@@ -45,6 +45,15 @@ export const paymentSchema = Joi.object({
   note: Joi.string().trim().max(500).allow('', null),
 });
 
+/** @ears .sdd/features/car-purchase/SPEC.md#REQ-037 */
+export const confirmPaymentSchema = paymentSchema.keys({
+  paymentReference: Joi.string().trim().max(100).required().messages({
+    'any.required': 'Vui lòng nhập mã giao dịch hoặc số phiếu thu.',
+    'string.empty': 'Vui lòng nhập mã giao dịch hoặc số phiếu thu.',
+    'string.base': 'Vui lòng nhập mã giao dịch hoặc số phiếu thu.',
+  }),
+});
+
 export const refundSchema = Joi.object({
   refundAmount: Joi.number().integer().min(0).max(1e12).required(),
   refundReference: Joi.string().trim().max(100).allow('', null),

@@ -48,6 +48,7 @@ import { MailEvent } from './appointmentMailTemplates.js';
 import { dispatchMail, describeVisit } from './appointmentMailService.js';
 import { Actor, replacementOf } from './appointmentRescheduleSettle.js';
 import { isNewRequest } from './appointmentStaffOrder.js';
+import { followAssignee, followMovedVisit } from '../purchase_requests/visitSync.js';
 
 const loadVisit = async (id, customerId = null) => {
   const rows = await findVisitRowsByAnyId(id, { customerId });
@@ -105,8 +106,9 @@ const moveInTransaction = async (session, { visit, open, scheduledAt, actor, use
     appointmentCode: codes[index],
     ...holdFields({ lead: index === 0, seat }), // codes count up, so row 0 has the lowest code
   }));
-  const created = await Appointment.create(docs, { session, ordered: true });
-  return created.map(plain);
+  const created = (await Appointment.create(docs, { session, ordered: true })).map(plain);
+  await followMovedVisit(session, open.map((from, index) => ({ from, to: created[index] })), { actor: { id: String(userId), role: actor }, now });
+  return created;
 };
 
 /** The shared core. Every access/time rule of the actor has been checked by the caller. */
@@ -121,6 +123,7 @@ const moveVisit = async ({ visit, scheduledAt, actor, userId, ipAddress, now, pr
   const written = await runWithRetry(() => withTransaction((session) =>
     moveInTransaction(session, { visit, open, scheduledAt, actor, userId, now, capacity, staffing, prior })));
 
+  await followAssignee(written, { userId, now });
   const newCode = visitCodeOf(written);
   const previousVisitCode = visitCodeOf(visit.rows);
   await logRescheduled({ newRows: written, previousCode: previousVisitCode, newCode, fromAt: visit.scheduledAt, toAt: scheduledAt, userId, ipAddress });

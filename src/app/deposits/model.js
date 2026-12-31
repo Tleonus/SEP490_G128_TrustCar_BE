@@ -41,6 +41,19 @@ const DepositHistorySchema = new Schema(
   { _id: false, versionKey: false },
 );
 
+const AgreementSchema = new Schema(
+  {
+    version: { type: String, required: true, minlength: 64, maxlength: 64 },
+    text: { type: String, required: true, maxlength: 10000 },
+    acceptedAt: { type: Date, required: true },
+    // SIGNED_SLIP: staff recorded it from the slip the customer signed at the showroom.
+    channel: { type: String, enum: ['ONLINE', 'SIGNED_SLIP'], required: true },
+    slipId: { type: String, maxlength: 120, default: null },
+    recordedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+  },
+  { _id: false },
+);
+
 const ExtraPaymentSchema = new Schema(
   {
     txnRef: { type: String, required: true, maxlength: 100 },
@@ -60,6 +73,11 @@ const DepositSchema = new Schema(
     carId: { type: Schema.Types.ObjectId, ref: 'Car', required: true },
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true },
+
+    // Purchase request (`purchase_requests._id`) this deposit belongs to; none on older deposits.
+    purchaseRequestId: { type: String, maxlength: 64, default: undefined },
+    // The deposit policy the customer accepted, word for word; `version` is the SHA-256 of `text`.
+    agreement: { type: AgreementSchema, default: undefined },
 
     // ── Snapshots at deposit time (car data may change later) ───────────
     carVehicleCode: { type: String, default: null },

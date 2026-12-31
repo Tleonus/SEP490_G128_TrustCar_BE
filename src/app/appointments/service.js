@@ -31,6 +31,7 @@ import { MailEvent } from '../../helpers/appointments/appointmentMailTemplates.j
 import { dispatchMail, describeVisit } from '../../helpers/appointments/appointmentMailService.js';
 import { loadStaffing, needsStaff } from '../../helpers/appointments/appointmentStaffing.js';
 import { assignOnConfirm } from '../../helpers/appointments/appointmentAssigneeService.js';
+import { assertVisitMayClose, followClosedVisits } from '../../helpers/purchase_requests/visitSync.js';
 
 const DAY_MS = 24 * 3600 * 1000;
 
@@ -166,6 +167,7 @@ export const changeVisitStatus = async ({
 
   const open = visit.rows.filter(isOpenRow);
   if (status === AppointmentStatus.CONFIRMED) await assertCarsSellable(open.map((row) => row.car), { customerId: visit.customer, userId, ipAddress });
+  if (status === AppointmentStatus.CANCELLED) await assertVisitMayClose(open);
 
   const update = await Appointment.updateMany(
     { _id: { $in: open.map((row) => row._id) }, status: { $in: OPEN_STATUSES }, isActive: true },
@@ -177,6 +179,7 @@ export const changeVisitStatus = async ({
   );
   if (update.modifiedCount === 0) throw fail(MSG.MSG81); // changed by somebody else meanwhile
 
+  if (status === AppointmentStatus.CANCELLED) await followClosedVisits(open, { actor: { id: String(userId), role: 'STAFF' }, reason: note });
   if (status === AppointmentStatus.CONFIRMED) await assignOnConfirm({ visit, open, prefer: userId });
   await logStatusChanges(open.map((row) => ({ appointment: row, from: row.status })), {
     status, userId, ipAddress, metadata: note ? { reason: note } : null,
