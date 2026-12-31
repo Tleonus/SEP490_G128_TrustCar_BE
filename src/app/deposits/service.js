@@ -439,7 +439,7 @@ const closeHold = async ({ depositId, fromStatuses, toStatus, action, actor = nu
     await repo.markCarReleased(deposit._id, released, session);
     deposit.carReleasedOnClose = released;
     if (also) await also(session);
-    else followed = await followDeposit(deposit, { session, now });
+    else followed = await followDeposit(deposit, { session, now, user: actor });
 
     await repo.writeAudit(auditEntry({
       action,
@@ -595,7 +595,7 @@ export const confirmDepositPayment = async ({ user, depositId, paymentReference,
       session,
     });
     if (!deposit) return null;
-    followed = await followDeposit(deposit, { session, now });
+    followed = await followDeposit(deposit, { session, now, user });
 
     await repo.writeAudit(auditEntry({
       action: DepositAction.PAYMENT_CONFIRMED,
@@ -671,7 +671,7 @@ export const completeDeposit = async ({ user, depositId, paymentReference, note,
       throw new AppError('Không thể chuyển xe sang SOLD: trạng thái xe đã thay đổi.', 409, DepositErrorCode.CAR_STATE_CONFLICT);
     }
 
-    await followDeposit(deposit, { session, now });
+    await followDeposit(deposit, { session, now, user });
     await repo.writeAudit(auditEntry({
       action: DepositAction.COMPLETED,
       actor: user,
@@ -722,7 +722,7 @@ export const refundDeposit = async ({ user, depositId, refundAmount, refundRefer
       session,
     });
     if (!deposit) return null;
-    followed = await followDeposit(deposit, { session, now });
+    followed = await followDeposit(deposit, { session, now, user });
     await repo.writeAudit(auditEntry({
       action: DepositAction.REFUNDED,
       actor: user,

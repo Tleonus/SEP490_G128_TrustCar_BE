@@ -33,6 +33,7 @@ export function assertDepositTime(now, visitAt) {
 
 /**
  * The visit time the refund deadline counts from once a paid visit moves: asking for the change
- * inside the last 12 hours does not win the deadline back.
+ * inside the last 12 hours does not win the deadline back, and an earlier visit never takes away
+ * time the customer agreed to.
  */
-export const refundBaseAfterMove = (base, movedTo, now) => (now > refundDeadline(base) ? base : movedTo);
+export const refundBaseAfterMove = (base, movedTo, now) => (now > refundDeadline(base) || movedTo < base ? base : movedTo);

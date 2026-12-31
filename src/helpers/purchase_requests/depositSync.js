@@ -7,7 +7,7 @@
 import { findPurchaseRequests } from '../../repositories/purchase_requests/runtimePurchaseRequests.js';
 import { changeForDeposit } from './domain/depositChange.js';
 import { paidHoldUntil } from './domain/holdTime.js';
-import { historyEntry } from './history.js';
+import { actorOf, historyEntry } from './history.js';
 
 const MAX_TRIES = 3;
 
@@ -18,7 +18,7 @@ const MAX_TRIES = 3;
  * @ears .sdd/features/car-purchase/SPEC.md#REQ-024
  * @returns {Promise<{ record: object, event: string }|null>} for `announceDeposit`, after the commit.
  */
-export async function followDeposit(deposit, { session = null, now = new Date() } = {}) {
+export async function followDeposit(deposit, { session = null, now = new Date(), user = null } = {}) {
   const store = deposit?.purchaseRequestId ? findPurchaseRequests() : null;
   if (!store) return null;
   for (let attempt = 1; attempt <= MAX_TRIES; attempt += 1) {
@@ -27,7 +27,7 @@ export async function followDeposit(deposit, { session = null, now = new Date() 
     if (!change) return null;
     const { action, set } = change;
     const updated = await store.updateIfCurrent(record, {
-      set, history: historyEntry({ action, at: now, from: record.status, to: set.status ?? record.status }),
+      set, history: historyEntry({ action, actor: actorOf(user), at: now, from: record.status, to: set.status ?? record.status }),
     }, session);
     if (updated) return { record: updated, event: action };
   }

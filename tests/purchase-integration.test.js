@@ -255,6 +255,8 @@ suite('purchase requests on MongoDB', () => {
       expect(await Deposit.findOne({}).lean()).toMatchObject({ reviewRequired: true, paymentStatus: 'REFUND_PENDING' });
       await refundDeposit({ user: user('manager'), depositId: request.deposit.id, refundAmount: 7000000, refundReference: 'R1' });
       expect(await read(request.id)).toMatchObject({ depositState: 'REFUNDED' });
+      const { body } = await api.as('manager').get(`${STAFF}/${request.id}`);
+      expect(body.data.history.find(({ action }) => action === 'DEPOSIT_PAID')).toMatchObject({ actorRole: 'MANAGER' });
     });
   });
 

@@ -60,6 +60,11 @@ describe('time', () => {
     expect(refundBaseAfterMove(visitAt, later, before(12))).toEqual(later);
     expect(refundBaseAfterMove(visitAt, later, before(11))).toEqual(visitAt);
   });
+
+  it('an earlier visit does not shorten the refund deadline the customer agreed to', () => {
+    const earlier = new Date(visitAt.getTime() - 7 * HOUR);
+    expect(refundBaseAfterMove(visitAt, earlier, before(20))).toEqual(visitAt);
+  });
 });
 
 describe('policy (REQ-013, REQ-014)', () => {
