@@ -12,6 +12,9 @@ const messages = Object.freeze({
   QUOTED: { subject: 'Đã có kết quả thẩm định', text: 'Showroom đã có kết quả thẩm định lần 1 cho hồ sơ' },
   REJECTED: { subject: 'Hồ sơ bán xe đã có phản hồi', text: 'Showroom đã phản hồi hồ sơ' },
   OFFERED: { subject: 'Đã có giá mua xe', text: 'Showroom đã thẩm định xe và gửi giá mua cho hồ sơ' },
+  INSPECTION_DELAYED: { subject: 'Xe cần kiểm tra thêm', text: 'Showroom cần kiểm tra thêm và đã hẹn ngày có kết quả cho hồ sơ' },
+  DECISION_RECORDED: { subject: 'Đã ghi câu trả lời của bạn', text: 'Showroom đã ghi câu trả lời bạn ký tại showroom cho hồ sơ' },
+  DECISION_CANCELLED: { subject: 'Câu trả lời đã được hủy', text: 'Showroom đã hủy câu trả lời ghi tại showroom để bạn trả lời lại cho hồ sơ' },
   VISIT_MISSED: { subject: 'Bạn đã lỡ lịch mang xe đến', text: 'Bạn có thể đặt lại ngày mang xe đến cho hồ sơ' },
   PURCHASE_APPROVED: { subject: 'Showroom đã duyệt mua xe', text: 'Showroom đã duyệt mua xe của hồ sơ' },
   CONTRACT_APPROVED: { subject: 'Hợp đồng ký gửi đã sẵn sàng', text: 'Mời bạn đến showroom ký hợp đồng ký gửi cho hồ sơ' },
@@ -27,6 +30,8 @@ const messages = Object.freeze({
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-097
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-119
  * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-176
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-183
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-189
  */
 export function buildSellRequestMail(event, { id, code }) {
   const { subject, text } = messages[event];

@@ -110,6 +110,10 @@ export const findUnsellableCars = (carIds) =>
   Car.find({ _id: { $in: carIds }, $or: [{ status: { $ne: CarStatus.AVAILABLE } }, { isActive: false }] })
     .select('vehicleCode make model variant status isActive').lean();
 
+/** Active cars whatever their status (a car held by the customer's own deposit is RESERVED). */
+export const findActiveCars = (carIds) =>
+  Car.find({ _id: { $in: carIds }, isActive: true }).select(CAR_FIELDS).lean();
+
 /**
  * All visible rows of the visits `(customer, scheduledAt)` listed in `pairs`, in one query.
  * (The query narrows by customer and time; callers keep only the exact pairs.)

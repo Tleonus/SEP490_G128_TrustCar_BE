@@ -96,6 +96,7 @@ export const setupAppointmentFakes = async () => {
   const { default: SystemSetting } = await import('../../src/app/base_settings/model.js');
   const { default: ShowroomService } = await import('../../src/app/showroom_services/model.js');
   const { default: ActivityLog } = await import('../../src/app/activity_logs/model.js');
+  const { default: Deposit } = await import('../../src/app/deposits/model.js');
   const { default: StaffAttendance } = await import('../../src/app/staff_attendance/model.js');
   const { getDefaultBaseSettings } = await import('../../src/config/baseSettings.js');
   const staffing = await import('../../src/helpers/appointments/appointmentStaffing.js');
@@ -103,7 +104,7 @@ export const setupAppointmentFakes = async () => {
   staffing.setStaffDirectory(staffingOff);
 
   const state = {
-    appointments: [], cars: [], customers: [], users: [], services: [], activityLogs: [], attendance: [],
+    appointments: [], cars: [], customers: [], users: [], services: [], activityLogs: [], attendance: [], deposits: [],
     calls: [], hook: null, now: () => new Date(),
     capacity: 2, indexes: new Set(), locks: new Map(), sessions: [], codeUnique: true,
   };
@@ -194,6 +195,7 @@ export const setupAppointmentFakes = async () => {
   jest.spyOn(Appointment, 'find').mockImplementation(findQuery('Appointment', 'appointments', 'find', false));
   jest.spyOn(Appointment, 'findOne').mockImplementation(findQuery('Appointment', 'appointments', 'findOne', true));
   jest.spyOn(Car, 'find').mockImplementation(findQuery('Car', 'cars', 'find', false));
+  jest.spyOn(Deposit, 'find').mockImplementation(findQuery('Deposit', 'deposits', 'find', false));
   jest.spyOn(Customer, 'find').mockImplementation(findQuery('Customer', 'customers', 'find', false));
   jest.spyOn(Customer, 'findOne').mockImplementation(findQuery('Customer', 'customers', 'findOne', true));
   jest.spyOn(User, 'find').mockImplementation(findQuery('User', 'users', 'find', false));
@@ -362,6 +364,8 @@ export const setupAppointmentFakes = async () => {
     addStaff: (extra = {}) => add('users', {
       _id: id(), fullName: 'Sales Test', roleName: 'SALES_STAFF', roleNames: ['SALES_STAFF'], isActive: true, ...extra,
     }),
+    /** The hold of a deposit on a car (`customerId` is the showroom customer). */
+    addDeposit: (extra = {}) => add('deposits', { _id: id(), status: 'DEPOSIT_PAID', holdActive: true, ...extra }),
     /** Staffing reads the fake users and `attendance` (database loader against the fakes). */
     enableStaffing: () => staffing.setStaffDirectory(null),
     /** Marks `user` absent (or present) on a Vietnam day `YYYY-MM-DD`. */
@@ -390,7 +394,7 @@ export const setupAppointmentFakes = async () => {
     /** Number of recorded queries matching `{model, method}`. */
     count: (model, method) => state.calls.filter((c) => c.model === model && (!method || c.method === method)).length,
     reset() {
-      ['appointments', 'cars', 'customers', 'users', 'services', 'activityLogs', 'calls', 'sessions', 'attendance'].forEach((k) => { state[k].length = 0; });
+      ['appointments', 'cars', 'customers', 'users', 'services', 'activityLogs', 'calls', 'sessions', 'attendance', 'deposits'].forEach((k) => { state[k].length = 0; });
       staffing.setStaffDirectory(staffingOff);
       state.hook = null;
       state.now = () => new Date();

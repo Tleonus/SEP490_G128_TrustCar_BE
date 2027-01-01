@@ -18,6 +18,7 @@ import { groupIntoVisits, deriveVisitStatus, isOpenRow, customerExtras, visitCon
 import { rescheduleCountsOf } from '../../helpers/appointments/appointmentRescheduleChain.js';
 import { toCustomerVisit } from '../../helpers/appointments/appointmentVisitMapper.js';
 import { logStatusChanges } from '../../helpers/appointments/appointmentAudit.js';
+import { assertVisitMayClose, followClosedVisits } from '../../helpers/purchase_requests/visitSync.js';
 
 const requireCustomer = (customerId) => {
   if (!customerId) throw fail(MSG.MSG31); // C13
@@ -80,6 +81,7 @@ export const cancelMyVisit = async ({ customerId, userId, id, reason, ipAddress,
   assertCancellable(visit, now);
 
   const open = visit.rows.filter(isOpenRow);
+  await assertVisitMayClose(open);
   const result = await Appointment.updateMany(
     { _id: { $in: open.map((row) => row._id) }, status: { $in: OPEN_STATUSES }, isActive: true },
     { $set: { status: AppointmentStatus.CANCELLED, cancellationReason: note, updatedBy: userId }, $unset: RELEASE_HOLDS },
@@ -90,6 +92,7 @@ export const cancelMyVisit = async ({ customerId, userId, id, reason, ipAddress,
     assertCancellable(fresh, now); // somebody else changed it first: report why
     throw fail(MSG.MSG81);
   }
+  await followClosedVisits(open, { actor: { id: String(userId), role: 'CUSTOMER' }, reason: note });
   const changes = open
     .filter((row) => fresh.rows.some((r) => String(r._id) === String(row._id) && r.status === AppointmentStatus.CANCELLED))
     .map((row) => ({ appointment: row, from: row.status }));

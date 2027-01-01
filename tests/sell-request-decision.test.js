@@ -33,7 +33,7 @@ describe('answering an offer', () => {
     const { id } = await create(offeredRecord());
     expect(await actions.decide(customer, id, answer(choice, { reason: 'Giá thấp' }))).toMatchObject({ status, version: 2 });
     const record = await repository.findById(id);
-    expect(record.decision).toEqual({ choice, offerVersion: 1, priceVnd: 425000000, at: '2026-12-30T03:00:00.000Z' });
+    expect(record.decision).toEqual({ choice, offerVersion: 1, priceVnd: 425000000, at: '2026-12-30T03:00:00.000Z', channel: 'WEB', slipIds: [] });
     expect(record.history.at(-1)).toMatchObject({ from: 'OFFERED', to: status, actorRole: 'CUSTOMER', reason: 'Giá thấp', detail: { offerVersion: 1 } });
     expect(record.closedReason).toBe(choice === 'DECLINE' ? 'Giá thấp' : null);
     expect(notify.mock.calls.map(([job]) => job.event)).toEqual(choice === 'DECLINE' ? ['RETURNED'] : []);

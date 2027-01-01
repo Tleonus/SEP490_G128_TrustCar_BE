@@ -27,6 +27,7 @@ import { logStatusChanges } from './appointmentAudit.js';
 import { groupIntoVisits, isOpenRow } from './appointmentVisitRules.js';
 import { MailEvent } from './appointmentMailTemplates.js';
 import { dispatchMail, describeVisit, carTitle } from './appointmentMailService.js';
+import { followClosedVisits } from '../purchase_requests/visitSync.js';
 
 /**
  * Cancels one row if it is still open, releasing its holds (and passing the visit's seat to a
@@ -60,15 +61,18 @@ const notifyCustomers = async (cancelledRows, carStatus) => {
 
 /**
  * @ears .sdd/features/test-drive-booking/SPEC.md#REQ-022
+ * @ears .sdd/features/car-purchase/SPEC.md#REQ-022
  * @param {object} p
  * @param {string} p.carId
  * @param {string} p.carStatus   New status of the car (or `REMOVED` for a soft delete).
  * @param {string|null} p.userId Who changed the car (or who triggered the reconciliation).
  * @param {string} [p.ipAddress]
+ * @param {*} [p.exceptCustomerId]  Customer whose deposit holds the car: their own visit stays.
  * @returns {Promise<number>} Number of appointments this call cancelled.
  */
-export const cancelOpenAppointmentsForCar = async ({ carId, carStatus, userId, ipAddress }) => {
-  const open = await findOpenByCar(carId);
+export const cancelOpenAppointmentsForCar = async ({ carId, carStatus, userId, ipAddress, exceptCustomerId = null }) => {
+  const keep = (row) => exceptCustomerId && String(row.customer) === String(exceptCustomerId);
+  const open = (await findOpenByCar(carId)).filter((row) => !keep(row));
   if (open.length === 0) return 0;
 
   const reason = `${AUTO_CANCEL_PREFIX}${carStatus}`;
@@ -82,6 +86,7 @@ export const cancelOpenAppointmentsForCar = async ({ carId, carStatus, userId, i
     changed.map((row) => ({ appointment: row, from: row.status })),
     { status: AppointmentStatus.CANCELLED, userId, ipAddress, metadata: { reason, carId: String(carId) } },
   );
+  await followClosedVisits(changed, { reason });
   try {
     await notifyCustomers(changed, carStatus);
   } catch (error) {

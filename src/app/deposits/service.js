@@ -43,6 +43,9 @@ import logger from '../../utils/logger.js';
 import Deposit from './model.js';
 import { buildPaymentUrl, generateTxnRef } from '../../helpers/vnpay/vnpayService.js';
 import { assertVnpayEnabled } from '../../config/vnpay.js';
+import { announceDeposit, followDeposit, paidHoldOf } from '../../helpers/purchase_requests/depositSync.js';
+import { unpaidHoldUntil } from '../../helpers/purchase_requests/domain/holdTime.js';
+import { purchaseError } from '../../helpers/purchase_requests/domain/status.js';
 
 const STAFF_ROLES = new Set([Roles.MANAGER, Roles.SALES_STAFF]);
 export const isStaff = (user) => STAFF_ROLES.has(user?.roleName);
@@ -131,6 +134,7 @@ export const toDepositDto = (deposit, { forStaff = false, customer = null, now =
     // KAN-99: cổng khách đã chọn lúc tạo cọc. FE dùng để mời thanh toán lại qua VNPay
     // và để nhân viên biết tiền cọc đến từ cổng nào (bản ghi cũ mặc định MANUAL).
     paymentProvider: deposit.paymentProvider ?? PaymentProvider.MANUAL,
+    purchaseRequestId: deposit.purchaseRequestId ?? null,
     holdActive: Boolean(deposit.holdActive),
     createdAt: deposit.createdAt,
     reservedAt: deposit.reservedAt,
@@ -166,6 +170,7 @@ export const toDepositDto = (deposit, { forStaff = false, customer = null, now =
       carReleasedOnClose: deposit.carReleasedOnClose,
       reviewRequired: Boolean(deposit.reviewRequired),
       reviewNote: deposit.reviewNote,
+      extraPayments: (deposit.extraPayments ?? []).map(({ transactionNo, amount, receivedAt }) => ({ transactionNo, amount, receivedAt })),
       history: (deposit.history || []).map((h) => ({
         action: h.action, at: h.at, actorId: id(h.actorId), result: h.result, note: h.note,
       })),
@@ -235,7 +240,7 @@ const auditEntry = ({ action, actor, deposit, carBefore = null, carAfter = null,
 const runAtomic = (work) => runDepositAtomic(work, { maxAttempts: getDepositSettings().maxTxAttempts });
 
 // ═══════════════════════════════════════════════════════════════════════════
-// CREATE DEPOSIT (POST /deposits)
+// CREATE DEPOSIT (from a purchase request)
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
@@ -244,8 +249,15 @@ const runAtomic = (work) => runDepositAtomic(work, { maxAttempts: getDepositSett
  * @param {string} params.carId         - ObjectId or vehicleCode
  * @param {number} params.depositAmount - integer VND
  * @param {string} [params.userId]      - optional (Jira contract); must equal the signed-in account
+ * @param {{ requestId: string, visitAt: Date, expectedPrice: number, agreement: object, link: Function }} params.purchase
+ *   The purchase request that opened this deposit; `link(session, deposit)` runs in the same transaction.
+ * @param {object} [params.actor]       - staff member acting for the customer
+ * @ears .sdd/features/car-purchase/SPEC.md#REQ-014
+ * @ears .sdd/features/car-purchase/SPEC.md#REQ-018
+ * @ears .sdd/features/car-purchase/SPEC.md#REQ-020
  */
-export const createDeposit = async ({ user, carId, depositAmount, userId, paymentProvider, ipAddress, userAgent }) => {
+export const createDeposit = async ({ user, carId, depositAmount, userId, paymentProvider, purchase = null, actor = user, ipAddress, userAgent }) => {
+  if (!purchase) throw purchaseError('PURCHASE_REQUIRED');
   if (userId && String(userId) !== String(user._id)) {
     throw new AppError('userId không khớp với tài khoản đang đăng nhập.', 403, DepositErrorCode.USER_MISMATCH);
   }
@@ -262,6 +274,10 @@ export const createDeposit = async ({ user, carId, depositAmount, userId, paymen
     car = await repo.findCarById(car._id);
   }
   if (!car || car.status !== CarStatus.AVAILABLE) throw unavailableCarError(car);
+
+  if (car.price !== purchase.expectedPrice) {
+    throw new AppError('Giá xe vừa được cập nhật. Vui lòng tải lại trang và thử lại.', 409, DepositErrorCode.CAR_PRICE_CHANGED);
+  }
 
   const amount = Number(depositAmount);
   const policy = computeDepositPolicy(car.price);
@@ -284,7 +300,7 @@ export const createDeposit = async ({ user, carId, depositAmount, userId, paymen
 
   const work = async (session) => {
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + settings.holdMs);
+    const expiresAt = unpaidHoldUntil(now, purchase.visitAt, settings.holdMs);
 
     if (session) await repo.touchCustomer(user.customer, session); // serialise one customer's requests
 
@@ -318,7 +334,9 @@ export const createDeposit = async ({ user, carId, depositAmount, userId, paymen
           expiresAt,
           carStatusChangedAt: now,
           paymentProvider: provider,
-          history: [historyEntry(DepositAction.CREATED, user._id, `Deposit ${amount} VND via ${provider}, hold until ${expiresAt.toISOString()}`)],
+          purchaseRequestId: purchase.requestId,
+          agreement: purchase.agreement,
+          history: [historyEntry(DepositAction.CREATED, actor._id, `Deposit ${amount} VND via ${provider}, hold until ${expiresAt.toISOString()}`)],
         }, session);
         break;
       } catch (error) {
@@ -331,7 +349,7 @@ export const createDeposit = async ({ user, carId, depositAmount, userId, paymen
 
     // 2) Car AVAILABLE → RESERVED, only if nobody changed it since we read it.
     const reserved = await repo.reserveCarIfAvailable({
-      carId: car._id, expectedPrice: car.price, userId: user._id, stamp: now, session,
+      carId: car._id, expectedPrice: car.price, userId: actor._id, stamp: now, session,
     });
     if (!reserved) {
       if (!session) await repo.deleteUnreservedDeposit(deposit._id); // compensation (no transaction)
@@ -342,10 +360,12 @@ export const createDeposit = async ({ user, carId, depositAmount, userId, paymen
       throw unavailableCarError(latest);
     }
 
+    await purchase.link(session, deposit);
+
     // 3) Audit: who, which car, amount, when (same transaction when available).
     await repo.writeAudit(auditEntry({
       action: DepositAction.CREATED,
-      actor: user,
+      actor,
       deposit,
       carBefore: CarStatus.AVAILABLE,
       carAfter: CarStatus.RESERVED,
@@ -370,14 +390,17 @@ export const createDeposit = async ({ user, carId, depositAmount, userId, paymen
  * Moves an active deposit to EXPIRED / CANCELLED and releases the car if it is still held by it.
  * Ordering (no-transaction mode): deposit first (stops other transitions), then the car; a crash
  * in between leaves carReleasedOnClose = null, which the job finishes.
+ * `also(session)` replaces the usual update of the purchase request, for a caller that ends the request too.
  * @returns {Promise<object|null>} closed deposit, or null when it was no longer in `fromStatuses`.
  */
 const closeHold = async ({ depositId, fromStatuses, toStatus, action, actor = null, reason = null,
-  extraFilter = {}, ipAddress = null, userAgent = null }) => {
+  extraFilter = {}, also = null, ipAddress = null, userAgent = null }) => {
   const current = await repo.findDepositById(depositId);
   if (!current || !current.holdActive || !fromStatuses.includes(current.status)) return null;
 
+  let followed = null;
   const work = async (session) => {
+    followed = null;
     const now = new Date();
     const set = {
       status: toStatus,
@@ -395,6 +418,10 @@ const closeHold = async ({ depositId, fromStatuses, toStatus, action, actor = nu
       set.cancelledBy = actor?._id ?? null;
       set.cancelReason = reason;
     }
+    if (set.paymentStatus === DepositPaymentStatus.REFUND_PENDING && current.purchaseRequestId) {
+      set.reviewRequired = true;
+      set.reviewNote = 'Lượt giữ xe đã kết thúc khi khách đã trả cọc. Cần xử lý tiền cọc theo chính sách.';
+    }
 
     const deposit = await repo.transitionDeposit({
       id: depositId,
@@ -411,6 +438,8 @@ const closeHold = async ({ depositId, fromStatuses, toStatus, action, actor = nu
     });
     await repo.markCarReleased(deposit._id, released, session);
     deposit.carReleasedOnClose = released;
+    if (also) await also(session);
+    else followed = await followDeposit(deposit, { session, now, user: actor });
 
     await repo.writeAudit(auditEntry({
       action,
@@ -428,8 +457,21 @@ const closeHold = async ({ depositId, fromStatuses, toStatus, action, actor = nu
     return deposit;
   };
 
-  return runAtomic(work);
+  const closed = await runAtomic(work);
+  if (closed) await announceDeposit(closed, followed);
+  return closed;
 };
+
+/** Ends an unpaid hold together with its purchase request; null when it was paid or ended meanwhile. */
+export const closeUnpaidDeposit = ({ depositId, actor, reason, also }) => closeHold({
+  depositId,
+  fromStatuses: [DepositStatus.PENDING_PAYMENT],
+  toStatus: DepositStatus.CANCELLED,
+  action: DepositAction.CANCELLED,
+  actor: actor?.id ? { _id: actor.id } : null,
+  reason,
+  also,
+});
 
 /** Expires one deposit if it is still active and past its deadline (full payment not completed). */
 export const expireDeposit = (depositId, now = new Date()) => closeHold({
@@ -524,7 +566,9 @@ export const confirmDepositPayment = async ({ user, depositId, paymentReference,
   if (existing.status === DepositStatus.PENDING_PAYMENT && existing.holdActive) await assertCarHeld(existing);
 
   const settings = getDepositSettings();
+  let followed = null;
   const work = async (session) => {
+    followed = null;
     const now = new Date();
     const set = {
       status: DepositStatus.DEPOSIT_PAID,
@@ -535,7 +579,9 @@ export const confirmDepositPayment = async ({ user, depositId, paymentReference,
       paymentNote: note || null,
     };
     // Optional policy: extend the deadline once the deposit is secured.
-    if (settings.paidHoldMs > 0) {
+    const visitDayEnd = await paidHoldOf(existing, session);
+    if (visitDayEnd) set.expiresAt = visitDayEnd;
+    else if (settings.paidHoldMs > 0) {
       const extended = now.getTime() + settings.paidHoldMs;
       if (extended > new Date(existing.expiresAt).getTime()) set.expiresAt = new Date(extended);
     }
@@ -549,6 +595,7 @@ export const confirmDepositPayment = async ({ user, depositId, paymentReference,
       session,
     });
     if (!deposit) return null;
+    followed = await followDeposit(deposit, { session, now, user });
 
     await repo.writeAudit(auditEntry({
       action: DepositAction.PAYMENT_CONFIRMED,
@@ -564,6 +611,7 @@ export const confirmDepositPayment = async ({ user, depositId, paymentReference,
 
   const deposit = await runAtomic(work);
   if (!deposit) await explainFailedTransition(depositId, 'PENDING_PAYMENT / UNPAID');
+  await announceDeposit(deposit, followed, { paid: true });
   return toDepositDto(deposit, { forStaff: true });
 };
 
@@ -623,6 +671,7 @@ export const completeDeposit = async ({ user, depositId, paymentReference, note,
       throw new AppError('Không thể chuyển xe sang SOLD: trạng thái xe đã thay đổi.', 409, DepositErrorCode.CAR_STATE_CONFLICT);
     }
 
+    await followDeposit(deposit, { session, now, user });
     await repo.writeAudit(auditEntry({
       action: DepositAction.COMPLETED,
       actor: user,
@@ -654,6 +703,7 @@ export const refundDeposit = async ({ user, depositId, refundAmount, refundRefer
     throw new AppError(`Số tiền hoàn phải từ 0 đến ${existing.depositAmount.toLocaleString('vi-VN')} VND.`, 422, DepositErrorCode.AMOUNT_INVALID);
   }
 
+  let followed = null;
   const work = async (session) => {
     const now = new Date();
     const deposit = await repo.transitionDeposit({
@@ -672,6 +722,7 @@ export const refundDeposit = async ({ user, depositId, refundAmount, refundRefer
       session,
     });
     if (!deposit) return null;
+    followed = await followDeposit(deposit, { session, now, user });
     await repo.writeAudit(auditEntry({
       action: DepositAction.REFUNDED,
       actor: user,
@@ -686,6 +737,7 @@ export const refundDeposit = async ({ user, depositId, refundAmount, refundRefer
 
   const deposit = await runAtomic(work);
   if (!deposit) await explainFailedTransition(depositId, 'REFUND_PENDING');
+  await announceDeposit(deposit, followed);
   return toDepositDto(deposit, { forStaff: true });
 };
 
@@ -795,9 +847,10 @@ export const listDepositsForStaff = async ({ query }) => {
 /**
  * a) Finishes car releases interrupted after a deposit was closed (no-transaction mode).
  * b) Closes active holds whose car is no longer RESERVED by them – the car status was
- *    changed outside this flow (e.g. sold via the sales checkout, released manually) or a
+ *    changed outside this flow (e.g. released manually) or a
  *    create request stopped before reserving the car. Only holds older than the grace
  *    period are checked so in-flight requests are not touched. The car is never modified here.
+ * @ears .sdd/features/car-purchase/SPEC.md#REQ-030
  */
 export const reconcileHolds = async () => {
   const { jobBatchSize: limit, reconcileGraceMs } = getDepositSettings();
@@ -815,26 +868,16 @@ export const reconcileHolds = async () => {
 
     const now = new Date();
     const carStatus = car?.status ?? 'MISSING';
-    let set;
-    if (carStatus === CarStatus.SOLD && d.status === DepositStatus.DEPOSIT_PAID) {
-      // Normal case: the sale was closed through the sales checkout, which deducts the deposit.
-      set = {
-        status: DepositStatus.COMPLETED,
-        paymentStatus: DepositPaymentStatus.FULLY_PAID,
-        completedAt: now,
-        reviewRequired: true,
-        reviewNote: 'Xe đã chuyển SOLD qua quy trình chốt đơn – nhân viên đối soát với hợp đồng/Sale Record.',
-      };
-    } else {
-      set = {
-        status: DepositStatus.CANCELLED,
-        paymentStatus: paymentStatusOnClose(d),
-        cancelledAt: now,
-        cancelReason: `Trạng thái xe đã thay đổi ngoài luồng đặt cọc (${carStatus}).`,
-        reviewRequired: d.paymentStatus !== DepositPaymentStatus.UNPAID,
-        reviewNote: d.paymentStatus !== DepositPaymentStatus.UNPAID ? 'Khách đã thanh toán cọc – cần xử lý hoàn cọc.' : null,
-      };
-    }
+    const paid = d.paymentStatus !== DepositPaymentStatus.UNPAID;
+    // Whatever the car became, nobody verified the full payment here: a paid deposit waits for its refund.
+    const set = {
+      status: DepositStatus.CANCELLED,
+      paymentStatus: paymentStatusOnClose(d),
+      cancelledAt: now,
+      cancelReason: `Trạng thái xe đã thay đổi ngoài luồng đặt cọc (${carStatus}).`,
+      reviewRequired: paid,
+      reviewNote: paid ? `Khách đã thanh toán cọc, xe đang là ${carStatus}. Cần kiểm tra và xử lý hoàn cọc.` : null,
+    };
 
     const updated = await repo.transitionDeposit({
       id: d._id,
@@ -846,6 +889,7 @@ export const reconcileHolds = async () => {
     });
     if (updated) {
       closed += 1;
+      await announceDeposit(updated, await followDeposit(updated));
       await repo.writeAuditSafe(auditEntry({
         action: DepositAction.HOLD_RELEASED,
         actor: null,
@@ -867,10 +911,11 @@ export const reconcileHolds = async () => {
  *
  * Side effects (one DB write): the generated `vnpTxnRef` is persisted on the
  * Deposit so `vnpayIpnService` can match the webhook back to the row. The
- * stamp is unique per non-empty value (partial unique index) — regenerating the
- * URL writes a fresh ref, which is fine because only the LATEST txnRef is
- * accepted by the IPN handler.
+ * stamp is unique per non-empty value (partial unique index). Regenerating the URL writes
+ * a fresh ref; the earlier ones are kept in `vnpayTxnRefs`, so a payment made on an older
+ * page is still recognised.
  *
+ * @ears .sdd/features/car-purchase/SPEC.md#REQ-031
  * @param {object} args
  * @param {object} args.user       JWT user (from verifyToken)
  * @param {string} args.depositId  ObjectId string
@@ -941,6 +986,7 @@ export const createVnpayPaymentIntent = async ({ user, depositId, ipAddress }) =
             paymentProvider: PaymentProvider.VNPAY,
             vnpayTxnRef: built.vnpTxnRef,
           },
+          $addToSet: { vnpayTxnRefs: { $each: [deposit.vnpayTxnRef, built.vnpTxnRef].filter(Boolean) } },
           $push: {
             history: historyEntry(
               DepositAction.VNPAY_URL_ISSUED,
@@ -986,7 +1032,7 @@ export const createVnpayPaymentIntent = async ({ user, depositId, ipAddress }) =
 export const findDepositByVnpayTxnRef = (txnRef) => repo.findDepositByVnpayTxnRef(txnRef);
 
 export default {
-  createDeposit, expireDeposit, expireDueHoldOfCar, cancelDeposit, confirmDepositPayment, completeDeposit,
+  createDeposit, closeUnpaidDeposit, expireDeposit, expireDueHoldOfCar, cancelDeposit, confirmDepositPayment, completeDeposit,
   refundDeposit, getCarHoldStatus, getDepositById, listMyDeposits, listDepositsForStaff, reconcileHolds,
   createVnpayPaymentIntent, findDepositByVnpayTxnRef,
   toDepositDto, isStaff,

@@ -38,6 +38,10 @@ import {
   getDepositSettings,
 } from '../../constants/depositConstants.js';
 import { ActivityEventType } from '../../constants/appConstants.js';
+import { issuedTxnRef } from '../../repositories/depositRepository.js';
+import { recordUnexpectedPayment } from './unexpectedPayment.js';
+import { runDepositAtomic } from '../../utils/depositTransaction.js';
+import { announceDeposit, followDeposit, paidHoldOf } from '../../helpers/purchase_requests/depositSync.js';
 
 const RESPONSE_SHAPE = Object.freeze({
   [VnpayRspCode.SUCCESS]:           'Confirm Success',
@@ -85,12 +89,13 @@ const persistLog = async (params) => {
  * writer already moved the state.
  *
  * @param {object} args
- * @param {string} args.depositId
+ * @param {object} args.deposit     as read before
+ * @param {object|null} args.session
  * @param {string} args.vnpTxnRef   must match what the deposit stored (defence in depth)
  * @param {Record<string, string>} args.query
  * @returns {Promise<object|null>}
  */
-const promoteDepositToPaid = async ({ depositId, vnpTxnRef, query }) => {
+const promoteDepositToPaid = async ({ deposit, vnpTxnRef, query, session }) => {
   const settings = getDepositSettings();
   const now = nowDate();
   const payDate = parseVnpDate(query.vnp_PayDate) || now;
@@ -107,7 +112,9 @@ const promoteDepositToPaid = async ({ depositId, vnpTxnRef, query }) => {
     vnpayPayDate: payDate,
     vnpayResponseCode: query.vnp_ResponseCode || null,
   };
-  if (settings.paidHoldMs > 0) {
+  const visitDayEnd = await paidHoldOf(deposit, session);
+  if (visitDayEnd) set.expiresAt = visitDayEnd;
+  else if (settings.paidHoldMs > 0) {
     set.expiresAt = new Date(now.getTime() + settings.paidHoldMs);
   }
 
@@ -120,13 +127,13 @@ const promoteDepositToPaid = async ({ depositId, vnpTxnRef, query }) => {
 
   return Deposit.findOneAndUpdate(
     {
-      _id: depositId,
+      _id: deposit._id,
       status: DepositStatus.PENDING_PAYMENT,
       paymentStatus: DepositPaymentStatus.UNPAID,
-      vnpayTxnRef: vnpTxnRef,
+      ...issuedTxnRef(vnpTxnRef),
     },
     { $set: set, $push: push },
-    { new: true },
+    { new: true, ...(session ? { session } : {}) },
   ).lean();
 };
 
@@ -235,7 +242,7 @@ export const handleVnpayIpn = async ({ query, ipAddress = null }) => {
   }
 
   // 2 — Lookup deposit (do not change its state yet)
-  const deposit = await Deposit.findOne({ vnpayTxnRef: vnpTxnRef }).lean();
+  const deposit = await Deposit.findOne(issuedTxnRef(vnpTxnRef)).lean();
   if (!deposit) {
     const response = makeResponse(VnpayRspCode.ORDER_NOT_FOUND);
     await persistLog({
@@ -260,6 +267,7 @@ export const handleVnpayIpn = async ({ query, ipAddress = null }) => {
       vnpTxnRef,
       vnpTransactionNo,
       verifiedSignature: true,
+      outcome: { $ne: IpnOutcome.FAILED },
     }).lean();
     if (previous) {
       logger?.info?.('[vnpay-ipn] duplicate replay', { vnpTxnRef, vnpTransactionNo });
@@ -336,12 +344,21 @@ export const handleVnpayIpn = async ({ query, ipAddress = null }) => {
 
   // 6 — Promote the deposit; a concurrent writer may have moved it already.
   let updatedDeposit = null;
+  let outcome = IpnOutcome.APPLIED;
+  let followed = null;
   try {
-    updatedDeposit = await promoteDepositToPaid({
-      depositId: deposit._id,
-      vnpTxnRef,
-      query,
+    updatedDeposit = await runDepositAtomic(async (session) => {
+      const paid = await promoteDepositToPaid({ deposit, vnpTxnRef, query, session });
+      followed = await followDeposit(paid, { session });
+      return paid;
     });
+    if (!updatedDeposit) {
+      const recorded = await recordUnexpectedPayment(deposit, query);
+      if (recorded) {
+        ({ deposit: updatedDeposit, outcome } = recorded);
+        followed = await followDeposit(updatedDeposit);
+      }
+    }
   } catch (error) {
     logger?.error?.('[vnpay-ipn] promote failed', { error: error?.message, vnpTxnRef });
     const response = makeResponse(VnpayRspCode.UNKNOWN_ERROR);
@@ -353,12 +370,12 @@ export const handleVnpayIpn = async ({ query, ipAddress = null }) => {
       rawQuery: query,
       depositId: deposit._id,
       verifiedSignature: true,
-      outcome: IpnOutcome.DEPOSIT_INVALID_STATE,
+      outcome: IpnOutcome.FAILED,
       responseToVnpay: response,
       processedMs: Date.now() - startedAt,
       ipAddress,
     });
-    return { ...response, outcome: IpnOutcome.DEPOSIT_INVALID_STATE, deposit };
+    return { ...response, outcome: IpnOutcome.FAILED, deposit };
   }
 
   if (!updatedDeposit) {
@@ -398,16 +415,17 @@ export const handleVnpayIpn = async ({ query, ipAddress = null }) => {
     rawQuery: query,
     depositId: updatedDeposit._id,
     verifiedSignature: true,
-    outcome: IpnOutcome.APPLIED,
+    outcome,
     responseToVnpay: response,
     processedMs: Date.now() - startedAt,
     ipAddress,
   });
-  await writeActivityLog(updatedDeposit, IpnOutcome.APPLIED, query);
-  logger?.info?.('[vnpay-ipn] applied', {
+  await announceDeposit(updatedDeposit, followed, { paid: outcome === IpnOutcome.APPLIED });
+  await writeActivityLog(updatedDeposit, outcome, query);
+  logger?.info?.(`[vnpay-ipn] ${outcome}`, {
     vnpTxnRef, vnpTransactionNo, depositCode: updatedDeposit.depositCode,
   });
-  return { ...response, outcome: IpnOutcome.APPLIED, deposit: updatedDeposit };
+  return { ...response, outcome, deposit: updatedDeposit };
 };
 
 export default { handleVnpayIpn };

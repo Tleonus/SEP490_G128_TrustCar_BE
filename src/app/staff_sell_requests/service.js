@@ -43,6 +43,7 @@ export async function getRuntimeApplication() {
   return createStaffSellRequestActions({
     sellRequests: await getRuntimeRepository(), staff, customers, media, inspectionMedia,
     inspectionTemplates: createFormTemplateRepository(), showroom, contractMedia,
+    businessHours: async () => (await getBaseSettings()).businessHours,
     handoverMedia, handoverPageMedia,
     notify: notifier.notify,
   });

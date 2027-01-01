@@ -31,17 +31,20 @@ export const setupVnpayFakes = () => {
   const ipnLogs = [];
   const activityLogs = [];
 
-  const matchesDeposit = (d, filter = {}) => {
-    for (const [key, cond] of Object.entries(filter)) {
-      const val = d[key];
-      if (cond && typeof cond === 'object' && cond.$in) {
-        if (!cond.$in.some((c) => String(c) === String(val))) return false;
-      } else if (String(val) !== String(cond)) {
-        return false;
-      }
-    }
-    return true;
+  const same = (value, expected) => String(value ?? null) === String(expected ?? null);
+  const valuesOf = (d, key) => {
+    const [field, inner] = key.split('.');
+    const value = d[field];
+    if (!Array.isArray(value)) return [value];
+    return inner ? value.map((item) => item[inner]) : value;
   };
+  const matchesDeposit = (d, filter = {}) => Object.entries(filter).every(([key, cond]) => {
+    if (key === '$or') return cond.some((item) => matchesDeposit(d, item));
+    const values = valuesOf(d, key);
+    if (cond?.$in) return values.some((value) => cond.$in.some((c) => same(value, c)));
+    if (cond && '$ne' in Object(cond)) return !values.some((value) => same(value, cond.$ne));
+    return values.some((value) => same(value, cond));
+  });
 
   // ── Deposit ────────────────────────────────────────────────────────────
   jest.spyOn(Deposit, 'findOne').mockImplementation((filter) => ({
@@ -57,7 +60,7 @@ export const setupVnpayFakes = () => {
       if (idx < 0) return null;
       const row = deposits[idx];
       const next = { ...row, ...(update.$set || {}) };
-      if (update.$push?.history) next.history = [...(row.history || []), update.$push.history];
+      for (const [field, item] of Object.entries(update.$push || {})) next[field] = [...(row[field] || []), item];
       deposits[idx] = next;
       return clone(next);
     },
@@ -100,6 +103,7 @@ export const setupVnpayFakes = () => {
           const lv = l[k];
           // Boolean compare so {verifiedSignature: true} matches booleans.
           if (typeof v === 'boolean') return Boolean(lv) === v;
+          if (v?.$ne) return lv !== v.$ne;
           return String(lv) === String(v);
         });
       });

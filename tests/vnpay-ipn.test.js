@@ -2,7 +2,7 @@
  * @file vnpay-ipn.test.js
  * @description KAN-99 — integration test of handleVnpayIpn covering the full
  * outcome matrix (APPLIED / DUPLICATE / INVALID_SIGNATURE / DEPOSIT_NOT_FOUND
- * / DEPOSIT_INVALID_STATE / AMOUNT_MISMATCH / PROVIDER_FAILURE).
+ * / EXTRA_PAYMENT / AMOUNT_MISMATCH / PROVIDER_FAILURE).
  *
  * Deposit, VnpayIpnLog and ActivityLog methods are replaced in place by the
  * fakes in `tests/helpers/fakeVnpayIpnModels.js` — see the harness docstring
@@ -164,7 +164,7 @@ describe('handleVnpayIpn: full outcome matrix', () => {
     expect(fakes.ipnLogs.at(-1).outcome).toBe(IpnOutcome.DUPLICATE);
   });
 
-  test('DEPOSIT_INVALID_STATE: deposit already in DEPOSIT_PAID → RspCode 02', async () => {
+  test('EXTRA_PAYMENT: another transaction on a deposit already in DEPOSIT_PAID is kept for a refund', async () => {
     fakes.addDeposit(makeDeposit({
       status: DepositStatus.DEPOSIT_PAID,
       paymentStatus: DepositPaymentStatus.DEPOSIT_PAID,
@@ -174,8 +174,9 @@ describe('handleVnpayIpn: full outcome matrix', () => {
 
     const result = await handleVnpayIpn({ query, ipAddress: '1.1.1.1' });
 
-    expect(result.outcome).toBe(IpnOutcome.DEPOSIT_INVALID_STATE);
-    expect(result.RspCode).toBe('02');
+    expect(result.outcome).toBe(IpnOutcome.EXTRA_PAYMENT);
+    expect(result.RspCode).toBe('00');
+    expect(fakes.deposits[0].extraPayments).toHaveLength(1);
     expect(fakes.deposits[0].reviewRequired).toBe(true);
   });
 

@@ -103,6 +103,9 @@ export const IpnOutcome = Object.freeze({
   DEPOSIT_NOT_FOUND:     'DEPOSIT_NOT_FOUND',     // vnp_TxnRef points to no deposit
   DEPOSIT_INVALID_STATE: 'DEPOSIT_INVALID_STATE', // Deposit was cancelled / expired before IPN arrived
   AMOUNT_MISMATCH:       'AMOUNT_MISMATCH',       // vnp_Amount / 100 != deposit.depositAmount
+  LATE_PAYMENT:          'LATE_PAYMENT',          // Valid money for a deposit that had already ended → refund
+  EXTRA_PAYMENT:         'EXTRA_PAYMENT',         // A second valid payment of the same deposit → refund the extra
+  FAILED:                'FAILED',                // We could not store the result; VNPay has to send it again
   PROVIDER_FAILURE:      'PROVIDER_FAILURE',      // vnp_ResponseCode or vnp_TransactionStatus != '00'
 });
 
@@ -124,6 +127,7 @@ export const DepositErrorCode = Object.freeze({
   CAR_NOT_AVAILABLE:    'DEPOSIT_CAR_NOT_AVAILABLE',
   CAR_PRICE_CHANGED:    'DEPOSIT_CAR_PRICE_CHANGED',
   CAR_STATE_CONFLICT:   'DEPOSIT_CAR_STATE_CONFLICT',
+  CAR_HELD:             'CAR_HELD_BY_DEPOSIT', // another screen tried to change a car held by a deposit
   AMOUNT_INVALID:       'DEPOSIT_AMOUNT_INVALID',
   LIMIT_REACHED:        'DEPOSIT_LIMIT_REACHED',
   USER_MISMATCH:        'DEPOSIT_USER_MISMATCH',

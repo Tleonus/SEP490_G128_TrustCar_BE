@@ -35,7 +35,7 @@ export const formatVnText = (date) => {
     + `ngày ${two(local.getUTCDate())}/${two(local.getUTCMonth() + 1)}/${local.getUTCFullYear()}`;
 };
 
-const escapeHtml = (value) =>
+export const escapeHtml = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
 const paragraph = (html) => `<p style="margin:0 0 14px;line-height:1.55;">${html}</p>`;

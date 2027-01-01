@@ -22,6 +22,9 @@ permission nhưng route chặn bằng role).
 | Tạo/sửa xe, ảnh xe, đổi trạng thái xe | ✅ | ✅ | ❌ |
 | Inventory aging + chạy markdown giảm giá | ✅ | ✅ | ❌ |
 | Khách hàng, lead, lịch hẹn, đặt cọc | ✅ | ✅ | ❌ |
+| Đơn mua xe của khách: xem, xác nhận, hủy, ghi cọc thay khách | ✅ (mọi đơn) | ✅ (đơn mình phụ trách và đơn chưa ai phụ trách) | ❌ |
+| Đơn mua xe của khách: tạo hộ khách có tài khoản | ✅ | ✅ | ❌ |
+| Đơn mua xe của khách: giao lại cho người khác | ✅ | ❌ | ❌ |
 | Dịch vụ showroom (đọc / ghi) | ✅ / ✅ | ✅ / ❌ | ❌ |
 | Marketing caption | ✅ | ✅ | ❌ |
 | Xem chứng nhận CPO của xe | ✅ | ✅ (chỉ đọc) | ✅ |

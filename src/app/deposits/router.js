@@ -30,6 +30,7 @@ import { Roles } from '../../constants/appConstants.js';
 import {
   createDepositSchema,
   cancelSchema,
+  confirmPaymentSchema,
   paymentSchema,
   refundSchema,
   idParamSchema,
@@ -84,7 +85,7 @@ router.patch(
   verifyToken,
   requireRole(...STAFF),
   validateParams(idParamSchema),
-  validate(paymentSchema),
+  validate(confirmPaymentSchema),
   depositController.confirmDepositPayment,
 );
 

@@ -150,7 +150,7 @@ export function createStaffTools({ sellRequests, customers, now }) {
   const timestamp = () => new Date(now()).toISOString();
 
   return {
-    read, readFor, namesOf, nameOf, seesContract, seesHandover, handlesHandover, present, open, openContract, openHandover,
+    read, readFor, namesOf, nameOf, seesContract, seesHandover, handlesHandover, present, requireHandler, open, openContract, openHandover,
     write, apply, applyContract, applyHandover, timestamp,
   };
 }

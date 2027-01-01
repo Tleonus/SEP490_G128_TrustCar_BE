@@ -41,6 +41,30 @@ const DepositHistorySchema = new Schema(
   { _id: false, versionKey: false },
 );
 
+const AgreementSchema = new Schema(
+  {
+    version: { type: String, required: true, minlength: 64, maxlength: 64 },
+    text: { type: String, required: true, maxlength: 10000 },
+    acceptedAt: { type: Date, required: true },
+    // SIGNED_SLIP: staff recorded it from the slip the customer signed at the showroom.
+    channel: { type: String, enum: ['ONLINE', 'SIGNED_SLIP'], required: true },
+    slipId: { type: String, maxlength: 120, default: null },
+    recordedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+  },
+  { _id: false },
+);
+
+const ExtraPaymentSchema = new Schema(
+  {
+    txnRef: { type: String, required: true, maxlength: 100 },
+    transactionNo: { type: String, required: true, maxlength: 50 },
+    amount: { type: Number, required: true, min: 1 },
+    bankCode: { type: String, maxlength: 20, default: null },
+    receivedAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
 const DepositSchema = new Schema(
   {
     depositCode: { type: String, required: true, trim: true, uppercase: true },
@@ -49,6 +73,11 @@ const DepositSchema = new Schema(
     carId: { type: Schema.Types.ObjectId, ref: 'Car', required: true },
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true },
+
+    // Purchase request (`purchase_requests._id`) this deposit belongs to; none on older deposits.
+    purchaseRequestId: { type: String, maxlength: 64, default: undefined },
+    // The deposit policy the customer accepted, word for word; `version` is the SHA-256 of `text`.
+    agreement: { type: AgreementSchema, default: undefined },
 
     // ── Snapshots at deposit time (car data may change later) ───────────
     carVehicleCode: { type: String, default: null },
@@ -102,6 +131,10 @@ const DepositSchema = new Schema(
     // a MANUAL deposit never sets it (default null), and null is EXCLUDED by the partial
     // filter below, so any number of un-paid deposits can coexist.
     vnpayTxnRef: { type: String, trim: true, maxlength: 100, default: null },
+    // Every vnp_TxnRef ever issued for this deposit: the customer may pay on an older page.
+    vnpayTxnRefs: { type: [{ type: String, trim: true, maxlength: 100 }], default: undefined },
+    // Money received on top of the deposit (the same deposit paid twice); to be refunded.
+    extraPayments: { type: [ExtraPaymentSchema], default: undefined },
     // vnp_TransactionNo — VNPay's own transaction id, only known after a successful payment.
     vnpayTransactionNo: { type: String, trim: true, maxlength: 50, default: null },
     // vnp_BankCode — the bank the customer actually used (NCB, VCB, …). Used for display only.

@@ -29,6 +29,8 @@ import {
 } from '../../constants/appConstants.js';
 import { SystemMessages as MSG } from '../../constants/systemMessages.js';
 import { releaseAppointmentsForCar } from '../../helpers/appointments/appointmentAutoCancelService.js';
+import { findHoldsOfCars } from '../../repositories/depositRepository.js';
+import { DepositErrorCode } from '../../constants/depositConstants.js';
 import { dispatchPriceDropAlertsSafely } from '../wishlist/service.js';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -49,6 +51,18 @@ const assertVinUnique = async (vin, currentId = null) => {
 
   const exists = await Car.exists(filter);
   if (exists) throw new AppError(MSG.MSG20.message, MSG.MSG20.httpStatus, MSG.MSG20.code);
+};
+
+const heldByDeposit = () => new AppError(
+  'Xe đang được giữ bởi một lượt đặt cọc. Hãy xử lý lượt cọc đó trước.', 409, DepositErrorCode.CAR_HELD,
+);
+
+/**
+ * While a deposit holds the car, only the deposit flow may change its status.
+ * @ears .sdd/features/car-purchase/SPEC.md#REQ-029
+ */
+const assertNotHeldByDeposit = async (carId) => {
+  if ((await findHoldsOfCars([carId])).some(({ holdActive }) => holdActive)) throw heldByDeposit();
 };
 
 /**
@@ -334,7 +348,10 @@ export const updateCarStatus = async ({ carId, targetStatus, userId, reason, ipA
 
   const previousStatus = car.status;
   assertValidTransition(previousStatus, targetStatus); // GBR-05
+  await assertNotHeldByDeposit(car._id);
 
+  // Saved only while the car is still as it was read: a deposit may reserve it in between.
+  car.$where = { status: previousStatus, statusChangedAt: car.statusChangedAt ?? null };
   car.status = targetStatus;
   car.statusChangedBy = userId;
   car.statusChangedAt = new Date();
@@ -344,7 +361,7 @@ export const updateCarStatus = async ({ carId, targetStatus, userId, reason, ipA
     car.soldAt = new Date();
   }
 
-  await car.save();
+  await car.save().catch((error) => { throw error?.name === 'DocumentNotFoundError' ? heldByDeposit() : error; });
 
   await ActivityLog.log({
     eventType: ActivityEventType.CAR_STATUS_CHANGED,
@@ -487,6 +504,7 @@ export const softDeleteCar = async ({ carId, userId, ipAddress }) => {
   if (!car) throw new AppError(MSG.MSG61.message, 404, MSG.MSG61.code);
 
   assertNotSold(car);
+  await assertNotHeldByDeposit(car._id);
 
   car.isActive = false;
   car.updatedBy = userId;

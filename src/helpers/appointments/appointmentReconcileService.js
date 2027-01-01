@@ -17,16 +17,36 @@
 import { CarStatus } from '../../constants/appConstants.js';
 import { SystemMessages as MSG } from '../../constants/systemMessages.js';
 import { fail } from './appointmentErrors.js';
-import { findBookableCars, findOpenFuture, findUnsellableCars } from './appointmentQueries.js';
+import { DepositStatus } from '../../constants/depositConstants.js';
+import { findHoldsOfCars } from '../../repositories/depositRepository.js';
+import { findActiveCars, findBookableCars, findOpenFuture, findUnsellableCars } from './appointmentQueries.js';
 import { releaseAppointmentsForCar } from './appointmentAutoCancelService.js';
 
 /** The marker stored in the reason: the car's status, or REMOVED for an inactive (deleted) car. */
 const statusMarker = (car) => (car.status !== CarStatus.AVAILABLE ? car.status : 'REMOVED');
 
+/** The deposit behind each car, by car id; the one holding it now comes before an older sale. */
+const holdsByCar = async (carIds) => {
+  if (carIds.length === 0) return new Map();
+  const holds = await findHoldsOfCars(carIds);
+  holds.sort((a, b) => Number(a.holdActive) - Number(b.holdActive));
+  return new Map(holds.map((hold) => [String(hold.carId), hold]));
+};
+
+/**
+ * An unpaid deposit may still lapse, so it cancels nobody. A paid one keeps its customer's visit.
+ * @ears .sdd/features/car-purchase/SPEC.md#REQ-022
+ * @ears .sdd/features/car-purchase/SPEC.md#REQ-023
+ */
 const releaseAll = async (cars, { userId, ipAddress }) => {
+  const holds = await holdsByCar(cars.filter((car) => car.isActive).map((car) => car._id));
   let cancelled = 0;
   for (const car of cars) {
-    cancelled += await releaseAppointmentsForCar({ carId: car._id, carStatus: statusMarker(car), userId, ipAddress });
+    const hold = holds.get(String(car._id));
+    if (hold?.status === DepositStatus.PENDING_PAYMENT) continue;
+    cancelled += await releaseAppointmentsForCar({
+      carId: car._id, carStatus: statusMarker(car), userId, ipAddress, exceptCustomerId: hold?.customerId ?? null,
+    });
   }
   return cancelled;
 };
@@ -71,13 +91,23 @@ export const reconcileCars = async ({ carIds, userId = null, ipAddress }) => {
  * request is refused with 409 `APPOINTMENT_CAR_UNAVAILABLE`.
  *
  * @ears .sdd/features/test-drive-booking/SPEC.md#REQ-021
+ * @ears .sdd/features/car-purchase/SPEC.md#REQ-022
  * @param {Array<*>} carIds
+ * @param {{ customerId?: *, userId?: string|null, ipAddress?: string }} [options]  `customerId`: a car
+ *   held by this customer's own deposit still counts as sellable.
  * @returns {Promise<object[]>} The (lean) cars, all sellable.
  */
-export const assertCarsSellable = async (carIds, { userId = null, ipAddress } = {}) => {
+export const assertCarsSellable = async (carIds, { customerId = null, userId = null, ipAddress } = {}) => {
   const ids = [...new Set(carIds.map(String))];
   const sellable = await findBookableCars(ids);
   if (sellable.length === ids.length) return sellable;
+  if (customerId) {
+    const holds = await holdsByCar(ids);
+    const forSale = new Set(sellable.map((car) => String(car._id)));
+    const own = ids.filter((id) => !forSale.has(id) && holds.get(id)?.holdActive && String(holds.get(id).customerId) === String(customerId));
+    const kept = own.length === 0 ? [] : await findActiveCars(own);
+    if (sellable.length + kept.length === ids.length) return [...sellable, ...kept];
+  }
   await reconcileCars({ carIds: ids, userId, ipAddress });
   throw fail(MSG.MSG84);
 };

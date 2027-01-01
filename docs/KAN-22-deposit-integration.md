@@ -2,6 +2,12 @@
 
 Tài liệu module đặt cọc giữ xe. **Toàn bộ là file mới, không file cũ nào bị sửa.**
 
+> **Cập nhật 2026-12-31 (tính năng `car-purchase`, giai đoạn A).** Cọc luôn đi từ một đơn mua: gọi thẳng
+> `POST /deposits` trả 409 `PURCHASE_REQUIRED`. Cọc đã trả giữ xe đến hết ngày hẹn xem. `confirm-payment` bắt
+> buộc có `paymentReference`. Xe đang được giữ cọc không đổi trạng thái được từ màn hình xe
+> (`CAR_HELD_BY_DEPOSIT`). Bản ghi có thêm `purchaseRequestId`, `agreement`, `vnpayTxnRefs`, `extraPayments`.
+> Tạo collection `purchase_requests` và các index bằng `npm run setup:purchase-requests` (mặc định chỉ báo cáo).
+
 ## 1. Database
 
 | Hạng mục | Hiện trạng (kiểm tra chỉ đọc ngày 11/11/2026) |

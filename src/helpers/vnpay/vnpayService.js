@@ -212,10 +212,6 @@ export const buildPaymentUrl = ({ deposit, ipAddress, now = new Date(), config }
   const query = canonicalise(params);
   const paymentUrl = `${cfg.paymentUrl}?${query}&vnp_SecureHash=${secureHash}`;
 
-  console.log('[VNPAY] secretLen:', cfg.hashSecret?.length);
-  console.log('[VNPAY] signData:', canonicalise(params));
-  console.log('[VNPAY] finalUrl:', paymentUrl);
-
   return { paymentUrl, vnpTxnRef, expiresAt, params };
 };
 

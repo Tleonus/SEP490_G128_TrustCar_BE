@@ -1,8 +1,9 @@
 /**
  * @file helpers/sell_requests/domain/reviewDeadline.js
- * @description When the customer can expect the first appraisal, and when it is late.
+ * @description When the customer can expect the first appraisal, and when either appraisal is late.
  */
 
+import { inspectionDueAtOf } from './inspectionDeadline.js';
 import { closingTime, dayMs } from './visitTime.js';
 import { SellRequestStatus } from './status.js';
 
@@ -39,7 +40,17 @@ export async function findReviewDueAt(from, businessHours) {
   }
 }
 
-/** @ears .sdd/features/used-car-consignment/SPEC.md#REQ-171 */
-export const isOverdue = ({ status, reviewDueAt: due }, now) => (
-  Boolean(due) && waiting.has(status) && now > Date.parse(due)
-);
+/** Being late is only shown; it never changes the request. */
+const dueAtOf = record => {
+  if (record.status === SellRequestStatus.INSPECTING) return inspectionDueAtOf(record);
+  return waiting.has(record.status) ? record.reviewDueAt : null;
+};
+
+/**
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-171
+ * @ears .sdd/features/used-car-consignment/SPEC.md#REQ-184
+ */
+export function isOverdue(record, now) {
+  const due = dueAtOf(record);
+  return Boolean(due) && now > Date.parse(due);
+}

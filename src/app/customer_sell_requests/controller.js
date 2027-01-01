@@ -4,7 +4,8 @@
  * staff API shares. No business logic.
  */
 
-import { buildPaginationMeta, sendError, sendPaginated, sendSuccess } from '../../utils/apiResponse.js';
+import { sendError } from '../../utils/apiResponse.js';
+import { guard, handle, noStore, send, sendImage, sendPage } from '../../utils/httpHandlers.js';
 import { photoSizeOf } from '../../utils/photoSize.js';
 import { isSellRequestErrorCode, sellRequestError } from '../../helpers/sell_requests/domain/status.js';
 import {
@@ -12,28 +13,12 @@ import {
   submitInput, validate, validateQuery, visitInput,
 } from './validator.js';
 
-export const handle = action => (req, res, next) => Promise.resolve().then(() => action(req, res)).catch(next);
-export const send = (res, data, status = 200) => sendSuccess(res, status, 'OK', data);
-export const sendPage = (res, { items, total }, { page, limit }) => (
-  sendPaginated(res, 'OK', items, buildPaginationMeta(total, page, limit))
-);
+export { guard, handle, noStore, send, sendImage, sendPage };
 
 /** An id that cannot exist gets the same answer as one that does not. */
 export function idOf(req) {
   if (requestId.validate(req.params.id).error) throw sellRequestError('SELL_REQUEST_NOT_FOUND');
   return req.params.id;
-}
-
-export function sendImage(res, { bytes, contentType }) {
-  res.type(contentType).set('X-Content-Type-Options', 'nosniff').send(bytes);
-}
-
-/** Runs a check, then hands over to the next middleware. */
-export const guard = check => (req, _res, next) => Promise.resolve().then(() => check(req)).then(() => next(), next);
-
-export function noStore(_req, res, next) {
-  res.set('Cache-Control', 'private, no-store');
-  next();
 }
 
 /** Sign-in and role errors keep their existing codes; anything unknown hides its cause. */
@@ -82,6 +67,9 @@ export function createCustomerSellRequestController({ getApplication }) {
     decide: handle(async (req, res) => send(res, await call(req, 'decide', idOf(req), validate(decisionInput, req.body)))),
     readInspectionPhoto: handle(async (req, res) => (
       sendImage(res, await call(req, 'readInspectionPhoto', idOf(req), validate(evidenceId, req.params.photoId), photoSizeOf(req.query)))
+    )),
+    readDecisionSlip: handle(async (req, res) => (
+      sendImage(res, await call(req, 'readDecisionSlip', idOf(req), validate(evidenceId, req.params.photoId), photoSizeOf(req.query)))
     )),
     readHandoverPhoto: handle(async (req, res) => (
       sendImage(res, await call(req, 'readHandoverPhoto', idOf(req), validate(evidenceId, req.params.photoId), photoSizeOf(req.query)))

@@ -70,6 +70,7 @@ export function sellRequestApi({ valuation = estimate, notify, drafts: ownDrafts
   const staffApplication = createStaffSellRequestActions({
     sellRequests: repository, now: () => clock, notify, inspectionMedia, contractMedia: inspectionMedia,
     handoverMedia: inspectionMedia, handoverPageMedia: inspectionMedia, showroom: async () => showroom,
+    businessHours: async () => getDefaultBaseSettings().businessHours,
     inspectionTemplates: { findCurrent: async () => inspectionTemplate }, customers: { namesOf: async () => new Map([['customer-1', 'Khách Một']]) },
     staff: { findById: async id => {
       const user = Object.values(users).find(item => item.id === id);

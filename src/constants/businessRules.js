@@ -319,7 +319,9 @@ export const BusinessRules = Object.freeze({
   LI_03: {
     id: 'LI-03',
     title: '[OUT OF SCOPE] Online Payments, Deposits & Refunds',
-    description: 'Payment gateways, wallet integrations, and refund workflows are excluded.',
+    description:
+      'Payment gateways, wallet integrations, and refund workflows are excluded. ' +
+      'Exception: deposits that hold a car, paid by transfer, cash or VNPay (KAN-22, KAN-99, car-purchase).',
     outOfScope: true,
   },
   LI_04: {

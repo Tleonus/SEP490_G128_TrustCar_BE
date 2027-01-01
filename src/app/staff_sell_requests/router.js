@@ -13,6 +13,7 @@ import { SELL_REQUEST_HANDLER_ROLES } from '../../helpers/sell_requests/usecases
 import { noStore, respondError } from '../customer_sell_requests/controller.js';
 import { createValuationUploadMiddleware } from '../customer_valuations/router.js';
 import { addContractRoutes } from './contractRoutes.js';
+import { addDecisionRoutes } from './decisionRoutes.js';
 import { addHandoverRoutes } from './handoverRoutes.js';
 import { createStaffSellRequestController } from './controller.js';
 import { getRuntimeApplication } from './service.js';
@@ -25,6 +26,7 @@ function addInspectionRoutes(router, controller, handlers, readers) {
   const photos = '/:id/inspection/photos';
   router.post('/:id/arrival', handlers, controller.attachApplication, controller.recordArrival);
   router.put('/:id/inspection', handlers, controller.attachApplication, controller.saveInspection);
+  router.post('/:id/inspection/delay', handlers, controller.attachApplication, controller.delayInspection);
   router.post(photos, handlers, controller.attachApplication, createValuationUploadMiddleware(), controller.addInspectionPhoto);
   router.get(`${photos}/:photoId`, readers, controller.attachApplication, controller.readInspectionPhoto);
   router.delete(`${photos}/:photoId`, handlers, controller.attachApplication, controller.removeInspectionPhoto);
@@ -60,6 +62,7 @@ export function createStaffSellRequestRouter({ auth, getApplication }) {
   router.post('/:id/quote', handlers, controller.attachApplication, controller.quote);
   router.post('/:id/reject', handlers, controller.attachApplication, controller.reject);
   addInspectionRoutes(router, controller, handlers, readers);
+  addDecisionRoutes(router, controller, handlers);
   addPurchaseRoutes(router, controller, handlers);
   addContractRoutes(router, controller);
   addHandoverRoutes(router, controller);

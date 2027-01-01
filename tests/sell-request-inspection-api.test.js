@@ -49,7 +49,7 @@ describe('inspection API', () => {
     expect(offer).toEqual({
       version: 1, offeredAt: visitAt, priceVnd: 425000000, averageScore: 6, mileage: 42000, note: 'Xe đúng mô tả', notice: 'Showroom chỉ mua sau khi Manager duyệt.',
       items: [{ id: 'ENGINE', label: 'Động cơ', score: 8, result: 'PASS', note: null }, { id: 'BRAKE', label: 'Phanh', score: 4, result: 'FAIL', note: 'Mòn má phanh' }],
-      photos: [photo],
+      photos: [photo], validUntil: '2027-01-05T16:59:59.999Z', expired: false,
     });
   });
 
