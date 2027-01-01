@@ -4,13 +4,14 @@
  */
 
 import { duplicateOf } from '../../../repositories/purchase_requests/purchaseRequestRepository.js';
+import { hashJson } from '../../../repositories/requestDocuments.js';
 import { runDepositAtomic } from '../../../utils/depositTransaction.js';
 import { CarStatus } from '../../../constants/appConstants.js';
 import { SystemMessages as MSG } from '../../../constants/systemMessages.js';
 import { fail } from '../../appointments/appointmentErrors.js';
 import { PurchaseAction, purchaseError, PurchaseStatus } from '../domain/status.js';
 import { historyEntry } from '../history.js';
-import { payloadHash, readPurchase } from '../input.js';
+import { readPurchase } from '../input.js';
 
 export const MAX_REQUESTS_PER_DAY = 10;
 const dayMs = 86400000;
@@ -43,7 +44,7 @@ export function createSubmitPurchase({ store, visits, findCar, nameOf, now }) {
     const { requestRef, carId, scheduledAt = null } = command;
     const input = readPurchase(command);
     const scope = { ownerId: customerId, requestRef };
-    const hash = payloadHash({ carId, scheduledAt, ...input });
+    const hash = hashJson({ carId, scheduledAt, ...input });
     const receipt = record => {
       if (record.payloadHash !== hash) throw purchaseError('PURCHASE_REFERENCE_CONFLICT');
       return { record, created: false };

@@ -9,23 +9,17 @@
 import User from '../../app/users/model.js';
 import { emailButton, frontendUrl } from '../../utils/emailLayout.js';
 import { findCustomerContact } from '../appointments/appointmentQueries.js';
-import { vnDateKey } from '../appointments/appointmentSlotRules.js';
+import { escapeHtml, formatVnText } from '../appointments/appointmentMailTemplates.js';
 import { PurchaseAction as Action } from './domain/status.js';
 
-const escapeHtml = text => String(text).replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
-
-const visitOf = ({ scheduledAt }) => {
-  const at = new Date(scheduledAt);
-  const time = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Ho_Chi_Minh' }).format(at);
-  return `${time} ngày ${vnDateKey(at).split('-').reverse().join('/')}`;
-};
+const visitOf = ({ scheduledAt }) => formatVnText(scheduledAt);
 
 const customerMessages = Object.freeze({
-  [Action.CONFIRM]: record => ['Lịch xem xe đã xác nhận', `Showroom đã xác nhận lịch xem lúc ${visitOf(record)}. Mời bạn đọc chính sách và chọn cọc giữ xe hoặc đến xem không cọc.`],
-  [Action.CREATE_FOR_CUSTOMER]: record => ['Đơn mua xe của bạn', `Nhân viên đã tạo đơn mua và hẹn bạn xem xe lúc ${visitOf(record)}.`],
+  [Action.CONFIRM]: record => ['Lịch xem xe đã xác nhận', `Showroom đã xác nhận lịch xem vào ${visitOf(record)}. Mời bạn đọc chính sách và chọn cọc giữ xe hoặc đến xem không cọc.`],
+  [Action.CREATE_FOR_CUSTOMER]: record => ['Đơn mua xe của bạn', `Nhân viên đã tạo đơn mua và hẹn bạn xem xe vào ${visitOf(record)}.`],
   [Action.CANCEL]: record => ['Đơn mua xe đã hủy', record.history.at(-1)?.detail?.cause === 'CAR_UNAVAILABLE'
     ? 'Xe không còn bán nên đơn và lịch xem đã hủy. Bạn có thể chọn xe khác tại showroom.' : 'Đơn mua và lịch xem đã được hủy.'],
-  [Action.DEPOSIT_PAID]: record => ['Đã nhận tiền cọc', `Showroom đã nhận tiền cọc và giữ xe cho bạn. Hẹn gặp bạn lúc ${visitOf(record)}.`],
+  [Action.DEPOSIT_PAID]: record => ['Đã nhận tiền cọc', `Showroom đã nhận tiền cọc và giữ xe cho bạn. Hẹn gặp bạn vào ${visitOf(record)}.`],
   [Action.DEPOSIT_ENDED]: () => ['Lượt giữ xe đã kết thúc', 'Lượt giữ xe chưa thanh toán đã kết thúc. Bạn có thể chọn lại trong đơn mua.'],
   [Action.DEPOSIT_REVIEW]: () => ['Tiền cọc đang được xử lý', 'Lượt giữ xe đã kết thúc. Showroom đang kiểm tra tiền cọc theo chính sách và sẽ liên hệ với bạn.'],
   [Action.DEPOSIT_REFUNDED]: () => ['Đã ghi nhận hoàn cọc', 'Showroom đã ghi nhận hoàn tiền cọc của bạn.'],
@@ -74,7 +68,7 @@ export function notifyPurchase({ record, event }) {
   if (!message) return;
   deliver(event, record.code, () => ports.customerContact(record.ownerId), buildPurchaseMail(message, record, '/don-mua'));
   if (event === Action.DEPOSIT_PAID && record.handler) {
-    const forStaff = ['Khách đã trả cọc', `Khách đã trả cọc và hẹn xem xe lúc ${visitOf(record)}.`];
+    const forStaff = ['Khách đã trả cọc', `Khách đã trả cọc và hẹn xem xe vào ${visitOf(record)}.`];
     deliver(event, record.code, () => ports.staffContact(record.handler.id), buildPurchaseMail(forStaff, record, '/admin/don-mua'));
   }
 }

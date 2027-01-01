@@ -3,7 +3,6 @@
  * @description Cleans what a customer or a staff member types into a purchase request.
  */
 
-import { createHash } from 'node:crypto';
 import { isValidVietnamesePhone, normalizePhone } from '../../utils/validators.js';
 import { PaymentPlan, purchaseError } from './domain/status.js';
 
@@ -34,6 +33,3 @@ export function readPurchase({ contactPhone, paymentPlan, desiredPriceVnd = null
   if (errors.length > 0) throw purchaseError('VALIDATION_ERROR', errors);
   return { contactPhone: normalizePhone(contactPhone), paymentPlan, desiredPriceVnd, note: noteOf(note) };
 }
-
-/** Tells a repeated submission from a different one sent with the same reference. */
-export const payloadHash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');

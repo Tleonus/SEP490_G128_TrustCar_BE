@@ -5,24 +5,14 @@
  * never creates a collection or an index and never deletes.
  */
 
-import { createHash, randomInt } from 'node:crypto';
 import { isOpenStatus, sellRequestError } from '../../helpers/sell_requests/domain/status.js';
 import { ContractLocation, ContractVersionStatus } from '../../helpers/sell_requests/domain/contract.js';
 import { missingIndexes } from '../../migrations/sellRequestIndexes.js';
+import {
+  afterWrite, findPage as readPage, isId, randomCode, readBudgetMs, requestId,
+} from '../requestDocuments.js';
 
-const afterWrite = { returnDocument: 'after', includeResultMetadata: false };
-const readBudgetMs = 2000;
 const maxCodeAttempts = 3;
-const codeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const isId = value => typeof value === 'string' && value.length > 0 && value === value.trim();
-
-/** Random, so a code never tells how many requests the showroom receives. */
-const randomCode = () => `SR-${Array.from({ length: 8 }, () => codeAlphabet[randomInt(codeAlphabet.length)]).join('')}`;
-
-const requestId = ({ ownerId, requestRef }) => {
-  if (!isId(ownerId) || !isId(requestRef)) throw new TypeError('Invalid sell request scope.');
-  return createHash('sha256').update(JSON.stringify([ownerId, requestRef])).digest('hex');
-};
 
 /**
  * Delivery staff only reach cars kept at the showroom, whatever state they ask for. At most one
@@ -40,19 +30,11 @@ function toRequest(record) {
   return { ...fields, id: _id };
 }
 
-export function createSellRequestRepository({ requests, makeCode = randomCode }) {
+export function createSellRequestRepository({ requests, makeCode = () => randomCode('SR') }) {
   if (typeof requests?.findOneAndUpdate !== 'function') throw new TypeError('A sell request collection is required.');
   let ready = false;
 
-  async function findPage(filter, { page, limit }, sort = { receivedAt: -1, _id: -1 }) {
-    const [rows, total] = await Promise.all([
-      requests.find(filter, {
-        sort, skip: (page - 1) * limit, limit, maxTimeMS: readBudgetMs,
-      }).toArray(),
-      requests.countDocuments(filter, { maxTimeMS: readBudgetMs }),
-    ]);
-    return { items: rows.map(toRequest), total };
-  }
+  const findPage = (filter, paging, sort = { receivedAt: -1, _id: -1 }) => readPage(requests, filter, paging, sort, toRequest);
 
   return {
     /** Without the unique indexes two open requests for one car could both be stored. */

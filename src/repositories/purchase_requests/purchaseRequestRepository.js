@@ -5,23 +5,13 @@
  * an index and never deletes.
  */
 
-import { createHash, randomInt } from 'node:crypto';
 import { DepositState, isOpenStatus, purchaseError } from '../../helpers/purchase_requests/domain/status.js';
 import { missingFrom, PURCHASE_REQUEST_INDEXES } from '../../migrations/purchaseRequestIndexes.js';
+import {
+  afterWrite, findPage as readPage, isId, randomCode, readBudgetMs, requestId,
+} from '../requestDocuments.js';
 
-const afterWrite = { returnDocument: 'after', includeResultMetadata: false };
-const readBudgetMs = 2000;
-const codeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const isId = value => typeof value === 'string' && value.length > 0 && value === value.trim();
 const inSession = session => (session ? { session } : {});
-
-/** Random, so a code never tells how many requests the showroom receives. */
-const randomCode = () => `MX-${Array.from({ length: 8 }, () => codeAlphabet[randomInt(codeAlphabet.length)]).join('')}`;
-
-const requestId = ({ ownerId, requestRef }) => {
-  if (!isId(ownerId) || !isId(requestRef)) throw new TypeError('Invalid purchase request scope.');
-  return createHash('sha256').update(JSON.stringify([ownerId, requestRef])).digest('hex');
-};
 
 function toRequest(record) {
   if (!record) return null;
@@ -38,19 +28,11 @@ export function duplicateOf(error) {
   return pattern._id ? 'REFERENCE' : null;
 }
 
-export function createPurchaseRequestRepository({ requests, makeCode = randomCode }) {
+export function createPurchaseRequestRepository({ requests, makeCode = () => randomCode('MX') }) {
   if (typeof requests?.findOneAndUpdate !== 'function') throw new TypeError('A purchase request collection is required.');
   let ready = false;
 
-  async function findPage(filter, { page, limit }) {
-    const [rows, total] = await Promise.all([
-      requests.find(filter, {
-        sort: { createdAt: -1, _id: -1 }, skip: (page - 1) * limit, limit, maxTimeMS: readBudgetMs,
-      }).toArray(),
-      requests.countDocuments(filter, { maxTimeMS: readBudgetMs }),
-    ]);
-    return { items: rows.map(toRequest), total };
-  }
+  const findPage = (filter, paging) => readPage(requests, filter, paging, { createdAt: -1, _id: -1 }, toRequest);
   const findAll = async (filter, options = {}) => (await requests.find(filter, options).toArray()).map(toRequest);
 
   return {

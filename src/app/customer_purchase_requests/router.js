@@ -7,7 +7,8 @@ import { Router } from 'express';
 import { Roles } from '../../constants/appConstants.js';
 import { verifyToken } from '../../middlewares/authMiddleware.js';
 import { requireRole } from '../../middlewares/roleMiddleware.js';
-import { createCustomerPurchaseController, noStore, respondError } from './controller.js';
+import { noStore } from '../../utils/httpHandlers.js';
+import { createCustomerPurchaseController, respondError } from './controller.js';
 import { getRuntimeApplication } from './service.js';
 
 /** @ears .sdd/features/car-purchase/SPEC.md#NFR-001 */

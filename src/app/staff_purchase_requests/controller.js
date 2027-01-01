@@ -6,7 +6,8 @@
 import { Roles } from '../../constants/appConstants.js';
 import { photoSizeOf } from '../../utils/photoSize.js';
 import { purchaseError } from '../../helpers/purchase_requests/domain/status.js';
-import { guard, handle, idOf, send, sendCreated, sendPage } from '../customer_purchase_requests/controller.js';
+import { guard, handle, send, sendImage, sendPage } from '../../utils/httpHandlers.js';
+import { idOf, sendCreated } from '../customer_purchase_requests/controller.js';
 import {
   assigneeInput, cancelInput, createInput, depositInput, slipId, slipInput, staffListQuery, validate, validateQuery, versionInput,
 } from '../customer_purchase_requests/validator.js';
@@ -41,8 +42,7 @@ export function createStaffPurchaseController({ getApplication }) {
       return send(res, await call(req, 'addPolicySlip', idOf(req), { ...input, bytes: req.file.buffer }), 201);
     }),
     readPolicySlip: handle(async (req, res) => {
-      const { bytes, contentType } = await call(req, 'readPolicySlip', idOf(req), validate(slipId, req.params.slipId), photoSizeOf(req.query));
-      res.type(contentType).set('X-Content-Type-Options', 'nosniff').send(bytes);
+      sendImage(res, await call(req, 'readPolicySlip', idOf(req), validate(slipId, req.params.slipId), photoSizeOf(req.query)));
     }),
   };
 }
